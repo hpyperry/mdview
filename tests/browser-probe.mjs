@@ -1473,7 +1473,21 @@ async function main() {
         viewHeight: parseFloat(view.style.height) || 0,
       } : null;
     })()`);
-    check('minimap 有图形与视口框', minimap !== null && minimap.width === 64 && minimap.height > 100 && minimap.drawn && minimap.viewHeight > 0, JSON.stringify(minimap));
+    check('minimap 有图形与视口框', minimap !== null && minimap.width === 80 && minimap.height > 100 && minimap.drawn && minimap.viewHeight > 0, JSON.stringify(minimap));
+    const minimapBounds = await evaluate(`(() => {
+      const host = document.querySelector('.minimap').getBoundingClientRect();
+      const head = document.querySelector('.island-head').getBoundingClientRect();
+      return { hostTop: Math.round(host.top), headBottom: Math.round(head.bottom) };
+    })()`);
+    check('minimap 不覆盖页头', minimapBounds.hostTop >= minimapBounds.headBottom - 1, JSON.stringify(minimapBounds));
+    const findAvoidsMinimap = await evaluate(`(() => {
+      document.getElementById('find-open')?.click();
+      const panel = document.querySelector('.find-panel')?.getBoundingClientRect();
+      const minimap = document.querySelector('.minimap')?.getBoundingClientRect();
+      document.querySelector('.find-close')?.click();
+      return panel && minimap ? { panelRight: Math.round(panel.right), minimapLeft: Math.round(minimap.left) } : null;
+    })()`);
+    check('查找框让开 minimap', findAvoidsMinimap !== null && findAvoidsMinimap.panelRight <= findAvoidsMinimap.minimapLeft - 6, JSON.stringify(findAvoidsMinimap));
     await evaluate('document.querySelector(".content-card").scrollTop = 2000');
     await sleep(150);
     const minimapMoved = await evaluate('parseFloat(document.querySelector(".minimap-view").style.top)');

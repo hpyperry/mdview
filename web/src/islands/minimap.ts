@@ -1,4 +1,4 @@
-const MINIMAP_WIDTH = 64;
+const MINIMAP_WIDTH = 80;
 const MIN_VIEW_HEIGHT = 18;
 
 function clamp(value: number, min: number, max: number): number {
@@ -32,10 +32,12 @@ export function mountMinimap(): void {
   function layout(): void {
     const mainRect = main!.getBoundingClientRect();
     const cardRect = card!.getBoundingClientRect();
-    host.style.top = `${Math.round(cardRect.top - mainRect.top)}px`;
-    host.style.height = `${Math.round(cardRect.height)}px`;
-    // 给原生滚动条留 20px（macOS 是覆盖式滚动条，不会占布局宽度）。
-    host.style.left = `${Math.round(cardRect.left - mainRect.left + cardRect.width - MINIMAP_WIDTH - 20)}px`;
+    const head = card!.querySelector<HTMLElement>('.island-head');
+    const headHeight = head ? head.offsetHeight : 0;
+    // 只占内容区域：从页头下方开始，不覆盖文件名与操作栏。
+    host.style.top = `${Math.round(cardRect.top - mainRect.top + headHeight)}px`;
+    host.style.height = `${Math.round(Math.max(0, cardRect.height - headHeight))}px`;
+    host.style.left = `${Math.round(cardRect.left - mainRect.left + cardRect.width - MINIMAP_WIDTH - 8)}px`;
     host.style.right = 'auto';
     draw();
     updateView();
@@ -47,13 +49,10 @@ export function mountMinimap(): void {
   }
 
   function collectRows(): LineRow[] {
-    const docHeight = card!.scrollHeight;
-    const head = card!.querySelector<HTMLElement>('.island-head');
-    const headHeight = head ? head.offsetHeight : 0;
     const rows: LineRow[] = [];
     const chunked = Array.from(document.querySelectorAll<HTMLElement>('.source-chunk'));
     if (chunked.length > 0) {
-      let y = headHeight;
+      let y = 0;
       for (const chunk of chunked) {
         const code = chunk.querySelector<HTMLElement>('.code code');
         if (!code?.textContent) continue;
@@ -68,19 +67,25 @@ export function mountMinimap(): void {
     } else {
       const code = document.querySelector<HTMLElement>('.source .code code');
       if (code?.textContent) {
-        let y = headHeight + 14;
+        let y = 14;
         for (const text of code.textContent.split('\n')) {
           if (text.trim()) rows.push({ text, y });
           y += 21;
         }
       }
     }
-    return rows.filter((row) => row.y < docHeight);
+    const contentHeight = Math.max(0, card!.scrollHeight - headHeight());
+    return rows.filter((row) => row.y < contentHeight);
+  }
+
+  function headHeight(): number {
+    const head = card!.querySelector<HTMLElement>('.island-head');
+    return head ? head.offsetHeight : 0;
   }
 
   function draw(): void {
     const height = host.clientHeight;
-    const docHeight = card!.scrollHeight;
+    const docHeight = Math.max(0, card!.scrollHeight - headHeight());
     if (!height || !docHeight) return;
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(MINIMAP_WIDTH * dpr);
@@ -112,9 +117,10 @@ export function mountMinimap(): void {
 
   function updateView(): void {
     const height = host.clientHeight;
-    const docHeight = card!.scrollHeight;
+    const docHeight = Math.max(0, card!.scrollHeight - headHeight());
     if (!height || !docHeight) return;
-    const viewHeight = clamp((card!.clientHeight / docHeight) * height, MIN_VIEW_HEIGHT, height);
+    const viewportHeight = Math.max(0, card!.clientHeight - headHeight());
+    const viewHeight = clamp((viewportHeight / docHeight) * height, MIN_VIEW_HEIGHT, height);
     const maxTop = Math.max(0, height - viewHeight);
     view.style.height = `${Math.round(viewHeight)}px`;
     view.style.top = `${Math.round(clamp((card!.scrollTop / docHeight) * height, 0, maxTop))}px`;

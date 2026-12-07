@@ -22,13 +22,13 @@
 |---|---|---|
 | 单元/集成 | `cargo test` | 101 单元 + 137 渲染兼容 + 32 golden 全过 |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=434 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=436 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 
 新增断言（源码分块段）：`源码页主岛无阴影`、`行号 12px 且无分隔线`、
 `行号列横向吸顶`、`源码页挂载 minimap 岛`、`minimap 有图形与视口框`、
-`minimap 视口跟随滚动`、`minimap 点击跳转`；小源码段另有
+`minimap 视口跟随滚动`、`minimap 点击跳转`、`minimap 不覆盖页头`、`查找框让开 minimap`；小源码段另有
 `行号行高与代码一致`、`末行也有行号`；文档页有 `文档页不挂 minimap`。
 
 ## 复测步骤与证据
@@ -39,7 +39,7 @@
 | F-106 | 目录与搜索页 | 打开 `/`、`/search?__mdview=search` | 主岛无阴影，列表/结果区只留描边 | 通过 | [`non-doc-card-flat.png`](../evidence/2026-12-07/non-doc-card-flat.png) |
 | F-106 | 分块源码 | 打开 `/big.rs`，横向滚动长行文件 | 行号栏 `position: sticky`、不随代码滑走；仍可点 `#L<n>` 高亮 | 通过 | 探针 `行号列横向吸顶` |
 | F-106 | 深色主题 | 切深色后看源码页 | 行号、minimap、视口框与描边跟随主题 | 通过 | 人工目视 |
-| F-107 | 源码 minimap | 打开 `/src/render.rs`，滚动到 45% | 右侧 64px 缩略图，位于原生滚动条左侧；缩略图与原生滚动条用同一套全高比例，视口框不落后于滚动条；回顶按钮左移不重叠 | 通过 | [`source-minimap.png`](../evidence/2026-12-07/source-minimap.png) |
+| F-107 | 源码 minimap | 打开 `/src/render.rs`，滚动到 45%，再打开页内查找 | 右侧 80px 缩略图只占内容区域；查找框右移让开缩略图；原生滚动条在源码页隐藏；视口框跟随滚动；回顶按钮左移不重叠 | 通过 | [`source-minimap.png`](../evidence/2026-12-07/source-minimap.png) |
 | F-107 | 点击/拖动定位 | 点 minimap 80% 处、拖动视口框 | 正文跳到接近文末/连续滚动 | 通过 | 探针 `minimap 点击跳转`、`minimap 视口跟随滚动` |
 | F-107 | 非源码页 | 打开 Markdown/目录页、收窄到 900px 以下 | 不渲染 minimap | 通过 | 探针 `文档页不挂 minimap`、人工目视 |
 
@@ -62,7 +62,10 @@
 - minimap 是简化版：按行长度与缩进画单色条，不做 VS Code 的 token 级着色；
   超长文件按像素行聚合，不保证每一行都单独可见。
 - 初版把 minimap 高度算成「主岛高度 − 页头高度」，而原生滚动条按主岛全高算，两个
-  滚动指示器的位置因此错位。现在缩略图按全高映射并左移 20px，和原生滚动条对齐。
+  滚动指示器错位；改成全高对齐后，视口框又会盖到页头上。最终改为只占内容区域、
+  从页头下方开始，并在源码页隐藏原生滚动条，避免两个指示器同时存在。
+- 宽度从 64px 加到 80px，缩略条更清楚；页内查找框原来固定 `right: 30px`，会和
+  缩略图重叠，源码页改为 `right: 96px`，留出 8px 间隙。
 
 ## 结论
 

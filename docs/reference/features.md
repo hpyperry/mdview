@@ -68,7 +68,7 @@
 | F-101 | 大源码高亮调度 | 大源码仍按 500 行分块、可见块懒高亮；每轮 `requestIdleCallback` 只高亮一个块，快速滚过时跳过已离开视口的排队块；单块 >256KB 关闭高亮；滚动阶段不产生多块叠加的长任务 | 浏览器探针、CDP 长任务对比；[复测文档](../../tests/fixtures/large-source-highlight/README.md) · [测试报告](../testing/reports/test-report-2026-11-07-large-source-highlight.md) | ✅ 自动 |
 | F-102 | 资源按需加载与压缩 | 源码页/含代码文档才加载 highlight.js 与 highlight.css；文本响应 gzip/br、二进制不压缩并带 Vary；vendor CSS 构建时 minify；旧外壳 CSS 清理；meta description | 黑盒、浏览器探针、Lighthouse；[复测文档](../../tests/fixtures/performance/README.md) · [测试报告](../testing/reports/test-report-2026-11-11-performance.md) | ✅ 自动 |
 | F-106 | 非文档页无阴影与源码行号 | `source`/`dir`/`search`/`other` 的 `.content-card` 去掉投影只留描边；源码行号 12px、行高与代码统一 21px、等宽右对齐、无分隔线、`position: sticky; left: 0` 横向滚动时固定；行号是 `<pre>`，需显式 `border: 0` 抵消 `markdown.css` 的全局 `pre` 边框 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
-| F-107 | 源码页 minimap | 源码页右侧 64px canvas 缩略图：按文本行绘制色条（注释更淡、按缩进偏移），整体按主岛全高映射，与原生滚动条同一比例；缩略图放在原生滚动条左侧 20px，视口框映射可视区并跟随滚动；点击/拖动定位；主题切换重绘；位于页头之下，不与回顶按钮重叠；<900px 隐藏；只在源码页挂 `minimap` 岛 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
+| F-107 | 源码页 minimap | 源码页右侧 80px canvas 缩略图（只占内容区域，从页头下方开始，源码页隐藏原生滚动条；页内查找框右移让开缩略图）：按文本行绘制色条（注释更淡、按缩进偏移），缩略图与视口框按内容区高度映射，视口框映射可视区并跟随滚动；点击/拖动定位；主题切换重绘；位于页头之下，不与回顶按钮重叠；<900px 隐藏；只在源码页挂 `minimap` 岛 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
 | F-35 | 源码页操作 | 预览收在顶栏点状菜单；回到顶部、面包屑；不提供下载按钮 | 浏览器探针、视觉 | ✅ 自动 |
 
 ## E. 搜索
