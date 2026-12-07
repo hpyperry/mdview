@@ -629,12 +629,29 @@ async function main() {
         smaller: rect.width < innerWidth && rect.height < innerHeight,
         alpha: getComputedStyle(panel).backgroundColor,
         radius: getComputedStyle(dialog).borderTopLeftRadius,
-        animation: getComputedStyle(panel).animationName,
       };
     })()`);
     check('默认不是全屏覆盖', shell.smaller === true && parseFloat(shell.radius) > 0, JSON.stringify(shell));
     check('面板半透明', /rgba\([^)]*0?\.\d+\)/.test(shell.alpha), JSON.stringify(shell));
-    check('弹出有弹性动画', /media-pop/.test(shell.animation), JSON.stringify(shell));
+    const openAnim = await evaluate(`(async () => {
+      document.querySelector('[data-media=close]').click();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      document.querySelector('a.zoom').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      const dialog = document.querySelector('dialog.media-viewer');
+      return { open: dialog?.open === true, count: (dialog?.getAnimations?.() || []).length };
+    })()`);
+    check('打开有入场动画', openAnim.open === true && openAnim.count >= 1, JSON.stringify(openAnim));
+    const themeColors = await evaluate(`(() => {
+      const panel = document.querySelector('.media-panel');
+      const root = document.documentElement;
+      const light = getComputedStyle(panel).backgroundColor;
+      root.dataset.theme = 'dark';
+      const dark = getComputedStyle(panel).backgroundColor;
+      delete root.dataset.theme;
+      return { light, dark };
+    })()`);
+    check('面板跟随明暗主题', themeColors.light !== themeColors.dark && /rgba/.test(themeColors.light) && /rgba/.test(themeColors.dark), JSON.stringify(themeColors));
     const webFull = await evaluate(`(async () => {
       const dialog = document.querySelector('dialog.media-viewer');
       document.querySelector('[data-media=webfull]').click();

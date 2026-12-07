@@ -22,7 +22,7 @@
 |---|---|---|
 | 单元/集成 | `cargo test` | 101 单元 + 137 渲染兼容 + 32 golden 全过 |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=421 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=422 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 
@@ -31,7 +31,7 @@
 - 目录页 `媒体行带类型标记`、`媒体类型齐全`（image/video/audio）、`媒体预览岛已挂载`。
 - `目录图片打开预览岛`、`目录图片地址正确`、`下载链接不打开预览岛`。
 - 图片：`图片控件齐全`（缩小/放大/适应窗口/原始大小/旋转/网页全屏/全屏/关闭）、
-  `默认不是全屏覆盖`、`面板半透明`、`弹出有弹性动画`、`网页全屏铺满视口`、
+  `默认不是全屏覆盖`、`面板半透明`、`面板跟随明暗主题`、`打开有入场动画`、`网页全屏铺满视口`、
   `网页全屏可退出`、`全屏按钮调用 Fullscreen API`、`放大改变百分比`、
   `旋转写入 transform`、`适应窗口恢复比例`、`关闭按钮生效`、`焦点归还图片链接`、
   `修饰键不打开预览岛`、`预览岛使用 modal`。
@@ -44,6 +44,7 @@
 | 编号 | 场景 | 操作 | 预期 | 结果 | 证据 |
 |---|---|---|---|---|---|
 | F-105 | 图片查看器 | 点目录里的 `wide.png`，再放大到 125% | 居中、圆角、半透明面板，背后页面可见；文件名与完整工具条，图片居中、比例实时显示 | 通过 | [`media-image-viewer.png`](../evidence/2026-12-07/media-image-viewer.png) |
+| F-105 | 深色主题 | 切深色后再打开图片 | 面板、工具条、按钮与舞台跟随深色 token，不再是固定黑底 | 通过 | [`media-image-viewer-dark.png`](../evidence/2026-12-07/media-image-viewer-dark.png) |
 | F-105 | 网页全屏 | 点「网页全屏」 | 面板铺满视口、圆角归零，不触发系统全屏；再点恢复窗口 | 通过 | [`media-image-webfull.png`](../evidence/2026-12-07/media-image-webfull.png) |
 | F-105 | 视频 | 点 `clip.mp4` | 原生 `<video controls>` 自动播放，工具条只剩全屏/关闭 | 通过 | [`media-video-viewer.png`](../evidence/2026-12-07/media-video-viewer.png) |
 | F-105 | 音频 | 点 `tone.wav` | 原生 `<audio controls>` + 文件名卡片 | 通过 | [`media-audio-viewer.png`](../evidence/2026-12-07/media-audio-viewer.png) |
@@ -63,8 +64,11 @@
 - 音视频没有自定义控制器，`--safe`/无 JS/第二 origin 都不受影响：媒体 URL 始终原字节。
 - 初版默认铺满视口、面板不透明，看起来像独立全屏页。改成居中窗口 + 半透明模糊后，
   背后页面仍然可见；系统全屏与网页全屏拆成两个按钮。
-- 入场动画用带轻微过冲的 `cubic-bezier(.2,.9,.3,1.2)`，关闭先收缩淡出再真正
-  `dialog.close()`，避免直接消失。
+- 入场动画改用 Web Animations：260ms 上浮 + 缩放到 1，`cubic-bezier(.16,1,.3,1)`
+  不再过冲；关闭 150ms 下移淡出后再 `dialog.close()`。窗口与网页全屏用 320ms
+  尺寸过渡。
+- 面板原来是写死的深色，浅色主题下和页面割裂。改用 `--surface-translucent`、
+  `--border`、`--fg`、`--surface-2` 等主题 token 后，浅色/深色与两套预设都能跟随。
 
 ## 覆盖缺口
 
