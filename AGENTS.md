@@ -179,7 +179,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
    里（长属性 95/98 才支持，86–97 要回退全量渲染）；`replaceChildren` 要有
    `textContent` + `appendChild` 回退。不要恢复服务端截断、`?text=1`
    文本通道、`connect-src` 或 highlightAuto；无 JS 必须仍能读全文。
-9. **岛屿边界**：10 个岛（theme/nav/search/totop/toc/linetarget/code/zoom/source/export）
+9. **岛屿边界**：10 个岛（appearance/nav/search/totop/toc/linetarget/code/zoom/source/export）
    由 `body[data-islands]` 清单控制；岛只接管自己的控制区，服务端 HTML 是权威。
    新增交互先判断是否能归入现有岛，不要回到一个全局 DOMContentLoaded 初始化器。
 10. **全站导航（分层预载）**：`/_nav?__mdview=nav` 只预载根 + 三层目录；第 3 层目录是
@@ -249,8 +249,9 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 23. **CSS 基线是 Chromium 88**：`web/src/styles/` 与 `assets/*.css` 不得使用
     `light-dark()`、`color-mix()`、现代颜色函数、`:has`、`@container`、CSS 嵌套、
     `dvh` 等基线外语法（`inset`/`aspect-ratio`/`:is`/`:where` 在 88 上可用）。
-    色板是静态双色板（`:root` 浅色 + `prefers-color-scheme` 与 `[data-theme="dark"]`
-    两份深色，必须逐项一致），半透明层次用
+    色板按风格预设各写一套（`:root` Xcode 浅色 + `[data-style="classic"]` 经典浅色），
+    每套另有 `prefers-color-scheme` 与 `[data-theme="dark"]` 两份深色，必须逐项一致；
+    深色只在 `@media screen` 生效，半透明层次用
     `--topbar-bg`/`--surface-translucent`/`--accent-wash`/`--hover`。
     改样式后跑 `node tests/check-css-baseline.mjs`（已接入 `run-all.sh`）；详见
     [ADR 0024](docs/architecture/adr/0024-browser-baseline-chromium-88.md)。旧内核
@@ -273,6 +274,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | 搜索范围/结果/分批 | `search_files`（cursor 批次）/ `render_search` / `search.ts` 追加；正文按检测编码解码后只扫文本文件 |
 | 目录行列对齐 | `list_dir` 的五列模板 + `web/src/styles/app.css` 的 `.dir-row` grid |
 | 搜索结果行定位 | `render_markdown_with_sourcepos` + `web/src/islands/linetarget.ts` |
+| 外观预设 / 明暗浮层 | `web/src/islands/appearance.ts` + `app.css` 的 `[data-style]` 色板 + `html_page` 的 `data-style` 与浮层标记 |
 | 顶栏文件名 / 缝隙面包屑 / 主岛功能区 | `html_page`、`PageHead`、`island_head_html` + `app.css` 的 `.topbar-title`/`.gap-crumb`/`.island-head` |
 | 搜索页页头 / 错误页 | `PageHead`/`PageMeta`/`PageAction` + `app.css` 的 `.page-head` |
 | 文件查找 / 复制 | `web/src/islands/filetools.ts` + `.find-panel` |

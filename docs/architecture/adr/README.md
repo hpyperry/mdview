@@ -42,3 +42,4 @@
 | [0036](0036-wide-content-group.md) | 超宽屏外壳铺满，进入 Markdown 时主岛让出目录岛宽度 | accepted |
 | [0037](0037-brand-mark-and-favicon.md) | 品牌标记：蓝色 M 方块与嵌入 favicon | accepted |
 | [0038](0038-resource-loading-and-compression.md) | 资源按需加载与文本压缩 | accepted |
+| [0039](0039-appearance-presets.md) | 外观预设：风格与明暗分离 | accepted |

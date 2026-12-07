@@ -91,8 +91,19 @@ if (/content-visibility\s*:\s*auto/.test(appCssText)) {
     });
   }
 }
-const systemDark = appCss.match(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*html:not\(\[data-theme="light"\]\)\s*\{([\s\S]*?)\}\s*\}/);
-const manualDark = appCss.match(/html\[data-theme="dark"\]\s*\{([\s\S]*?)\}/);
+// 每个风格预设都有两份深色（系统偏好 + 手动切换），必须逐项一致。
+const palettes = [
+  {
+    label: 'Xcode',
+    system: /@media\s*screen\s*and\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*html:not\(\[data-theme="light"\]\)\s*\{([\s\S]*?)\}\s*\}/,
+    manual: /html\[data-theme="dark"\]\s*\{([\s\S]*?)\}/,
+  },
+  {
+    label: '经典',
+    system: /@media\s*screen\s*and\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*html:not\(\[data-theme="light"\]\)\[data-style="classic"\]\s*\{([\s\S]*?)\}\s*\}/,
+    manual: /html\[data-theme="dark"\]\[data-style="classic"\]\s*\{([\s\S]*?)\}/,
+  },
+];
 
 function tokens(block) {
   const map = new Map();
@@ -103,25 +114,34 @@ function tokens(block) {
   return map;
 }
 
-if (!systemDark || !manualDark) {
-  violations.push({
-    file: 'web/src/styles/app.css',
-    line: 1,
-    message: 'dark palette blocks not found: expected @media(prefers-color-scheme:dark) html:not([data-theme="light"]) and html[data-theme="dark"]',
-  });
-} else {
-  const a = tokens(systemDark[1]);
-  const b = tokens(manualDark[1]);
+function capture(re) {
+  const match = appCss.match(re);
+  return match ? match[1] : null;
+}
+
+for (const palette of palettes) {
+  const systemBlock = capture(palette.system);
+  const manualBlock = capture(palette.manual);
+  if (!systemBlock || !manualBlock) {
+    violations.push({
+      file: 'web/src/styles/app.css',
+      line: 1,
+      message: `${palette.label} dark palette blocks not found: expected @media screen (prefers-color-scheme:dark) { html:not([data-theme="light"])${palette.label === '经典' ? '[data-style="classic"]' : ''} } and html[data-theme="dark"]${palette.label === '经典' ? '[data-style="classic"]' : ''}`,
+    });
+    continue;
+  }
+  const a = tokens(systemBlock);
+  const b = tokens(manualBlock);
   for (const [name, value] of a) {
     if (!b.has(name)) {
-      violations.push({ file: 'web/src/styles/app.css', line: 1, message: `dark palettes out of sync: ${name} missing from [data-theme="dark"]` });
+      violations.push({ file: 'web/src/styles/app.css', line: 1, message: `${palette.label} dark palettes out of sync: ${name} missing from [data-theme="dark"]` });
     } else if (b.get(name) !== value) {
-      violations.push({ file: 'web/src/styles/app.css', line: 1, message: `dark palettes out of sync: ${name} is ${value} vs ${b.get(name)}` });
+      violations.push({ file: 'web/src/styles/app.css', line: 1, message: `${palette.label} dark palettes out of sync: ${name} is ${value} vs ${b.get(name)}` });
     }
   }
   for (const name of b.keys()) {
     if (!a.has(name)) {
-      violations.push({ file: 'web/src/styles/app.css', line: 1, message: `dark palettes out of sync: ${name} only in [data-theme="dark"]` });
+      violations.push({ file: 'web/src/styles/app.css', line: 1, message: `${palette.label} dark palettes out of sync: ${name} only in [data-theme="dark"]` });
     }
   }
 }

@@ -746,39 +746,55 @@ async function main() {
     check('打印正文不限宽', printState.maxWidth === 'none', JSON.stringify(printState));
     await goto('/page.md');
 
-    console.log('== theme ==');
-    await evaluate('document.getElementById("theme-toggle").click()');
-    check('主题切到浅色', (await evaluate('document.documentElement.dataset.themeMode')) === 'light');
-    check('主题状态反馈', await waitFor('document.getElementById("theme-status")?.classList.contains("is-visible") && document.getElementById("theme-status").textContent === "主题：浅色"', 1000));
-    await evaluate('document.getElementById("theme-toggle").click()');
-    check('主题切到深色', (await evaluate('document.documentElement.dataset.themeMode')) === 'dark');
-    await evaluate('document.getElementById("theme-toggle").click()');
-    check('主题回到系统', (await evaluate('document.documentElement.dataset.themeMode')) === 'system');
-    const rapidModes = await evaluate(`(() => {
-      const button = document.getElementById('theme-toggle');
-      const out = [];
-      for (let i = 0; i < 6; i += 1) {
-        button.click();
-        out.push(document.documentElement.dataset.themeMode);
-      }
-      return out;
+    console.log('== appearance ==');
+    await evaluate('document.getElementById("appearance-toggle").click()');
+    check('外观浮层打开', await waitFor('!document.getElementById("appearance-pop").hidden && document.getElementById("appearance-toggle").getAttribute("aria-expanded") === "true"', 1000));
+    await evaluate('document.querySelector("[data-theme-opt=light]").click()');
+    check('明暗切到浅色', (await evaluate('document.documentElement.dataset.themeMode')) === 'light');
+    check('明暗状态反馈', await waitFor('document.getElementById("appearance-status")?.classList.contains("is-visible") && document.getElementById("appearance-status").textContent === "主题：浅色"', 1000));
+    await evaluate('document.querySelector("[data-theme-opt=dark]").click()');
+    check('明暗切到深色', (await evaluate('document.documentElement.dataset.themeMode')) === 'dark');
+    await evaluate('document.querySelector("[data-theme-opt=system]").click()');
+    check('明暗回到系统', (await evaluate('document.documentElement.dataset.themeMode')) === 'system');
+    check('明暗选中态互斥', (await evaluate('document.querySelectorAll("[data-theme-opt][aria-checked=\\"true\\"]").length')) === 1);
+    await evaluate('document.querySelector("[data-style-opt=classic]").click()');
+    check('风格切到经典', (await evaluate('document.documentElement.dataset.style')) === 'classic');
+    check('风格选中态互斥', (await evaluate('document.querySelectorAll("[data-style-opt][aria-checked=\\"true\\"]").length')) === 1);
+    check('风格状态反馈', await waitFor('document.getElementById("appearance-status").textContent === "风格：经典"', 1000));
+    const classicPalette = await evaluate(`(() => {
+      const root = getComputedStyle(document.documentElement);
+      return { bg: root.getPropertyValue('--bg').trim(), accent: root.getPropertyValue('--accent').trim() };
     })()`);
-    check('主题快速连点循环', JSON.stringify(rapidModes) === JSON.stringify(['light', 'dark', 'system', 'light', 'dark', 'system']), JSON.stringify(rapidModes));
-    const resilientModes = await evaluate(`(() => {
+    check('经典预设改色板', classicPalette.bg === '#f6f8fa' && classicPalette.accent === '#0969da', JSON.stringify(classicPalette));
+    await evaluate('document.querySelector("[data-style-opt=xcode]").click()');
+    check('风格切回 Xcode', (await evaluate('document.documentElement.dataset.style')) === 'xcode');
+    const xcodePalette = await evaluate(`(() => {
+      const root = getComputedStyle(document.documentElement);
+      return { bg: root.getPropertyValue('--bg').trim(), accent: root.getPropertyValue('--accent').trim() };
+    })()`);
+    check('Xcode 预设改色板', xcodePalette.bg === '#f5f5f7' && xcodePalette.accent === '#007aff', JSON.stringify(xcodePalette));
+    const resilientPrefs = await evaluate(`(() => {
       const original = Storage.prototype.setItem;
       Storage.prototype.setItem = () => { throw new Error('blocked'); };
-      const button = document.getElementById('theme-toggle');
       const out = [];
-      button.click();
+      document.querySelector('[data-style-opt=classic]').click();
+      out.push(document.documentElement.dataset.style);
+      document.querySelector('[data-style-opt=xcode]').click();
+      out.push(document.documentElement.dataset.style);
+      document.querySelector('[data-theme-opt=dark]').click();
       out.push(document.documentElement.dataset.themeMode);
-      button.click();
+      document.querySelector('[data-theme-opt=system]').click();
       out.push(document.documentElement.dataset.themeMode);
       Storage.prototype.setItem = original;
       return out;
     })()`);
-    check('主题写入失败仍前进', JSON.stringify(resilientModes) === JSON.stringify(['light', 'dark']), JSON.stringify(resilientModes));
-    await evaluate('document.getElementById("theme-toggle").click()');
-    check('主题恢复系统', (await evaluate('document.documentElement.dataset.themeMode')) === 'system');
+    check('写入失败偏好仍切换', JSON.stringify(resilientPrefs) === JSON.stringify(['classic', 'xcode', 'dark', 'system']), JSON.stringify(resilientPrefs));
+    await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+    check('Esc 关闭外观浮层', (await evaluate('document.getElementById("appearance-pop").hidden')) === true);
+    await evaluate('document.getElementById("appearance-toggle").click()');
+    await evaluate('document.body.click()');
+    check('点击外部关闭外观浮层', (await evaluate('document.getElementById("appearance-pop").hidden')) === true);
+    check('外观按钮说明当前状态', /Xcode/.test(await evaluate('document.getElementById("appearance-toggle").getAttribute("aria-label")')));
     const beforeNavWidth = await evaluate('document.querySelector(".doc-card").getBoundingClientRect().width');
     await evaluate('document.getElementById("nav-toggle").click()');
     check('导航打开', await waitFor('document.documentElement.dataset.navOpen === "1" && getComputedStyle(document.getElementById("nav-panel")).display !== "none"', 2000));
@@ -798,11 +814,16 @@ async function main() {
     const darkChevron = await evaluate(`(() => {
       const svg = document.querySelector('#nav-panel .nav-chevron');
       const style = getComputedStyle(svg);
-      return { fill: style.fill, stroke: style.stroke, color: style.color };
+      const probe = document.createElement('span');
+      probe.style.color = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
+      document.body.appendChild(probe);
+      const muted = getComputedStyle(probe).color;
+      probe.remove();
+      return { fill: style.fill, stroke: style.stroke, color: style.color, muted };
     })()`);
     check(
       '深色导航三角不是黑块',
-      darkChevron.fill === 'none' && darkChevron.stroke !== 'none' && darkChevron.color === 'rgb(145, 152, 161)',
+      darkChevron.fill === 'none' && darkChevron.stroke !== 'none' && darkChevron.color === darkChevron.muted,
       JSON.stringify(darkChevron),
     );
     await evaluate('delete document.documentElement.dataset.theme');
@@ -969,10 +990,15 @@ async function main() {
     await sleep(250);
     const darkTick = await evaluate(`(() => {
       const tick = document.querySelector('.toc-tick:not(.is-active)');
-      const token = getComputedStyle(document.documentElement).getPropertyValue('--border-strong').trim();
-      return { token, mark: getComputedStyle(tick, '::before').backgroundColor };
+      const root = getComputedStyle(document.documentElement);
+      const probe = document.createElement('span');
+      probe.style.color = root.getPropertyValue('--border-strong').trim();
+      document.body.appendChild(probe);
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      return { token: root.getPropertyValue('--border-strong').trim(), expected, mark: getComputedStyle(tick, '::before').backgroundColor };
     })()`);
-    check('深色 TOC 刻度用 --border-strong', darkTick.token === '#6e7a86' && darkTick.mark === 'rgb(110, 122, 134)', JSON.stringify(darkTick));
+    check('深色 TOC 刻度用 --border-strong', darkTick.token !== '' && darkTick.mark === darkTick.expected, JSON.stringify(darkTick));
     await evaluate('delete document.documentElement.dataset.theme');
     check('TOC 面板初始关闭', (await evaluate('document.querySelector(".toc-pop") === null')) === true);
     await evaluate('document.querySelector(".toc-tick.is-h1").dispatchEvent(new PointerEvent("pointerenter", { bubbles: false }))');
@@ -1687,7 +1713,7 @@ async function main() {
     check('无 JS 保留回顶标记', (await evaluate('document.body.hasAttribute("data-totop")')) === true);
     check('无 JS 正文可读', (await evaluate('document.querySelector("article.markdown-body h1").textContent')) === 'Probe');
     check('无 JS 服务端不着色', (await evaluate('document.querySelectorAll("pre code span").length')) === 0);
-    check('无 JS 隐藏主题按钮', (await evaluate('getComputedStyle(document.getElementById("theme-toggle")).display')) === 'none');
+    check('无 JS 隐藏外观按钮', (await evaluate('getComputedStyle(document.getElementById("appearance-toggle")).display')) === 'none');
     check('无 JS 隐藏导航', (await evaluate('getComputedStyle(document.getElementById("nav-toggle")).display === "none" && getComputedStyle(document.getElementById("nav-panel")).display === "none"')) === true);
     check('无 JS 搜索入口是链接', (await evaluate('document.getElementById("search-open")?.getAttribute("href") === "/search?__mdview=search" && document.getElementById("search-pop")?.hidden === true')) === true);
     await goto('/big.txt');

@@ -1,5 +1,5 @@
 import type { IslandDefinition } from './types';
-import { mountTheme } from './islands/theme';
+import { mountAppearance } from './islands/appearance';
 import { mountNav } from './islands/nav';
 import { mountSearch } from './islands/search';
 import { mountMore } from './islands/more';
@@ -16,11 +16,11 @@ import { mountSource } from './islands/source';
 import { mountExport } from './islands/export';
 
 export const islands: Record<string, IslandDefinition> = {
-  theme: {
-    name: 'theme',
+  appearance: {
+    name: 'appearance',
     when: 'immediate',
-    root: () => document.getElementById('theme-toggle'),
-    mount: mountTheme,
+    root: () => document.getElementById('appearance-toggle'),
+    mount: mountAppearance,
   },
   nav: {
     name: 'nav',

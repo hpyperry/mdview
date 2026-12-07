@@ -222,7 +222,7 @@ chk "源码页文件信息" "$SRC" 'class="island-meta"'
 chk "源码页行锚点" "$SRC" 'id="L1"'
 chk "源码页内容" "$SRC" "hello"
 chk "源码页有下载入口" "$SRC" "?download=1"
-chk "源码页岛清单" "$SRC" 'data-islands="theme nav search islandhead more totop filetools source"' 
+chk "源码页岛清单" "$SRC" 'data-islands="appearance nav search islandhead more totop filetools source"' 
 nchk "源码页不挂 TOC 岛" "$SRC" ' totop toc'
 
 BIG="$(curl -s "$BASE/big.txt")"
@@ -236,7 +236,7 @@ nchk "大源码不截断" "$BIG" '前 1000 行'
 nchk "大源码无 text 通道" "$BIG" '?text=1'
 
 RENDER="$(curl -s "$BASE/a.md")"
-chk "文档岛清单" "$RENDER" 'data-islands="theme nav search islandhead more totop filetools toc linetarget code zoom export"' 
+chk "文档岛清单" "$RENDER" 'data-islands="appearance nav search islandhead more totop filetools toc linetarget code zoom export"' 
 nchk "文档不挂 source 岛" "$RENDER" ' source"'
 chk "渲染页行定位数据" "$RENDER" 'data-sourcepos='
 chk "Markdown 标题" "$RENDER" ">Hello</h1>"
@@ -270,7 +270,7 @@ chk "下载原始字节" "$(cat "$TMP/dl.md")" "# Hello"
 chk "文本下载" "$(curl -s "$BASE/b.txt?download=1")" "hello"
 
 SEARCH="$(curl -s --get --data-urlencode 'q=needle' "$BASE/search?__mdview=search")"
-chk "搜索页岛清单" "$SEARCH" 'data-islands="theme nav search totop"'
+chk "搜索页岛清单" "$SEARCH" 'data-islands="appearance nav search totop"'
 NAVJSON="$(curl -s "$BASE/_nav?__mdview=nav")"
 chk "导航 JSON" "$NAVJSON" '"type":"dir"'
 chk "导航含文件" "$NAVJSON" '"name":"a.md"'
@@ -506,7 +506,7 @@ chk "--no-search 关闭路由" "$(code "$NOS/search?__mdview=search&q=x")" "404"
 chk "--no-search 同名文件仍可取" "$(code "$NOS/search")" "200"
 NOS_HTML="$(curl -s "$NOS/")"
 nchk "--no-search 无搜索入口" "$NOS_HTML" 'id="search-open"'
-chk "--no-search 岛清单省略 search" "$NOS_HTML" 'data-islands="theme nav dirrows dirzip more totop"' 
+chk "--no-search 岛清单省略 search" "$NOS_HTML" 'data-islands="appearance nav dirrows dirzip more totop"' 
 
 echo "== max-preview server =="
 MP="$TMP/maxprev"

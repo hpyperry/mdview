@@ -15,6 +15,8 @@ function collectCss(): string {
 }
 
 function lightPalette(): string {
+  const style = document.documentElement.dataset.style;
+  const vars: string[] = [];
   for (const sheet of Array.from(document.styleSheets)) {
     let rules: CSSRuleList;
     try {
@@ -23,16 +25,18 @@ function lightPalette(): string {
       continue;
     }
     for (const rule of Array.from(rules)) {
-      if (!(rule instanceof CSSStyleRule) || rule.selectorText !== ':root') continue;
-      const vars: string[] = [];
+      if (!(rule instanceof CSSStyleRule)) continue;
+      const isBase = rule.selectorText === ':root';
+      const isClassicPreset = style === 'classic' && rule.selectorText === 'html[data-style="classic"]';
+      if (!isBase && !isClassicPreset) continue;
       for (let index = 0; index < rule.style.length; index += 1) {
         const name = rule.style.item(index);
         if (name.startsWith('--')) vars.push(`${name}:${rule.style.getPropertyValue(name)}`);
       }
-      if (vars.length > 0) return `${vars.join(';')};`;
     }
   }
-  return '';
+  // 后面的预设覆盖前面的基础色板，导出始终用当前风格的浅色 token。
+  return vars.length > 0 ? `${vars.join(';')};` : '';
 }
 
 function inlineImages(source: HTMLElement, clone: HTMLElement): void {

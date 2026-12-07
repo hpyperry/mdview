@@ -59,8 +59,8 @@
 - Markdown：标题/粗体/删除线/任务列表字面量/裸 HTML/表格 `style`/标题无 id；
 - 源码页：文件名为标题、类型/大小/行数/修改时间标签、行锚点、第 5 行内容、`预览`、下载入口；大于 256 KB 的文件
   全文输出为 24 个分块、服务端保留末行、无 `?text=1` 文本通道；
-- 岛屿清单：文档页 `theme nav search totop toc linetarget code zoom`，源码页
-  `theme nav search totop source`，搜索页与 `--no-search` 各自收敛；
+- 岛屿清单：文档页 `appearance nav search totop toc linetarget code zoom`，源码页
+  `appearance nav search totop source`，搜索页与 `--no-search` 各自收敛；
 - 导航分层：初始只到三层、第三层目录占位、`dir=` 只返回直接子项、`active` 脊柱
   含深页当前文件；`dir` 拒绝 `..`/绝对路径/文件/隐藏目录/`SKIP_DIRS`；safe 与隐藏过滤；
 - 下载：Content-Disposition、原始字节、Markdown 类型；
@@ -122,7 +122,7 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
 - highlight.js 实际着色、复制按钮与剪贴板反馈；
 - 图片放大：`href === src`、`showModal()`、焦点落在 dialog、关闭后焦点归还、
   修饰键不拦截；
-- 主题三态切换、快速连点循环、状态提示反馈，以及 localStorage 写入失败时仍能前进；
+- 外观浮层的开关与 Esc/点击外部关闭、风格与明暗切换、单选态互斥、状态提示反馈，以及 localStorage 写入失败时仍能前进；
   深色下文件导航展开三角保持 `currentColor` 描边，TOC 未选中刻度用 `--border-strong`；
 - 目录页/源码页的回到顶部按钮与平滑滚动；
 - 无 JS 基线：无 `<dialog>`/复制/语言条/回顶/目录死按钮，隐藏主题开关，
