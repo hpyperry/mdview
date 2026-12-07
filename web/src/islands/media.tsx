@@ -59,8 +59,28 @@ function MediaViewer() {
 
   function close(restoreFocus = false): void {
     if (closing) return;
+    const dialog = dialogRef.current;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!dialog || !dialog.open || reduce || typeof dialog.animate !== 'function') {
+      setClosing(true);
+      finishClose(restoreFocus);
+      return;
+    }
     setClosing(true);
-    finishClose(restoreFocus);
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      finishClose(restoreFocus);
+    };
+    const animation = dialog.animate(
+      [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'scale(.97)' },
+      ],
+      { duration: 140, easing: 'cubic-bezier(.4, 0, 1, 1)' },
+    );
+    animation.finished.then(finish).catch(finish);
   }
 
   function measureFit(): number {
@@ -178,6 +198,18 @@ function MediaViewer() {
           return;
         }
         dialog.showModal();
+        if (
+          typeof dialog.animate === 'function' &&
+          !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+          dialog.animate(
+            [
+              { opacity: 0, transform: 'translateY(10px) scale(.985)' },
+              { opacity: 1, transform: 'none' },
+            ],
+            { duration: 220, easing: 'cubic-bezier(.2, .8, .3, 1)' },
+          );
+        }
       }
       dialog.focus();
     } else if (dialog.open) {

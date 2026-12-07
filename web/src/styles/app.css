@@ -630,7 +630,9 @@ body[data-page="source"] .source { min-height: 100%; }
   box-shadow: var(--shadow-float);
 }
 .media-viewer.is-web-full { width: 100vw; height: 100vh; border-radius: 0; border-color: transparent; box-shadow: none; }
-.media-viewer::backdrop { background: rgba(0, 0, 0, .18); }
+.media-viewer::backdrop { background: rgba(0, 0, 0, .18); animation: media-backdrop-in .18s ease; }
+@keyframes media-backdrop-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .media-viewer::backdrop { animation: none; } }
 .media-panel {
   display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: inherit;
   position: relative; overflow: hidden;
