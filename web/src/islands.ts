@@ -13,6 +13,7 @@ import { mountLineTarget } from './islands/linetarget';
 import { mountMarkdownCode } from './islands/code';
 import { mountMedia } from './islands/media';
 import { mountSource } from './islands/source';
+import { mountMinimap } from './islands/minimap';
 import { mountExport } from './islands/export';
 
 export const islands: Record<string, IslandDefinition> = {
@@ -99,6 +100,12 @@ export const islands: Record<string, IslandDefinition> = {
     when: 'visible',
     root: () => document.querySelector('.source-wrap'),
     mount: mountSource,
+  },
+  minimap: {
+    name: 'minimap',
+    when: 'idle',
+    root: () => document.querySelector('.source-wrap'),
+    mount: mountMinimap,
   },
   export: {
     name: 'export',

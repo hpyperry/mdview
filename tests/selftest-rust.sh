@@ -222,7 +222,7 @@ chk "源码页文件信息" "$SRC" 'class="island-meta"'
 chk "源码页行锚点" "$SRC" 'id="L1"'
 chk "源码页内容" "$SRC" "hello"
 chk "源码页有下载入口" "$SRC" "?download=1"
-chk "源码页岛清单" "$SRC" 'data-islands="appearance nav search islandhead more totop filetools source"' 
+chk "源码页岛清单" "$SRC" 'data-islands="appearance nav search islandhead more totop filetools source minimap"' 
 nchk "源码页不挂 TOC 岛" "$SRC" ' totop toc'
 
 BIG="$(curl -s "$BASE/big.txt")"

@@ -419,6 +419,7 @@ async function main() {
     console.log('== preview page ==');
     await goto('/page.md');
     check('标题渲染', (await evaluate('document.querySelector("article.markdown-body h1").textContent')) === 'Probe');
+    check('文档页不挂 minimap', (await evaluate('document.querySelector(".minimap") === null')) === true);
     const tableGrid = await evaluate(`(() => {
       const cell = document.querySelector('.markdown-body td');
       const th = document.querySelector('.markdown-body thead th');
@@ -1460,6 +1461,32 @@ async function main() {
     const chunkedStarted = Date.now();
     await goto('/big.txt');
     check('源码全文分块容器', (await evaluate('document.querySelectorAll(".source-chunked .source-chunk").length')) === 31);
+    check('源码页挂载 minimap 岛', await waitFor('window.__mdviewIslands?.mounted.includes("minimap")', 3000));
+    const minimap = await evaluate(`(() => {
+      const host = document.querySelector('.minimap');
+      const canvas = host?.querySelector('canvas');
+      const view = host?.querySelector('.minimap-view');
+      return host && canvas && view ? {
+        width: Math.round(host.getBoundingClientRect().width),
+        height: Math.round(host.getBoundingClientRect().height),
+        drawn: canvas.width > 0 && canvas.height > 0,
+        viewHeight: parseFloat(view.style.height) || 0,
+      } : null;
+    })()`);
+    check('minimap 有图形与视口框', minimap !== null && minimap.width === 64 && minimap.height > 100 && minimap.drawn && minimap.viewHeight > 0, JSON.stringify(minimap));
+    await evaluate('document.querySelector(".content-card").scrollTop = 2000');
+    await sleep(150);
+    const minimapMoved = await evaluate('parseFloat(document.querySelector(".minimap-view").style.top)');
+    check('minimap 视口跟随滚动', minimapMoved > 0, String(minimapMoved));
+    const minimapJump = await evaluate(`(() => {
+      const host = document.querySelector('.minimap');
+      const rect = host.getBoundingClientRect();
+      const card = document.querySelector('.content-card');
+      const before = card.scrollTop;
+      host.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: rect.left + 10, clientY: rect.top + rect.height * 0.8 }));
+      return { before, after: card.scrollTop, max: card.scrollHeight - card.clientHeight };
+    })()`);
+    check('minimap 点击跳转', minimapJump.after > minimapJump.before && minimapJump.after > minimapJump.max * 0.6, JSON.stringify(minimapJump));
     const sourceCard = await evaluate(`(() => {
       const card = document.querySelector('.content-card');
       const gutter = document.querySelector('.source-chunk .gutter');

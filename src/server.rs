@@ -3865,6 +3865,7 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
     }
     if page.kind == PageKind::Source {
         islands.push("source");
+        islands.push("minimap");
     }
     let islands = islands.join(" ");
     let root = escape_html(&root_name(state));
