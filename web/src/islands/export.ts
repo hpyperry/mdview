@@ -14,28 +14,44 @@ function collectCss(): string {
   return parts.join('\n');
 }
 
-function lightPalette(): string {
-  const style = document.documentElement.dataset.style;
+function paletteFor(theme: 'light' | 'dark'): string {
+  const style = document.documentElement.dataset.style === 'classic' ? 'classic' : 'xcode';
   const vars: string[] = [];
-  for (const sheet of Array.from(document.styleSheets)) {
-    let rules: CSSRuleList;
-    try {
-      rules = sheet.cssRules;
-    } catch {
-      continue;
+  const want = (selector: string): boolean => {
+    const text = selector.replace(/\s+/g, ' ');
+    if (text === ':root') return true;
+    const isClassicBlock = text.includes('[data-style="classic"]');
+    if (text.startsWith('html[data-style="classic"]') && !text.includes('data-theme')) {
+      return style === 'classic';
     }
+    if (theme === 'dark' && text.includes('[data-theme="dark"]')) {
+      return style === 'classic' ? isClassicBlock : !isClassicBlock;
+    }
+    return false;
+  };
+  const walk = (rules: CSSRuleList): void => {
     for (const rule of Array.from(rules)) {
-      if (!(rule instanceof CSSStyleRule)) continue;
-      const isBase = rule.selectorText === ':root';
-      const isClassicPreset = style === 'classic' && rule.selectorText === 'html[data-style="classic"]';
-      if (!isBase && !isClassicPreset) continue;
+      if (rule instanceof CSSMediaRule) {
+        if (/prefers-color-scheme:\s*dark/.test(rule.media.mediaText) && theme === 'dark') {
+          walk(rule.cssRules);
+        }
+        continue;
+      }
+      if (!(rule instanceof CSSStyleRule) || !want(rule.selectorText)) continue;
       for (let index = 0; index < rule.style.length; index += 1) {
         const name = rule.style.item(index);
         if (name.startsWith('--')) vars.push(`${name}:${rule.style.getPropertyValue(name)}`);
       }
     }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      walk(sheet.cssRules);
+    } catch {
+      // 跨域样式表用不到。
+    }
   }
-  // 后面的预设覆盖前面的基础色板，导出始终用当前风格的浅色 token。
+  // 后面的预设 / 深色块覆盖前面的基础色板。
   return vars.length > 0 ? `${vars.join(';')};` : '';
 }
 
@@ -102,6 +118,7 @@ function buildStandaloneHtml(article: HTMLElement, title: string): string {
   });
 
   const extra = `
+html, body { height: auto; overflow: visible; }
 html { background: var(--surface); }
 body { margin: 0; background: var(--surface); color: var(--fg); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body > .doc-prose { padding: 0 16px 48px; }
@@ -123,37 +140,6 @@ function escapeHtml(value: string): string {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[ch] as string));
 }
-
-/// 在独立窗口里打印导出的 HTML：只含正文，且和导出文件完全一致。
-function printStandalone(html: string): void {
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const win = window.open(url, '_blank');
-  if (!win) {
-    URL.revokeObjectURL(url);
-    window.print();
-    return;
-  }
-  let printed = false;
-  const run = (): void => {
-    if (printed) return;
-    printed = true;
-    try {
-      win.focus();
-      win.print();
-    } catch {
-      // 用户可能已经关掉了窗口。
-    }
-  };
-  try {
-    if (win.document?.readyState === 'complete') window.setTimeout(run, 60);
-    else win.addEventListener('load', () => window.setTimeout(run, 60), { once: true });
-  } catch {
-    window.setTimeout(run, 300);
-  }
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 
 function inlineImages(source: HTMLElement, clone: HTMLElement): void {
   const originals = Array.from(source.querySelectorAll('img'));
@@ -234,7 +220,14 @@ function download(blob: Blob, name: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function renderPng(article: HTMLElement, name: string): Promise<void> {
+interface Rendered {
+  canvas: HTMLCanvasElement;
+  width: number;
+  height: number;
+  background: string;
+}
+
+async function renderCanvas(article: HTMLElement, theme: 'light' | 'dark'): Promise<Rendered> {
   await document.fonts.ready;
 
   const rect = article.getBoundingClientRect();
@@ -254,13 +247,13 @@ async function renderPng(article: HTMLElement, name: string): Promise<void> {
   }
 
   const clone = article.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll('.code-bar, .copy-btn, .zoomdlg, .totop').forEach((node) => node.remove());
+  clone.querySelectorAll('.code-bar .copy-btn, .copy-btn, .zoomdlg, .totop').forEach((node) => node.remove());
   inlineImages(article, clone);
   clone.style.maxWidth = 'none';
   clone.style.width = `${width}px`;
   clone.style.margin = '0';
-  clone.style.background = '#ffffff';
-  clone.style.color = '#1f2328';
+  clone.style.background = 'transparent';
+  clone.style.color = 'inherit';
 
   const style = document.createElement('style');
   style.textContent = collectCss();
@@ -268,9 +261,11 @@ async function renderPng(article: HTMLElement, name: string): Promise<void> {
   const wrapper = document.createElement('div');
   wrapper.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
   const bodyFont = getComputedStyle(document.body).font;
+  const palette = paletteFor(theme);
+  const background = theme === 'dark' ? '#1c1c1e' : '#ffffff';
   wrapper.setAttribute(
     'style',
-    `width:${width}px;background:#ffffff;color:#1f2328;font:${bodyFont};${lightPalette()}`,
+    `width:${width}px;background:${background};color:var(--fg);font:${bodyFont};${palette}`,
   );
   wrapper.appendChild(style);
   wrapper.appendChild(clone);
@@ -286,15 +281,62 @@ async function renderPng(article: HTMLElement, name: string): Promise<void> {
   canvas.height = Math.round(height * scale);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('无法创建画布');
-  context.fillStyle = '#ffffff';
+  context.fillStyle = background;
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.scale(scale, scale);
   context.drawImage(image, 0, 0);
 
+  return { canvas, width, height, background };
+}
+
+async function renderPng(article: HTMLElement, name: string): Promise<void> {
+  const { canvas } = await renderCanvas(article, 'light');
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('无法生成图片');
   download(blob, `${safeName(name)}.png`);
 }
+
+const PDF_MARGIN_MM = 14;
+const PDF_PAGE_W_MM = 210;
+const PDF_PAGE_H_MM = 297;
+
+async function renderPdf(article: HTMLElement, name: string): Promise<void> {
+  const { canvas, width, height } = await renderCanvas(article, resolvedTheme());
+  const { jsPDF } = await import('jspdf');
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+  const contentW = PDF_PAGE_W_MM - PDF_MARGIN_MM * 2;
+  const contentH = PDF_PAGE_H_MM - PDF_MARGIN_MM * 2;
+  const mmPerPx = contentW / width;
+  const pagePx = Math.floor(contentH / mmPerPx);
+  if (pagePx <= 0) throw new Error('文档过长');
+
+  const ratio = canvas.height / height;
+  for (let offset = 0, page = 0; offset < height; page += 1) {
+    const sliceH = Math.min(pagePx, height - offset);
+    const slice = document.createElement('canvas');
+    slice.width = canvas.width;
+    slice.height = Math.max(1, Math.round(sliceH * ratio));
+    const context = slice.getContext('2d');
+    if (!context) throw new Error('无法创建画布');
+    context.drawImage(
+      canvas,
+      0, Math.round(offset * ratio), canvas.width, slice.height,
+      0, 0, slice.width, slice.height,
+    );
+    if (page > 0) pdf.addPage();
+    pdf.addImage(
+      slice.toDataURL('image/png'),
+      'PNG',
+      PDF_MARGIN_MM,
+      PDF_MARGIN_MM,
+      contentW,
+      sliceH * mmPerPx,
+    );
+    offset += sliceH;
+  }
+  pdf.save(`${safeName(name)}.pdf`);
+}
+
 
 export function mountExport(): void {
   const pngButton = document.getElementById('export-png') as HTMLButtonElement | null;
@@ -328,14 +370,22 @@ export function mountExport(): void {
     flashDone(downloadLink);
   });
 
-  pdfButton?.addEventListener('click', () => {
+  pdfButton?.addEventListener('click', async () => {
     const article = document.querySelector<HTMLElement>('.markdown-body');
-    if (!article) return;
+    if (!article || pdfButton.dataset.busy === '1') return;
+    pdfButton.dataset.busy = '1';
+    pdfButton.disabled = true;
     try {
-      printStandalone(buildStandaloneHtml(article, name));
+      await renderPdf(article, name);
+      flashDone(pdfButton);
     } catch (error) {
       console.error('[mdview] export pdf failed', error);
-      say('导出失败，请重试');
+      say(error instanceof Error && error.message === '文档过长'
+        ? '文档太长，请改用导出图片'
+        : '导出失败，请重试');
+    } finally {
+      delete pdfButton.dataset.busy;
+      if (!pdfButton.classList.contains('is-done')) pdfButton.disabled = false;
     }
   });
 

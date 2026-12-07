@@ -283,7 +283,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | 顶部栏/导航/页面 chrome/内容面 | `html_page`、`crumbs_html`、`nav.tsx` |
 | TOC 常驻岛/细轨/返回顶部 | `web/src/islands/toc.tsx` + `app.css` 的 `.toc-island`/`.toc-tip`/`.totop` 媒体查询 |
 | TOC/行定位/代码条/主题/导航/大源码分块 | `web/src/islands/*` |
-| 导出图片 / PDF / HTML | `web/src/islands/export.ts` + `web/src/styles/app.css` 的 `@media print` + 文档页工具栏 |
+| 导出图片 / PDF / HTML | `web/src/islands/export.ts` + `web/src/styles/app.css` 的 `@media print` + 文档页工具栏；PDF = canvas + jsPDF（位图，文字不可选） |
 | 岛屿清单/水合策略 | `src/server.rs` 的 `data-islands` + `web/src/app.ts` |
 | 全站导航树/接口 | `src/server.rs` 的 `/_nav?__mdview=nav`、`nav_payload`/`nav_dir_payload` + `web/src/islands/nav.tsx` |
 | 内部 URL/搜索/资产路由 | `internal_marker` + `search`/`nav`/`asset_or_file`；表单用隐藏 `__mdview` 字段 |

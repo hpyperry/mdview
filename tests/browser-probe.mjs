@@ -683,21 +683,30 @@ async function main() {
     await goto('/export.md');
     check('导出按钮存在', (await evaluate('document.querySelectorAll(".export-action").length')) === 3);
     check('导出岛已水合', await waitFor('window.__mdviewIslands?.mounted.includes("export")', 3000));
-    const printed = await evaluate(`(async () => {
-      let count = 0;
-      const originalOpen = window.open;
-      window.open = () => ({
-        document: { readyState: 'complete' },
-        addEventListener() {},
-        focus() {},
-        print() { count += 1; },
-      });
+    const pdfExport = await evaluate(`(async () => {
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let blob = null;
+      let name = '';
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { name = this.download; };
       document.getElementById('export-pdf').click();
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      window.open = originalOpen;
-      return count;
+      const deadline = Date.now() + 25000;
+      while (!blob && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
+      HTMLAnchorElement.prototype.click = originalClick;
+      URL.createObjectURL = originalCreate;
+      if (!blob) return { ok: false, status: document.querySelector('.export-status')?.textContent };
+      const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+      return {
+        ok: true,
+        type: blob.type,
+        name,
+        size: blob.size,
+        signature: [...head].map((value) => String.fromCharCode(value)).join(''),
+      };
     })()`);
-    check('导出 PDF 打开独立打印窗口', printed === 1, String(printed));
+    check('导出 PDF 直接下载', pdfExport.ok === true && pdfExport.type === 'application/pdf' && pdfExport.signature === '%PDF-', JSON.stringify(pdfExport));
+    check('导出 PDF 体积合理', pdfExport.size > 10000, JSON.stringify(pdfExport));
     const exported = await evaluate(`(async () => {
       const originalCreate = URL.createObjectURL;
       const originalClick = HTMLAnchorElement.prototype.click;
@@ -790,6 +799,7 @@ async function main() {
         image: text.includes('data:image/'),
         code: text.includes('class="code-block"'),
         sourcepos: text.includes('data-sourcepos='),
+        scrollable: text.includes('height: auto; overflow: visible'),
       };
     })()`);
     check('导出 HTML 下载文件', htmlExport.ok === true && String(htmlExport.download).endsWith('.html'), JSON.stringify(htmlExport));
@@ -799,6 +809,7 @@ async function main() {
     check('导出 HTML 不含脚本', htmlExport.script === false, JSON.stringify(htmlExport));
     check('导出 HTML 内联图片', htmlExport.image === true, JSON.stringify(htmlExport));
     check('导出 HTML 保留代码块', htmlExport.code === true, JSON.stringify(htmlExport));
+    check('导出 HTML 可直接滚动', htmlExport.scrollable === true, JSON.stringify(htmlExport));
     check('导出 HTML 跟随主题', htmlExport.theme === 'light', JSON.stringify(htmlExport));
     const downloadDone = await evaluate(`(() => {
       const link = [...document.querySelectorAll('.island-actions a.action')].find((a) => a.href.includes('?download=1'));
