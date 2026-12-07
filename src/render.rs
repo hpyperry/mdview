@@ -1,9 +1,8 @@
-//! Markdown rendering: comrak core + the VS Code/comrak conformance layer.
+//! Markdown rendering: comrak core plus the security/URL layer.
 //!
-//! Per ADR 0005/0007:
-//! - core semantics follow VS Code/markdown-it;
-//! - linkify, reference definitions, front matter, URL normalization and image
-//!   alt use comrak behavior;
+//! Per ADR 0040:
+//! - parsing and output semantics follow comrak;
+//! - extensions (tables, footnotes, alerts, task lists, …) are enabled together;
 //! - protocol validation and root-relative URL rewriting stay custom.
 
 use std::fmt::Write as _;

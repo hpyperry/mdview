@@ -1,7 +1,7 @@
 //! Trust state for the served root.
 //!
-//! The interactive prompt and TOML config are implemented here. The
-//! untrusted `.md` interstitial is wired with the Markdown renderer in P2.
+//! The interactive prompt and TOML config live here; the server renders the
+//! one-time confirmation interstitial for untrusted Markdown files.
 
 use std::collections::BTreeMap;
 use std::io::{IsTerminal, Write};

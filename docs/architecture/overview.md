@@ -1,7 +1,7 @@
 # 新版 mdview：Rust 单文件可执行 Markdown 预览服务器
 
 **Status**: agreed（2026-10-19）
-**Branch**: `refactor/new-md-view-server`
+**Branch**: `main`（重写阶段为 `refactor/new-md-view-server`）
 **Supersedes**: 旧 Python 单文件实现（`mdview.py` / `dist/mdview.min.py`）
 
 > 2026-10-19 补充：页面外壳与阅读排版由 [ADR 0008](adr/0008-docs-shell-and-reading-typography.md)
@@ -33,7 +33,7 @@
 | 服务器契约 | 保留旧 URL/CLI；新增 Trust 与安全级别参数 | ADR 0004 / 0006 |
 | Markdown 解析器 | comrak 0.56 + 必要的安全/视觉自定义层 | [ADR 0040](adr/0040-comrak-as-baseline.md) |
 | 语义基准 | **comrak 行为**；扩展集含表格、任务列表、脚注、提示块、定义列表、emoji、上下标、高亮/插入/剧透、数学标记与标题 id；`data:image/*` 放行、`vscode:` 链接拒绝 | ADR 0040 |
-| 视觉基准 | 文档站外壳 + 780/16/1.7 阅读排版；代码高亮继续用 VS Code CSS/配色，主题三态 | ADR 0008 |
+| 视觉基准 | 文档站外壳 + 最多 1200px 阅读行、16px、1.7 行高；两套外观预设（Xcode / 经典）× 三态明暗；代码高亮继续用 VS Code CSS/配色 | ADR 0008 / [0028](adr/0028-full-width-shell-and-toc-split.md) / [0039](adr/0039-appearance-presets.md) |
 | 代码高亮 | 内嵌完整 highlight.js，浏览器端；沿用 VS Code 的 highlight.css | ADR 0038 |
 | 裸 HTML | 始终透传；靠 Trust + CSP 约束 | [ADR 0006](adr/0006-html-trust-and-csp.md) |
 | Trust | 启动时按根目录询问；存用户配置目录；未信任时每次打开 `.md` 都拦 | ADR 0006 |
@@ -182,7 +182,7 @@ URL 重写与协议白名单仍是本站自己的契约，不受语义基准影�
 - `prefers-color-scheme` 自动切换；无 JS 时默认亮色，内容仍可读。
 - 页面内容包在 `.markdown-body` 中；服务端 chrome（面包屑、下载、回到顶部）
   用独立 class，不复用 Markdown 内容选择器。
-- 代码块使用 VS Code 的复制按钮外观；不再保留旧版的“语言条 + 代码区”两段式。
+- 代码块由服务端输出 `<pre><code class="language-…">`，不在服务端着色；语言条与复制按钮由前端岛生成，外观沿用 VS Code。
 - 图片放大、回到顶部、下载按钮是本服务器的附加功能，不属于 VS Code 预览；
   它们不改变 Markdown 内容语义，但会改变图片外层的 DOM（`<a class="zoom">`）。
 

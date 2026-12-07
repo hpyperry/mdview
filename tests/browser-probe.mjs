@@ -1031,6 +1031,63 @@ async function main() {
     await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await goto('/page.md');
     check('390 无横向溢出', (await evaluate('document.documentElement.scrollWidth <= innerWidth + 1')) === true);
+    for (const path of ['/', '/AGENTS.md', '/AGENTS.md?raw=1']) {
+      await goto(path);
+      const tip = await evaluate(`(() => {
+        const button = document.getElementById('appearance-toggle');
+        const cs = getComputedStyle(button, '::after');
+        const rect = button.getBoundingClientRect();
+        const width = parseFloat(cs.width) || 0;
+        const right = cs.right === 'auto'
+          ? rect.left + (parseFloat(cs.left) || 0) + width
+          : rect.left + rect.width - (parseFloat(cs.right) || 0);
+        return {
+          document: document.documentElement.scrollWidth,
+          viewport: innerWidth,
+          tipRight: Math.round(right),
+          tip: button.dataset.tip,
+        };
+      })()`);
+      check(`390 顶栏提示不超出视口 ${path}`, tip.tipRight <= tip.viewport, JSON.stringify(tip));
+      check(`390 顶栏提示不撑宽页面 ${path}`, tip.document <= tip.viewport + 1, JSON.stringify(tip));
+    }
+    await goto('/page.md');
+    const narrowProse = await evaluate(`(() => {
+      const prose = document.querySelector('.doc-prose');
+      const body = document.querySelector('.doc-prose .markdown-body');
+      const p = prose.getBoundingClientRect();
+      const b = body.getBoundingClientRect();
+      return {
+        leftGap: Math.round(b.left - p.left),
+        rightGap: Math.round(p.right - b.right),
+        width: Math.round(b.width),
+      };
+    })()`);
+    check(
+      '390 正文铺满主岛',
+      narrowProse.leftGap <= 1 && narrowProse.rightGap <= 1 && narrowProse.width > 340,
+      JSON.stringify(narrowProse),
+    );
+    const wideTable = await evaluate(`(() => {
+      const table = document.createElement('table');
+      const long = 'x'.repeat(160);
+      table.innerHTML = '<tbody><tr><td>' + long + '</td><td>' + long + '</td></tr></tbody>';
+      document.querySelector('.doc-prose .markdown-body').appendChild(table);
+      const style = getComputedStyle(table);
+      const result = {
+        overflowX: style.overflowX,
+        display: style.display,
+        scrollable: table.scrollWidth > table.clientWidth,
+        exceeds: table.scrollWidth > 340,
+      };
+      table.remove();
+      return result;
+    })()`);
+    check(
+      '390 宽表格横向滚动',
+      wideTable.overflowX === 'auto' && wideTable.display === 'block' && wideTable.scrollable && wideTable.exceeds,
+      JSON.stringify(wideTable),
+    );
 
     console.log('== shell alignment ==');
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });

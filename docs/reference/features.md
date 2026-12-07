@@ -1,7 +1,7 @@
 # 功能矩阵
 
 **适用版本**：mdview 2.6.0
-**最后核对**：2026-11-11
+**最后核对**：2026-12-08
 **用途**：后续需求、回归测试和 agent 验收都从这里取编号；新增功能追加编号，不重排旧编号。
 
 状态说明：
@@ -68,9 +68,10 @@
 | F-101 | 大源码高亮调度 | 大源码仍按 500 行分块、可见块懒高亮；每轮 `requestIdleCallback` 只高亮一个块，快速滚过时跳过已离开视口的排队块；单块 >256KB 关闭高亮；滚动阶段不产生多块叠加的长任务 | 浏览器探针、CDP 长任务对比；[复测文档](../../tests/fixtures/large-source-highlight/README.md) · [测试报告](../testing/reports/test-report-2026-11-07-large-source-highlight.md) | ✅ 自动 |
 | F-102 | 资源按需加载与压缩 | 源码页/含代码文档才加载 highlight.js 与 highlight.css；文本响应 gzip/br、二进制不压缩并带 Vary；vendor CSS 构建时 minify；旧外壳 CSS 清理；meta description | 黑盒、浏览器探针、Lighthouse；[复测文档](../../tests/fixtures/performance/README.md) · [测试报告](../testing/reports/test-report-2026-11-11-performance.md) | ✅ 自动 |
 | F-106 | 非文档页无阴影与源码行号 | `source`/`dir`/`search`/`other` 的 `.content-card` 去掉投影只留描边；源码行号 12px、行高与代码统一 21px、等宽右对齐、无分隔线、`position: sticky; left: 0` 横向滚动时固定；行号是 `<pre>`，需显式 `border: 0` 抵消 `markdown.css` 的全局 `pre` 边框 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
-| F-107 | 源码页 minimap | 源码页右侧 128px canvas 缩略图（对齐 VS Code：默认 120 列 + 8px gutter；宽度与边距由 `--minimap-width`/`--minimap-gap` 决定，只占内容区域，从页头下方开始，源码页隐藏原生滚动条）：按文本行绘制色条（注释更淡、按缩进偏移），缩略图与视口框按内容区高度映射，视口框映射可视区并跟随滚动；点击/拖动定位；主题切换重绘；位于页头之下；页内查找框与回顶按钮按缩略图实际左边缘动态计算间距，不写死像素；<900px 隐藏；只在源码页挂 `minimap` 岛 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
+| F-107 | 源码页 minimap | 源码页右侧 128px canvas 缩略图（宽度与边距由 `--minimap-width`（默认 128px）/`--minimap-gap`（默认 8px）决定，只占内容区域，从页头下方开始，源码页隐藏原生滚动条）：按文本行绘制色条（注释更淡、按缩进偏移），缩略图与视口框按内容区高度映射，视口框映射可视区并跟随滚动；点击/拖动定位；主题切换重绘；位于页头之下；页内查找框与回顶按钮按缩略图实际左边缘动态计算间距，不写死像素；<900px 隐藏；只在源码页挂 `minimap` 岛 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
 | F-108 | 页内查找开关与保留 | 工具栏放大镜按钮切换：第一次点开、再次点收起；查询文本、结果次数在当前文件未切换时保留，重开按原查询重新高亮；Esc 与关闭按钮同样收起；切换文件后随页面重置 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
 | F-109 | Markdown 源码高亮与长行边界 | Markdown 源码按行调用 highlight.js，强调不会跨行配对；`**加粗**` 按行识别；源码内容区在缩略图左侧结束（留 8px），超长行在源码区内部横向滚动，不画到缩略图下面 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
+| F-110 | 单列正文宽度与宽表格 | <1280px 单列时正文铺满主岛，左右留白对称；宽表格在正文列内横向滚动，窄屏不被主岛裁切；≥1280px 仍居中并限制最大 1200px 阅读行 | 浏览器探针；[复测文档](../../tests/fixtures/doc-width-table/README.md) | ✅ 自动 |
 | F-35 | 源码页操作 | 预览收在顶栏点状菜单；回到顶部、面包屑；不提供下载按钮 | 浏览器探针、视觉 | ✅ 自动 |
 
 ## E. 搜索
@@ -196,7 +197,7 @@
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
 | F-94 | 引用块留白 | 底色引用块上下内边距对称（8px）；块内首/末子元素的外边距收口，列表末项也不残留空带；块后间距 16px、多段引用段间距 16px；嵌套引用同样对称 | 浏览器探针；[复测文档](../../tests/fixtures/blockquote-spacing/README.md) | ✅ 自动 |
-| F-100 | 干净顶栏与页头岛 | 顶栏最左是首页 logo 与导航、右侧搜索/主题；logo 24×24 链接 `/`；SVG/PNG favicon 走 `/_assets/favicon.*?__mdview=asset`；页面身份与操作回到内容区 sticky 页头岛；长面包屑在页头内换行；顶栏/主岛/TOC 间距 24px；源码/目录/搜索页头结构一致 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/logo-favicon/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-11-logo-favicon.md) | ✅ 自动 |
+| F-100 | 干净顶栏与页头岛 | 顶栏最左是首页 logo 与导航、右侧搜索/主题；logo 24×24 链接 `/`；SVG/PNG favicon 走 `/_assets/favicon.*?__mdview=asset`；页面身份与操作回到内容区 sticky 页头岛；长面包屑在页头内换行；顶栏/主岛/TOC 间距 24px；源码/目录/搜索页头结构一致；顶栏按钮提示浮层贴按钮右侧，窄屏不伸出视口、不撑宽页面 | 服务端单测、浏览器探针；[视觉验收](../testing/reports/browser-report-2026-11-11-logo-favicon.md) · [窄屏提示复测](../../tests/fixtures/mobile-topbar-tooltip/README.md) · [本轮报告](../testing/reports/browser-report-2026-12-08-audit-mobile-and-doc-width.md) | ✅ 自动 |
 | F-98 | 固定主岛与岛内滚动 | ≥901px 桌面端顶栏、主岛与 TOC 岛固定；`.content-card` 是唯一滚动容器，body 不滚动；纵向关闭弹性回弹（`overscroll-behavior-y: none`），横向保持 `auto` 以放行浏览器后退/前进手势；正文、目录、源码与搜索结果在岛内滚动；≤900px 保留普通文档滚动；回顶、TOC 跳转与 scroll-spy、大源码懒加载都感知滚动容器 | 浏览器探针；[复测文档](../../tests/fixtures/overscroll/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-11-overscroll.md) | ✅ 自动 |
 | F-95 | 导出图片 / PDF | 文档页导出 PNG 长图（白底、2x、超长自动降级并提示）；PDF 走浏览器打印，打印样式隐藏顶栏、岛页头、面包屑、TOC、代码条与卡片外框，只留正文；导出图片时底部显示进度条（阶段 + 百分比），完成后收起；下载/导出完成后图标变绿色对勾并禁用约 500ms，随后恢复；导出过程与成功都不显示状态文案；无 JS 隐藏按钮 | 浏览器探针、Rust 服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
 | F-104 | 单文件 HTML 导出 | 导出正文、样式、已高亮代码与图片（data URI）为单个自包含 `.html`；不依赖服务器与网络；主题跟随当前外观；只含正文，不含文件名、路径、TOC、文件信息与操作按钮；导出前剥离 `script`/`iframe`/事件属性与非图片 `data:`/`javascript:` 目标；文件内相对链接改写为绝对 URL；覆盖整站 `height:100%; overflow:hidden`，打开后可直接滚动 | 浏览器探针、服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
