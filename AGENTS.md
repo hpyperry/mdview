@@ -81,7 +81,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 
 按优先级读：
 
-1. `docs/architecture/adr/0005-vscode-1.142-as-oracle.md`：Markdown 语义、代码高亮与渲染结构对齐 VS Code；
+1. `docs/architecture/adr/0040-comrak-as-baseline.md`：Markdown 语义以 comrak 为准，扩展集与标题 id 的口径；
 2. `docs/architecture/adr/0007-hard-edge-cases-use-comrak.md`：linkify / 引用定义 / front matter /
    URL 与 alt 的 accepted deviations；
 3. `docs/architecture/adr/0006-html-trust-and-csp.md`：裸 HTML 透传与 Trust/CSP；
@@ -98,8 +98,8 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
    `docs/archive/rust-rewrite/execution-plan.md`；
 5. `docs/research/comrak-vs-markdown-it.md`：P0 差分证据。
 
-**不要“顺手修”记录在案的取舍。** 典型：标题无 id、`www.` 链接化、
-字面 `%xx` 文件名不可达。它们都有 ADR/测试钉着。
+**不要“顺手修”记录在案的取舍。** 典型：`www.` 链接化、字面 `%xx` 文件名
+不可达。它们都有 ADR/测试钉着。
 
 ## 代码地图
 
@@ -139,7 +139,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
    `render_cache_invalidates_on_mtime_and_size` 仍绿。
 5. **服务端不生成高亮 HTML**：只输出 `language-…` 类名，highlight.js 在浏览器执行；
    语言条、复制按钮、TOC 由 `web/src/` 的 island 运行时生成，服务端 Markdown 输出
-   不得添加标题 id。
+   不得为了排版自行改写标题内容；标题 id 与锚点由 comrak 生成。
 
    外壳布局约束：`.app` 不设最大宽度、只保留 16px 外边距，顶栏与主岛铺满视口；
    顶栏 sticky `top:12`；正文始终是主网格。**≥1280px** 的 Markdown 页：主岛左边缘

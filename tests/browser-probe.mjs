@@ -191,7 +191,7 @@ async function writeFixture(root) {
   const filler = Array.from({ length: 120 }, (_, i) => `第 ${i + 1} 段，用来把页面撑到可滚动。`).join('\n\n');
   await writeFile(
     join(root, 'page.md'),
-    `# Probe\n\n中文 **粗体**。\n\n## Section A\n\n\`\`\`python\ndef f():\n    return 1\n\`\`\`\n\n\`\`\`\nplain fence text\n\`\`\`\n\n### Sub\n\n![图](img.png)\n\n[目录](/)\n\n#### Detail\n\n细节段落。\n\n##### Note\n\n注释段落。\n\n###### Tiny\n\n最小段落。\n\n## Section B\n\n末尾段落。\n\n| 列 | 值 |\n|---|---|\n| a | 1 |\n\n- [ ] todo\n- [x] done\n\n${filler}\n`,
+    `# Probe\n\n中文 **粗体**。\n\n## Section A\n\n\`\`\`python\ndef f():\n    return 1\n\`\`\`\n\n\`\`\`\nplain fence text\n\`\`\`\n\n### Sub\n\n![图](img.png)\n\n[目录](/)\n\n#### Detail\n\n细节段落。\n\n##### Note\n\n注释段落。\n\n###### Tiny\n\n最小段落。\n\n## Section B\n\n末尾段落。\n\n| 列 | 值 |\n|---|---|\n| a | 1 |\n\n- [ ] todo\n- [x] done\n\n> [!NOTE]\n> alert body\n\nterm\n: definition\n\n==hl== ++ins++ ||spoiler|| :smile: ref[^1]\n\n[^1]: note body\n\n${filler}\n`,
   );
   const longSections = Array.from(
     { length: 60 },
@@ -441,6 +441,29 @@ async function main() {
     check('任务列表是只读复选框', tasks.length === 2 && tasks.every((t) => t.disabled) && tasks[0].checked === false && tasks[1].checked === true, JSON.stringify(tasks));
     check('任务列表条目无项目符号', tasks.every((t) => t.listStyle === 'none'), JSON.stringify(tasks));
     check('任务列表标记不出现在文本', tasks.every((t) => !t.text.includes('[')), JSON.stringify(tasks));
+    const extensions = await evaluate(`(() => {
+      const alert = document.querySelector('.markdown-body .markdown-alert');
+      const dl = document.querySelector('.markdown-body dl');
+      const footnotes = document.querySelector('.markdown-body .footnotes');
+      return {
+        alert: alert?.className,
+        alertTitle: alert?.querySelector('.markdown-alert-title')?.textContent,
+        dl: Boolean(dl && dl.querySelector('dt') && dl.querySelector('dd')),
+        footnote: Boolean(footnotes && footnotes.querySelector('li[id]')),
+        mark: document.querySelector('.markdown-body mark')?.textContent,
+        ins: document.querySelector('.markdown-body ins')?.textContent,
+        spoiler: document.querySelector('.markdown-body .spoiler')?.textContent,
+        emoji: [...document.querySelectorAll('.markdown-body p')].some((el) => el.textContent.includes('😄')),
+        anchor: document.querySelector('.markdown-body h1 .anchor')?.getAttribute('href'),
+        headingId: document.querySelector('.markdown-body h1')?.id,
+      };
+    })()`);
+    check('提示块结构', extensions.alert === 'markdown-alert markdown-alert-note' && extensions.alertTitle === 'Note', JSON.stringify(extensions));
+    check('定义列表结构', extensions.dl, JSON.stringify(extensions));
+    check('脚注结构', extensions.footnote, JSON.stringify(extensions));
+    check('行内扩展', extensions.mark === 'hl' && extensions.ins === 'ins' && extensions.spoiler === 'spoiler', JSON.stringify(extensions));
+    check('emoji shortcode', extensions.emoji, JSON.stringify(extensions));
+    check('标题 id 与锚点', extensions.headingId === 'probe' && extensions.anchor === '#probe', JSON.stringify(extensions));
     check('文档面包屑完整', await crumbsComplete('.gap-crumb .crumbs', 'page.md'));
     check('顶栏显示文件名', (await evaluate('document.querySelector(".topbar-title h1")?.textContent')) === 'page.md');
     check(
@@ -1059,7 +1082,7 @@ async function main() {
     check(
       'TOC 点击 h1 跳转',
       await waitFor(
-        '(() => { const top = document.getElementById("toc-1").getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()',
+        '(() => { const top = document.querySelectorAll(".markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6")[0].getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()',
         3000,
       ),
     );
@@ -1070,7 +1093,7 @@ async function main() {
     check(
       'TOC 点击 h2 跳转',
       await waitFor(
-        '(() => { const top = document.getElementById("toc-2").getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()',
+        '(() => { const top = document.querySelectorAll(".markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6")[1].getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()',
         3000,
       ),
     );
@@ -1078,23 +1101,23 @@ async function main() {
     await waitFor('document.querySelectorAll(".toc-pop .toc-link").length === 7', 2000);
     await evaluate(`(() => {
       const card = document.querySelector('.content-card');
-      const t = document.getElementById('toc-7');
+      const t = document.querySelectorAll('.markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6')[6];
       if (card && getComputedStyle(card).overflowY === 'auto') {
         card.scrollTop += t.getBoundingClientRect().top - card.getBoundingClientRect().top - (document.querySelector(".island-head").getBoundingClientRect().height + 20);
       } else {
         window.scrollTo(0, t.getBoundingClientRect().top + scrollY - 20);
       }
     })()`);
-    check('TOC 定位到 Section B', await waitFor('(() => { const top = document.getElementById("toc-7").getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()', 3000));
+    check('TOC 定位到 Section B', await waitFor('(() => { const top = document.querySelectorAll(".markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6")[6].getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()', 3000));
     await evaluate('window.dispatchEvent(new Event("scroll")); window.dispatchEvent(new Event("resize"))');
-    const tocActive = await waitFor('document.querySelector(".toc-tick.is-active")?.getAttribute("data-target") === "toc-7"', 3000);
+    const tocActive = await waitFor('document.querySelector(".toc-tick.is-active")?.getAttribute("data-target") === document.querySelectorAll(".markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6")[6].id', 3000);
     check(
       'TOC 跟随滚动',
       tocActive,
       await evaluate(`(() => {
         const card = document.querySelector('.content-card');
         const y = card && getComputedStyle(card).overflowY === 'auto' ? card.scrollTop : window.scrollY;
-        return JSON.stringify({ y, active: document.querySelector('.toc-tick.is-active')?.getAttribute('data-target'), top: document.getElementById('toc-7').getBoundingClientRect().top });
+        return JSON.stringify({ y, active: document.querySelector('.toc-tick.is-active')?.getAttribute('data-target'), top: document.querySelectorAll('.markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6')[6].getBoundingClientRect().top });
       })()`),
     );
     await evaluate('document.querySelector(".toc-close").click()');
@@ -1142,13 +1165,13 @@ async function main() {
     check(
       '1600 目录岛点击 h1 跳转',
       await waitFor(
-        '(() => { const top = document.getElementById("toc-1").getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()',
+        '(() => { const top = document.querySelectorAll(".markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6")[0].getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()',
         3000,
       ),
     );
     check(
       '1600 目录岛 active 跟随',
-      await waitFor('document.querySelector("#toc-island .toc-link.active")?.getAttribute("data-target") === "toc-1"', 3000),
+      await waitFor('document.querySelector("#toc-island .toc-link.active")?.getAttribute("data-target") === document.querySelectorAll(".markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6")[0].id', 3000),
     );
 
     await goto('/multi-h1.md');
@@ -1158,7 +1181,7 @@ async function main() {
     check(
       '多 h1 从顶部点 h1 B',
       await waitFor(
-        '(() => { const top = document.getElementById("toc-4").getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()',
+        '(() => { const top = document.querySelectorAll(".markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6")[3].getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()',
         3000,
       ),
     );
@@ -1170,7 +1193,7 @@ async function main() {
         `(() => {
           const card = document.querySelector('.content-card');
           const inner = card && getComputedStyle(card).overflowY === 'auto';
-          const h = document.getElementById('toc-12');
+          const h = document.querySelectorAll('.markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6')[11];
           const top = h.getBoundingClientRect().top;
           const y = inner ? card.scrollTop : scrollY;
           const vh = inner ? card.clientHeight : innerHeight;
@@ -1186,7 +1209,7 @@ async function main() {
     check(
       '多 h1 从底部点 h1 A',
       await waitFor(
-        '(() => { const top = document.getElementById("toc-1").getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()',
+        '(() => { const top = document.querySelectorAll(".markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6")[0].getBoundingClientRect().top; const head = document.querySelector(".island-head").getBoundingClientRect().bottom; return top >= head + 8 && top <= head + 50; })()',
         3000,
       ),
     );

@@ -42,14 +42,14 @@
 
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
-| F-17 | CommonMark + GFM | 标题、段落、列表、引用、代码、表格、删除线、自动链接 | `render_compat`、`golden` | ✅ 自动 |
+| F-17 | comrak 语义 | 标题、段落、列表、引用、代码、表格、删除线、自动链接；语义以 comrak 为准，不再逐字节对齐 VS Code | `render_compat`、`golden`、ADR 0040 | ✅ 自动 |
 | F-18 | VS Code 语义基准 | 核心语义与代码结构与 VS Code 1.142 对齐；accepted deviations 有记录 | `render_compat`、`golden`、ADR 0005/0007 | ✅ 自动 |
 | F-19 | 裸 HTML 透传 | 不转义；由 Trust + CSP 约束 | `render_compat`、CSP/浏览器检查 | ✅ 自动 |
 | F-20 | 相对目标重写 | 切 `?`/`#` → 解码两次 → 相对解析 → 编码一次 | `render_compat` URL 用例 | ✅ 自动 |
 | F-21 | 协议白名单 | 拒绝 `javascript:`/`vbscript:`/`file:`/非法 `data:`/`vscode:`；`data:image/*;…` 放行 | `render_compat` 安全用例 | ✅ 自动 |
-| F-22 | comrak 硬边角 | linkify、引用定义、front matter、URL/alt 的 accepted deviations | `render_compat`、golden、ADR 0007 | ✅ 自动 |
+| F-22 | comrak 扩展集 | footnotes、alerts、description lists、shortcodes、highlight/insert/spoiler、上下标；输出结构由 comrak 决定 | `render_compat`、golden、浏览器探针 | ✅ 自动 |
 | F-23 | 表格对齐与描边 | 输出 `style="text-align:…"`，不使用 `align=`；单元格四边 `1px solid var(--border)`，表头浅底、下边框加深 | `render_compat`、浏览器探针 | ✅ 自动 |
-| F-24 | 标题与任务列表 | 不生成标题 `id`；任务列表渲染只读 checkbox（`disabled`，保留 `checked`），条目去掉项目符号 | `render_compat`、golden、浏览器探针 | ✅ 自动 |
+| F-24 | 标题与任务列表 | 标题生成 `id` 与锚点（`[x](#标题)` 可跳转），TOC 复用标题 id；任务列表渲染只读 checkbox（`disabled`，保留 `checked`），条目去掉项目符号 | `render_compat`、golden、浏览器探针 | ✅ 自动 |
 | F-25 | 图片放大包裹 | 非链接图片包 `<a class="zoom">`；徽章不嵌套；`<dialog>.showModal` 不可用时放行图片链接、直接打开原图 | `render_compat`、浏览器探针；[视觉验收](../testing/reports/browser-report-2026-11-11-capability-fallbacks.md) | ✅ 自动 |
 | F-26 | 渲染缓存 | 以 `(path, mtime, size)` 失效 | 服务端单测 | ✅ 自动 |
 | F-27 | 渲染行定位数据 | 服务端按需输出 `data-sourcepos`；默认渲染不带 | render 单测、浏览器行定位 | ✅ 自动 |

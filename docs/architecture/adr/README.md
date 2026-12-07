@@ -43,3 +43,4 @@
 | [0037](0037-brand-mark-and-favicon.md) | 品牌标记：蓝色 M 方块与嵌入 favicon | accepted |
 | [0038](0038-resource-loading-and-compression.md) | 资源按需加载与文本压缩 | accepted |
 | [0039](0039-appearance-presets.md) | 外观预设：风格与明暗分离 | accepted |
+| [0040](0040-comrak-as-baseline.md) | Markdown 基准：以 comrak 为准 | accepted |

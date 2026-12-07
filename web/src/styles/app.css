@@ -404,6 +404,40 @@ html.no-js .export-action { display: none !important; }
 .markdown-body .task-list-item-checkbox {
   width: 14px; height: 14px; margin: 0 .45em 0 -1.25em; vertical-align: -2px;
 }
+/* 标题锚点：只在悬停/聚焦时露出 #，不改变排版 */
+.markdown-body .anchor { margin-left: 6px; color: var(--muted); text-decoration: none; opacity: 0; font-weight: 400; }
+.markdown-body .anchor::after { content: "#"; }
+.markdown-body h1:hover .anchor, .markdown-body h2:hover .anchor, .markdown-body h3:hover .anchor,
+.markdown-body h4:hover .anchor, .markdown-body h5:hover .anchor, .markdown-body h6:hover .anchor,
+.markdown-body .anchor:focus { opacity: 1; }
+/* 脚注 */
+.markdown-body .footnotes { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: .92em; }
+.markdown-body .footnotes ol { padding-left: 1.4em; }
+.markdown-body .footnotes li { margin: 6px 0; }
+.markdown-body sup.footnote-ref { line-height: 0; }
+.markdown-body sup.footnote-ref a { text-decoration: none; padding: 0 1px; }
+.markdown-body .footnote-backref { margin-left: 4px; text-decoration: none; }
+/* 提示块：左边框 + 淡底，与引用块区分 */
+.markdown-body .markdown-alert { margin: 16px 0; padding: 10px 14px; border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--accent-wash); }
+.markdown-body .markdown-alert > :last-child { margin-bottom: 0; }
+.markdown-body .markdown-alert-title { margin: 0 0 6px; font-weight: 600; font-size: .95em; }
+.markdown-body .markdown-alert-note { border-left-color: #0969da; }
+.markdown-body .markdown-alert-tip { border-left-color: #1a7f37; }
+.markdown-body .markdown-alert-important { border-left-color: #8250df; }
+.markdown-body .markdown-alert-warning { border-left-color: #9a6700; background: rgba(154,103,0,.1); }
+.markdown-body .markdown-alert-caution { border-left-color: #cf222e; background: rgba(207,34,46,.08); }
+/* 定义列表 */
+.markdown-body dl { margin: 16px 0; }
+.markdown-body dt { margin-top: 10px; font-weight: 600; }
+.markdown-body dd { margin: 4px 0 0 1.5em; }
+/* 行内扩展 */
+.markdown-body mark { padding: 0 2px; border-radius: 2px; background: var(--mark); color: var(--fg); }
+.markdown-body ins { border-bottom: 2px solid var(--ok); text-decoration: none; }
+.markdown-body .spoiler { padding: 0 3px; border-radius: 3px; background: var(--fg); color: transparent; cursor: pointer; }
+.markdown-body .spoiler:hover, .markdown-body .spoiler:focus { background: var(--surface-2); color: inherit; }
+/* 数学：只输出标记，不做排版 */
+.markdown-body [data-math-style] { padding: 0 3px; border-radius: 4px; background: var(--surface-2); font-family: var(--vscode-editor-font-family); }
+.markdown-body [data-math-style="display"] { display: block; margin: 12px 0; padding: 10px 14px; overflow-x: auto; text-align: center; }
 .markdown-body :not(pre) > code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: .1em .32em; }
 
 

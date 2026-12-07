@@ -1,7 +1,8 @@
 # mdview
 
 一个把目录变成可浏览文档站的服务器。本术语表按 **Rust 重写分支**更新：Markdown
-语义与视觉以 VS Code 1.142.0 的预览为基准，裸 HTML 由 Trust 与 CSP 约束。
+语义以 comrak 为准（[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md)），
+正文视觉沿用 VS Code 的 markdown.css，裸 HTML 由 Trust 与 CSP 约束。
 旧 Python 实现中已被取代的编码与 data URI 决策，见
 [ADR 0001](docs/architecture/adr/0001-markdown-target-encoding.md) 与
 [ADR 0003](docs/architecture/adr/0003-data-uri-images.md) 的状态说明。
@@ -97,10 +98,9 @@ _Avoid_: 安全协议列表、scheme 列表、URL 过滤
 
 **硬边角（hard edge）**：
 linkify、reference definition、front matter、URL normalization 与图像 alt 的
-边角集合。P0 确认逐字节对齐 VS Code 的成本过高，按
-[ADR 0007](docs/architecture/adr/0007-hard-edge-cases-use-comrak.md) 采用 **comrak 行为**；
-它们是 23 条 comrak accepted deviations，另有 2 条 `vscode:` 链接服务器偏差。
-不属于安全边界。
+边角集合。这些不再算“偏差”：语义已按
+[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md) 交给 comrak，
+只保留 2 条 `vscode:` 链接服务器偏差。不属于安全边界。
 _Avoid_: 边角、长尾
 
 **数据 URI 图片（data URI image）**：
@@ -117,14 +117,14 @@ _Avoid_: base64 图片（只说了编码）、内联图片（与徽章图片混�
 _Avoid_: checkbox 列表、待办列表
 
 **标题锚点**：
-标题自动生成的 `id`。VS Code 预览**不**生成；本站也不生成，所以 `[x](#标题)`
-不会滚动到对应标题。
+标题自动生成的 `id` 与锚点链接。本站启用 comrak 的 `header_id_prefix`，
+所以 `[x](#标题)` 能滚动到对应标题；TOC 岛直接复用这些 id。
 _Avoid_: 标题 id、页内锚点
 
 **front matter**：
 文档开头由 `---` 包裹的元数据块。本站启用 comrak 的 front matter 扩展，
-合法块被**消费/省略**；不渲染 VS Code 的 `.frontmatter` 表格。
-空 `---\n---` 不被消费（comrak 行为，accepted）。
+合法块被**消费/省略**；comrak 不渲染 `.frontmatter` 表格。
+空 `---\n---` 不被消费（comrak 行为）。
 _Avoid_: 前言、元数据头
 
 ## Trust 与安全
@@ -256,10 +256,10 @@ Markdown 文档页右侧的独立目录卡片，宽度 `clamp(160px, 13vw, 240px
 _Avoid_: 目录侧栏、toc-col、大纲浮层
 
 **页内目录（TOC）**：
-标题列表，收 h1–h6；由浏览器运行时生成，服务端 Markdown 输出不变。≥1280px
+标题列表，收 h1–h6；由浏览器运行时生成，锚点复用标题自己的 `id`。≥1280px
 是 TOC 岛；1100–1279px 是右侧 24px 细轨，悬停/聚焦刻度只显示该条标题浮层，
 点击顶部按钮才展开完整大纲；<1100px 回到正文顶部的可折叠块。禁用 JS 时不显示，
-也不改变“标题无 id”的渲染语义。
+也不改变服务端输出的标题 id。
 _Avoid_: 大纲、大纲导航、锚点目录、toc-col、侧栏目录
 
 **分块源码页**：

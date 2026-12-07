@@ -4849,7 +4849,7 @@ mod tests {
         let (status, _, body) = call(app.clone(), Method::GET, "/a.md").await;
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains(">hi</h1>"));
+        assert!(html.contains("<h1 id=\"hi\""), "{html}");
         assert!(html.contains("class=\"markdown-body\""));
         assert!(html.contains("UTF-8"), "{html}");
         assert!(html.contains("data-sourcepos="), "{html}");
@@ -4903,7 +4903,7 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("class=\"markdown-body\""), "{html}");
-        assert!(html.contains(">Markdown Ext</h1>"), "{html}");
+        assert!(html.contains("<h1 id=\"markdown-ext\""), "{html}");
 
         let (status, _, body) = call(app.clone(), Method::GET, "/a.markdown?raw=1").await;
         assert_eq!(status, StatusCode::OK);
@@ -5109,7 +5109,7 @@ mod tests {
         let (status, _, body) = call(app.clone(), Method::GET, &uri).await;
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains(">hi</h1>"));
+        assert!(html.contains("<h1 id=\"hi\""), "{html}");
 
         let (_, _, body) = call(app.clone(), Method::GET, &uri).await;
         let html = String::from_utf8(body).unwrap();
@@ -6133,7 +6133,7 @@ mod tests {
         let (status, _, body) = call(app, Method::GET, "/alias.md").await;
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains(">hi</h1>"), "{html}");
+        assert!(html.contains("<h1 id=\"hi\""), "{html}");
     }
 
     #[cfg(unix)]
@@ -6647,15 +6647,15 @@ mod tests {
         let app = app(state(dir.path(), false, 0, 0));
         let (_, _, body) = call(app.clone(), Method::GET, "/a.md").await;
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains(">hi</h1>"));
+        assert!(html.contains("<h1 id=\"hi\""), "{html}");
 
         std::thread::sleep(Duration::from_millis(20));
         std::fs::write(dir.path().join("a.md"), "# changed\n").unwrap();
 
         let (_, _, body) = call(app, Method::GET, "/a.md").await;
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains(">changed</h1>"));
-        assert!(!html.contains(">hi</h1>"));
+        assert!(html.contains("<h1 id=\"changed\""), "{html}");
+        assert!(!html.contains("<h1 id=\"hi\""), "{html}");
     }
 
     #[tokio::test]

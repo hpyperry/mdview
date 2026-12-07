@@ -239,7 +239,7 @@ RENDER="$(curl -s "$BASE/a.md")"
 chk "文档岛清单" "$RENDER" 'data-islands="appearance nav search islandhead more totop filetools toc linetarget code zoom export"' 
 nchk "文档不挂 source 岛" "$RENDER" ' source"'
 chk "渲染页行定位数据" "$RENDER" 'data-sourcepos='
-chk "Markdown 标题" "$RENDER" ">Hello</h1>"
+chk "Markdown 标题" "$RENDER" '<h1 id="hello"'
 chk "Markdown 粗体" "$RENDER" ">bold</strong>"
 chk "Markdown 删除线" "$RENDER" "<s>del</s>"
 chk "任务列表复选框" "$RENDER" 'class="task-list-item-checkbox" checked=""'
@@ -247,7 +247,7 @@ chk "任务列表文本不带标记" "$RENDER" "> task"
 chk "裸 HTML 透传" "$RENDER" '<div id="raw">raw</div>'
 chk "表格 style 对齐" "$RENDER" 'style="text-align:left"'
 nchk "没有 align 属性" "$RENDER" ' align="left"'
-nchk "标题没有 id" "$RENDER" '<h1 id='
+chk "标题带 id 与锚点" "$RENDER" 'class="anchor"'
 
 RAW="$(curl -s "$BASE/a.md?raw=1")"
 chk "raw 原文" "$RAW" "# Hello"
@@ -389,7 +389,7 @@ chk "懒加载目录名解码" "$(curl -s "$BASE/_nav?__mdview=nav&dir=my%20dir"
 
 # Markdown extension scope: .md/.markdown render; .mdx stays source.
 chk ".markdown 渲染" "$(curl -s "$BASE/a.markdown")" 'class="markdown-body"'
-chk ".markdown 内容" "$(curl -s "$BASE/a.markdown")" ">Markdown Ext</h1>"
+chk ".markdown 内容" "$(curl -s "$BASE/a.markdown")" '<h1 id="markdown-ext"'
 chk ".mdx 源码页" "$(curl -s "$BASE/a.mdx")" 'class="source-wrap"'
 chk ".mdx 标签" "$(curl -s "$BASE/a.mdx")" ">MDX<"
 chk ".markdown 搜索内容" "$(curl -s "$BASE/search?__mdview=search&q=markdownneedle")" 'href="/a.markdown#L3"'
@@ -553,7 +553,7 @@ chk "Trust 页面文案" "$PAGE" "此目录尚未受信任"
 TOKEN="$(printf '%s' "$PAGE" | grep -oE 'open=[a-f0-9]+' | head -1 | cut -d= -f2)"
 [ -n "$TOKEN" ] || { echo "no token"; exit 2; }
 OPENED="$(curl -s "$UNTRUST/a.md?open=$TOKEN")"
-chk "一次性令牌打开" "$OPENED" ">Hello</h1>"
+chk "一次性令牌打开" "$OPENED" '<h1 id="hello"'
 REUSED="$(curl -s "$UNTRUST/a.md?open=$TOKEN")"
 chk "令牌复用再次拦截" "$REUSED" "仍要打开"
 chk "raw 绕过拦截" "$(curl -s "$UNTRUST/a.md?raw=1")" "<h1>a.md</h1>"

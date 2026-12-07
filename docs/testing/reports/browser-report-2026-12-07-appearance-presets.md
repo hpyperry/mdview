@@ -11,6 +11,8 @@
   Xcode 并保留卡片、边框与阴影，色板、文案、断言与截图同步更新。
 - 补上任务列表复选框渲染（只读、保留勾选状态），表格改为四边描边、表头浅底；
   `render_compat`、golden、浏览器探针同步更新。
+- 按 ADR 0040 把语义基准从 VS Code 换成 comrak，开启脚注、提示块、定义列表、
+  行内扩展、emoji、数学标记与标题 id；golden 重生为 32 例。
 
 ## 环境
 
@@ -30,7 +32,7 @@
 |---|---|---|
 | 单元/集成 | `cargo test` | 101 单元 + 137 渲染兼容 + 1 golden（27 例）全过 |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=309 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=381 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=387 FAIL=0 |
 | CSS 基线 | `node tests/check-css-baseline.mjs` | ok（3 个样式表，Chromium 88+，两套预设各两份深色逐项一致） |
 | Web 类型检查 | `npm --prefix web run typecheck` | 通过 |
 
@@ -41,7 +43,8 @@
   且不存在旧的 `#theme-toggle`。
 - `tests/browser-probe.mjs` 的 `== preview page ==` 段：表格单元格四边 1px、表头浅底、
   任务列表两个只读复选框（一个未勾选、一个已勾选）、条目无项目符号、`[ ]`/`[x]`
-  标记不出现在文本里。
+  标记不出现在文本里；提示块结构、定义列表、脚注、行内扩展、emoji、标题 id 与锚点。
+- TOC 相关断言改为按标题顺序取实际 `id`，不再假定 `toc-N` 临时 id。
 - `tests/browser-probe.mjs` 的 `== appearance ==` 段：浮层开关、明暗三选一、
   风格切换后 `--bg`/`--accent` 变化（`#f5f5f7` / `#007aff`）、单选态互斥、
   `Storage.setItem` 抛错仍切换、Esc 与点击外部关闭、按钮 aria-label 同步。
@@ -60,6 +63,9 @@
 | F-103 | 目录页 | 打开 `/` | 目录行长、大小、时间、下载操作对齐；卡片边框保留 | 通过 | [`appearance-index-1440.png`](../evidence/2026-12-07/appearance-index-1440.png) |
 | F-23 | 表格描边 | 打开 `/demo.md` 的「表格」一节 | 每个单元格四边 1px 细线，竖线可见；表头浅灰底、下边框略深；对齐仍生效 | 通过 | [`appearance-table-1440.png`](../evidence/2026-12-07/appearance-table-1440.png) |
 | F-24 | 任务列表 | 打开 `/demo.md` 的「任务列表」一节 | 只读复选框，`[x]` 勾选、`[ ]` 空框，嵌套项缩进正确，项目符号消失 | 通过 | [`appearance-task-list-1440.png`](../evidence/2026-12-07/appearance-task-list-1440.png) |
+| F-22 | 提示块与脚注 | 打开 `/demo.md` 的「提示块」「脚注」两节 | Note/Tip/Warning/Caution 四种左侧色条，脚注在文末汇总成区块、上标编号可点 | 通过 | [`appearance-alerts-1440.png`](../evidence/2026-12-07/appearance-alerts-1440.png) |
+| F-22 | 定义列表与行内扩展 | 打开「定义列表」「行内扩展」「数学」三节 | 术语 + 缩进定义；`==高亮==` 有底色、`++插入++` 有下划线、`||剧透||` 默认遮挡、上下标与 emoji 生效；数学是等宽块 | 通过 | [`appearance-extensions-1440.png`](../evidence/2026-12-07/appearance-extensions-1440.png) |
+| F-24 | 标题锚点 | 在「标题锚点」点 `#代码` 链接 | 滚到「代码」一节，标题 id 与锚点存在 | 通过 | `browser-probe.mjs` 的 `标题 id 与锚点` 断言 |
 | F-56 | 移动端 | 390×1600 | 单列、内联目录、表格收窄不溢出 | 通过 | [`appearance-xcode-mobile-390.png`](../evidence/2026-12-07/appearance-xcode-mobile-390.png) |
 | F-54 | 偏好保留 | 选经典 + 浅色后刷新 | 刷新后仍是经典 + 浅色，首屏无闪烁 | 通过 | 采集脚本输出 `kept`（脚本末尾已还原默认） |
 | F-57 | 打印 | 浏览器打印预览 | 顶栏/页头/TOC 隐藏，白底，当前预设的浅色 token | 通过 | `browser-probe.mjs` 的打印媒体断言 |

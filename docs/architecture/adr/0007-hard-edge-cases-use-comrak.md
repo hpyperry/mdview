@@ -1,6 +1,6 @@
 # 硬边角采用 comrak 行为：Linkify、引用定义、front matter、长尾
 
-**Status**: accepted（2026-10-19）
+**Status**: superseded by [0040](0040-comrak-as-baseline.md)（2026-12-07）；以下偏差清单已并入新基准
 **Partially supersedes**: [ADR 0005](0005-vscode-1.142-as-oracle.md) 的
 linkify / reference definition / front matter / URL normalization / image alt 条目
 
