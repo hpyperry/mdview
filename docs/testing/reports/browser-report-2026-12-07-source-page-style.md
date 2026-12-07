@@ -22,12 +22,12 @@
 |---|---|---|
 | 单元/集成 | `cargo test` | 101 单元 + 137 渲染兼容 + 32 golden 全过 |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=427 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=429 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 
 新增断言（源码分块段）：`源码页主岛无阴影`、`行号 12px 且无分隔线`、
-`行号列横向吸顶`。
+`行号列横向吸顶`；小源码段另有 `行号行高与代码一致`、`末行也有行号`。
 
 ## 复测步骤与证据
 
@@ -43,7 +43,10 @@
 - 行号是 `<pre class="gutter">`，`assets/markdown.css` 里有全局 `pre { border: 1px }`；
   只删 `border-right` 会残留其余三边和右侧 1px，必须显式 `border: 0`。这一点已补进
   `AGENTS.md` 的源码页坑位。
-- 行号从 13px 降到 12px、宽度 46px 收到 42px 后，5 位行号仍能放下；再长会自然变宽。
+- 行号从 13px 降到 12px 后，`line-height: 1.65` 只有 19.8px，而代码是 13px/21px。
+  行高不一致会让行号逐行错位并提前“用完”，表现就是文件后段没有行号。
+  现在两侧统一 21px，末行行号与代码末行对齐。
+- 行号宽度 46px 收到 42px 后，5 位行号仍能放下；再长会自然变宽。
 - 阴影只从非文档页移除；Markdown 文档页的卡片投影保持不变。
 
 ## 覆盖缺口

@@ -1444,6 +1444,19 @@ async function main() {
     check('无语言源码不自动高亮', (await evaluate('document.querySelectorAll("pre code.hljs").length')) === 0);
     await goto('/small.rs');
     check('小源码按语言高亮', await waitFor('document.querySelectorAll(".source .code code.hljs span").length > 0', 3000));
+    const smallSource = await evaluate(`(() => {
+      const gutter = document.querySelector('.source .gutter');
+      const code = document.querySelector('.source .code code');
+      const anchors = [...(gutter?.querySelectorAll('a') || [])];
+      return {
+        last: anchors.at(-1)?.textContent,
+        lines: code ? code.textContent.replace(/\\n$/, '').split('\\n').length : 0,
+        gutterLineHeight: gutter ? getComputedStyle(gutter).lineHeight : '',
+        codeLineHeight: code ? getComputedStyle(code).lineHeight : '',
+      };
+    })()`);
+    check('行号行高与代码一致', smallSource.gutterLineHeight === smallSource.codeLineHeight, JSON.stringify(smallSource));
+    check('末行也有行号', smallSource.lines > 0 && String(smallSource.lines) === smallSource.last, JSON.stringify(smallSource));
     const chunkedStarted = Date.now();
     await goto('/big.txt');
     check('源码全文分块容器', (await evaluate('document.querySelectorAll(".source-chunked .source-chunk").length')) === 31);
