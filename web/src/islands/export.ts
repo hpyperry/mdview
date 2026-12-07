@@ -322,7 +322,7 @@ const PDF_PAGE_W_MM = 210;
 const PDF_PAGE_H_MM = 297;
 
 async function renderPdf(article: HTMLElement, name: string, progress: Progress): Promise<void> {
-  const { canvas, width, height, background } = await renderCanvas(article, resolvedTheme(), 1.5, progress);
+  const { canvas, width, height, background } = await renderCanvas(article, resolvedTheme(), MAX_SCALE, progress);
   const rgb = background.replace('#', '');
   const backgroundR = parseInt(rgb.slice(0, 2), 16);
   const backgroundG = parseInt(rgb.slice(2, 4), 16);
@@ -380,7 +380,7 @@ async function renderPdf(article: HTMLElement, name: string, progress: Progress)
     );
     if (page > 0) pdf.addPage();
     pdf.addImage(
-      slice.toDataURL('image/jpeg', 0.92),
+      slice.toDataURL('image/jpeg', 0.95),
       'JPEG',
       PDF_MARGIN_MM,
       PDF_MARGIN_MM,

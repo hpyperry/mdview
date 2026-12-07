@@ -53,12 +53,12 @@
 | 版本 | 耗时 | 文件 |
 |---|---|---|
 | 初版（PNG 每页 + jsPDF 压缩） | 5401 ms | 1.13 MB |
-| 现在（JPEG 0.92 + 1.5x + 批量空白行扫描） | 240 ms | 0.91 MB |
+| JPEG 0.92 + 1.5x | 240 ms | 0.91 MB（发虚） |
+| 现在（JPEG 0.95 + 2x + 批量空白行扫描） | 520 ms | 1.50 MB |
 
 慢不是渲染超时，是两个实现选择：每页 `toDataURL('image/png')`，以及 jsPDF 对
-PNG 走 JS 里的 zlib 重压缩。改成 JPEG（DCTDecode 直接写入）后不再重压缩；画布
-缩放从 2x 降到 1.5x（A4 下约 230 DPI）；分页扫描从逐行 `getImageData` 改成一次
-读取页尾 120px 的条带。导出 HTML 同步加了阶段进度；PNG 导出仍是 2x 无损，
+PNG 走 JS 里的 zlib 重压缩。改成 JPEG（DCTDecode 直接写入）后不再重压缩；分页扫描从逐行 `getImageData` 改成一次读取页尾 120px 的条带。
+1.5x 只有约 230 DPI，实测发虚，已回到 2x（A4 下约 300 DPI）、JPEG 质量 0.95。导出 HTML 同步加了阶段进度；PNG 导出仍是 2x 无损，
 耗时约 260 ms。
 
 ## 发现
