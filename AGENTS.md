@@ -283,7 +283,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | 顶部栏/导航/页面 chrome/内容面 | `html_page`、`crumbs_html`、`nav.tsx` |
 | TOC 常驻岛/细轨/返回顶部 | `web/src/islands/toc.tsx` + `app.css` 的 `.toc-island`/`.toc-tip`/`.totop` 媒体查询 |
 | TOC/行定位/代码条/主题/导航/大源码分块 | `web/src/islands/*` |
-| 导出图片 / PDF / HTML | `web/src/islands/export.ts` + `web/src/styles/app.css` 的 `@media print` + 文档页工具栏；PDF = canvas + jsPDF（位图，文字不可选） |
+| 导出图片 / PDF / HTML | `web/src/islands/export.ts` + `web/src/styles/app.css` 的 `@media print` + 文档页工具栏；PDF 走浏览器打印 |
 | 岛屿清单/水合策略 | `src/server.rs` 的 `data-islands` + `web/src/app.ts` |
 | 全站导航树/接口 | `src/server.rs` 的 `/_nav?__mdview=nav`、`nav_payload`/`nav_dir_payload` + `web/src/islands/nav.tsx` |
 | 内部 URL/搜索/资产路由 | `internal_marker` + `search`/`nav`/`asset_or_file`；表单用隐藏 `__mdview` 字段 |
@@ -317,9 +317,6 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
   UTF-32 不预览。标签写“编码”，不要承诺“真实编码”。
 - **引用块末元素边距**：`web/src/styles/app.css` 用 `blockquote :first-child/:last-child`
   收掉块内首末外边距；否则最后一段（或列表末项）的 16px/4px 会留在底色里，看起来底部多一行空带。
-- **导出 PDF 性能**：canvas 分页图片用 JPEG 0.95 + 2x 渲染（A4 约 300 DPI），
-  不要改回 PNG：jsPDF 会在 JS 里对 PNG 做 zlib 重压缩，4 页文档从约 0.5 秒退化到
-  5 秒以上。降到 1.5x 会明显发虚。分页按页尾空白行下刀，避免切断文字。
 - **导出固定浅色**：`web/src/islands/export.ts` 在 SVG `foreignObject` 里重建正文，必须用
   `app.css` 第一段 `:root` 的浅色变量覆盖，不能复制当前主题的实际变量；`@media print`
   也要用 `html, html:not([data-theme="light"])` 覆盖三段主题选择器。改色板变量名时两处一起改。

@@ -317,85 +317,6 @@ async function renderPng(article: HTMLElement, name: string, progress: Progress)
   download(blob, `${safeName(name)}.png`);
 }
 
-const PDF_MARGIN_MM = 14;
-const PDF_PAGE_W_MM = 210;
-const PDF_PAGE_H_MM = 297;
-
-async function renderPdf(article: HTMLElement, name: string, progress: Progress): Promise<void> {
-  const { canvas, width, height, background } = await renderCanvas(article, resolvedTheme(), MAX_SCALE, progress);
-  const rgb = background.replace('#', '');
-  const backgroundR = parseInt(rgb.slice(0, 2), 16);
-  const backgroundG = parseInt(rgb.slice(2, 4), 16);
-  const backgroundB = parseInt(rgb.slice(4, 6), 16);
-  const { jsPDF } = await import('jspdf');
-  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
-  const contentW = PDF_PAGE_W_MM - PDF_MARGIN_MM * 2;
-  const contentH = PDF_PAGE_H_MM - PDF_MARGIN_MM * 2;
-  const mmPerPx = contentW / width;
-  const pagePx = Math.floor(contentH / mmPerPx);
-  if (pagePx <= 0) throw new Error('文档过长');
-
-  const ratio = canvas.height / height;
-  const context = canvas.getContext('2d');
-  const rowIsBlank = (data: Uint8ClampedArray, offset: number): boolean => {
-    for (let index = offset; index < offset + canvas.width * 4; index += 16) {
-      if (
-        Math.abs(data[index] - backgroundR) > 8 ||
-        Math.abs(data[index + 1] - backgroundG) > 8 ||
-        Math.abs(data[index + 2] - backgroundB) > 8
-      ) {
-        return false;
-      }
-    }
-    return true;
-  };
-  // 在页尾附近找一段整行空白再下刀，避免把文字切成两半。
-  const findCut = (offset: number, preferred: number): number => {
-    if (!context || preferred >= height) return Math.min(preferred, height);
-    const fromCss = Math.max(offset, preferred - 120);
-    const fromY = Math.round(fromCss * ratio);
-    const rows = Math.max(1, Math.round(preferred * ratio) - fromY);
-    const strip = context.getImageData(0, fromY, canvas.width, rows);
-    for (let row = rows - 1; row >= 0; row -= 1) {
-      if (rowIsBlank(strip.data, row * canvas.width * 4)) {
-        return Math.round((fromY + row) / ratio);
-      }
-    }
-    return preferred;
-  };
-  const pages = Math.max(1, Math.ceil(height / pagePx));
-  for (let offset = 0, page = 0; offset < height; page += 1) {
-    const preferred = offset + pagePx;
-    const cut = findCut(offset, preferred);
-    const sliceH = cut - offset;
-    const slice = document.createElement('canvas');
-    slice.width = canvas.width;
-    slice.height = Math.max(1, Math.round(sliceH * ratio));
-    const context = slice.getContext('2d');
-    if (!context) throw new Error('无法创建画布');
-    context.drawImage(
-      canvas,
-      0, Math.round(offset * ratio), canvas.width, slice.height,
-      0, 0, slice.width, slice.height,
-    );
-    if (page > 0) pdf.addPage();
-    pdf.addImage(
-      slice.toDataURL('image/jpeg', 0.95),
-      'JPEG',
-      PDF_MARGIN_MM,
-      PDF_MARGIN_MM,
-      contentW,
-      sliceH * mmPerPx,
-    );
-    offset += sliceH;
-    progress(0.5 + Math.min(1, offset / height) * 0.45, `写入第 ${page + 1}/${pages} 页`);
-    await nextFrame();
-  }
-  progress(0.98, '生成文件');
-  pdf.save(`${safeName(name)}.pdf`);
-}
-
-
 export function mountExport(): void {
   const pngButton = document.getElementById('export-png') as HTMLButtonElement | null;
   const pdfButton = document.getElementById('export-pdf') as HTMLButtonElement | null;
@@ -488,20 +409,9 @@ export function mountExport(): void {
     flashDone(downloadLink);
   });
 
-  pdfButton?.addEventListener('click', async () => {
-    const article = document.querySelector<HTMLElement>('.markdown-body');
-    if (!article || !begin('准备导出')) return;
-    try {
-      await renderPdf(article, name, updateProgress);
-      flashDone(pdfButton);
-    } catch (error) {
-      console.error('[mdview] export pdf failed', error);
-      say(error instanceof Error && error.message === '文档过长'
-        ? '文档太长，请改用导出图片'
-        : '导出失败，请重试');
-    } finally {
-      finish();
-    }
+  pdfButton?.addEventListener('click', () => {
+    // 交给浏览器打印：打印样式已隐藏顶栏、岛页头、面包屑与 TOC，只留正文。
+    window.print();
   });
 
   htmlButton?.addEventListener('click', () => {

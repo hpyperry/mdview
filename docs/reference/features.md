@@ -193,7 +193,7 @@
 | F-94 | 引用块留白 | 底色引用块上下内边距对称（8px）；块内首/末子元素的外边距收口，列表末项也不残留空带；块后间距 16px、多段引用段间距 16px；嵌套引用同样对称 | 浏览器探针；[复测文档](../../tests/fixtures/blockquote-spacing/README.md) | ✅ 自动 |
 | F-100 | 干净顶栏与页头岛 | 顶栏最左是首页 logo 与导航、右侧搜索/主题；logo 24×24 链接 `/`；SVG/PNG favicon 走 `/_assets/favicon.*?__mdview=asset`；页面身份与操作回到内容区 sticky 页头岛；长面包屑在页头内换行；顶栏/主岛/TOC 间距 24px；源码/目录/搜索页头结构一致 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/logo-favicon/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-11-logo-favicon.md) | ✅ 自动 |
 | F-98 | 固定主岛与岛内滚动 | ≥901px 桌面端顶栏、主岛与 TOC 岛固定；`.content-card` 是唯一滚动容器，body 不滚动；纵向关闭弹性回弹（`overscroll-behavior-y: none`），横向保持 `auto` 以放行浏览器后退/前进手势；正文、目录、源码与搜索结果在岛内滚动；≤900px 保留普通文档滚动；回顶、TOC 跳转与 scroll-spy、大源码懒加载都感知滚动容器 | 浏览器探针；[复测文档](../../tests/fixtures/overscroll/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-11-overscroll.md) | ✅ 自动 |
-| F-95 | 导出图片 / PDF | 文档页导出 PNG 长图（白底、2x、超长自动降级并提示）；PDF 直接下载、不弹打印对话框：canvas 渲染 + jsPDF 按 A4 分页，只含正文，跟随当前外观；打印样式仍隐藏顶栏、岛页头、面包屑、TOC、代码条；下载/导出完成后图标变绿色对勾并禁用约 500ms，随后恢复；导出过程与成功都不显示状态文案；导出时底部显示进度条（阶段 + 百分比），完成后收起；无 JS 隐藏按钮 | 浏览器探针、Rust 服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
+| F-95 | 导出图片 / PDF | 文档页导出 PNG 长图（白底、2x、超长自动降级并提示）；PDF 走浏览器打印，打印样式隐藏顶栏、岛页头、面包屑、TOC、代码条与卡片外框，只留正文；导出图片时底部显示进度条（阶段 + 百分比），完成后收起；下载/导出完成后图标变绿色对勾并禁用约 500ms，随后恢复；导出过程与成功都不显示状态文案；无 JS 隐藏按钮 | 浏览器探针、Rust 服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
 | F-104 | 单文件 HTML 导出 | 导出正文、样式、已高亮代码与图片（data URI）为单个自包含 `.html`；不依赖服务器与网络；主题跟随当前外观；只含正文，不含文件名、路径、TOC、文件信息与操作按钮；导出前剥离 `script`/`iframe`/事件属性与非图片 `data:`/`javascript:` 目标；文件内相对链接改写为绝对 URL；覆盖整站 `height:100%; overflow:hidden`，打开后可直接滚动 | 浏览器探针、服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
 
 ## 变更规则

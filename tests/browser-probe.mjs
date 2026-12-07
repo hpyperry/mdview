@@ -685,43 +685,15 @@ async function main() {
     await goto('/export.md');
     check('导出按钮存在', (await evaluate('document.querySelectorAll(".export-action").length')) === 3);
     check('导出岛已水合', await waitFor('window.__mdviewIslands?.mounted.includes("export")', 3000));
-    const pdfExport = await evaluate(`(async () => {
-      const originalClick = HTMLAnchorElement.prototype.click;
-      const originalCreate = URL.createObjectURL;
-      let blob = null;
-      let name = '';
-      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
-      HTMLAnchorElement.prototype.click = function () { name = this.download; };
+    const printed = await evaluate(`(() => {
+      let count = 0;
+      const original = window.print;
+      window.print = () => { count += 1; };
       document.getElementById('export-pdf').click();
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      const bar = document.querySelector('.export-progress');
-      const progressSeen = Boolean(bar && !bar.hidden && bar.getAttribute('role') === 'progressbar');
-      const progressValue = bar?.getAttribute('aria-valuenow');
-      const progressLabel = bar?.querySelector('.export-progress-label')?.textContent || '';
-      const progressRemovedAfter = () => document.querySelector('.export-progress') === null;
-      const deadline = Date.now() + 25000;
-      while (!blob && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
-      HTMLAnchorElement.prototype.click = originalClick;
-      URL.createObjectURL = originalCreate;
-      if (!blob) return { ok: false, status: document.querySelector('.export-status')?.textContent };
-      const cleaned = progressRemovedAfter();
-      const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
-      return {
-        ok: true,
-        type: blob.type,
-        name,
-        size: blob.size,
-        progressSeen,
-        progressValue,
-        progressLabel,
-        cleaned,
-        signature: [...head].map((value) => String.fromCharCode(value)).join(''),
-      };
+      window.print = original;
+      return count;
     })()`);
-    check('导出 PDF 直接下载', pdfExport.ok === true && pdfExport.type === 'application/pdf' && pdfExport.signature === '%PDF-', JSON.stringify(pdfExport));
-    check('导出 PDF 体积合理', pdfExport.size > 10000, JSON.stringify(pdfExport));
-    check('导出显示进度条', pdfExport.progressSeen === true && pdfExport.progressValue !== null, JSON.stringify(pdfExport));
-    check('导出完成后收起进度条', pdfExport.cleaned === true, JSON.stringify(pdfExport));
+    check('导出 PDF 调用浏览器打印', printed === 1, String(printed));
     const exported = await evaluate(`(async () => {
       const originalCreate = URL.createObjectURL;
       const originalClick = HTMLAnchorElement.prototype.click;
@@ -744,6 +716,9 @@ async function main() {
         });
         doneObserver.observe(png, { attributes: true, attributeFilter: ['class'] });
         png.click();
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        const progressBar = document.querySelector('.export-progress');
+        window.__exportProgressSeen = Boolean(progressBar && !progressBar.hidden && progressBar.getAttribute('role') === 'progressbar');
         const deadline = Date.now() + 15000;
         while (!blob && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
       } finally {
@@ -767,6 +742,8 @@ async function main() {
         width: bitmap.width,
         height: bitmap.height,
         corner,
+        progressSeen: window.__exportProgressSeen === true,
+        progressGone: document.querySelector('.export-progress') === null,
         status: document.querySelector('.export-status')?.textContent,
       };
     })()`);
@@ -781,6 +758,8 @@ async function main() {
       JSON.stringify(exported.corner),
     );
     check('导出图片有尺寸', exported.width > 500 && exported.height > 500, JSON.stringify({ width: exported.width, height: exported.height }));
+    check('导出显示进度条', exported.progressSeen === true, JSON.stringify(exported));
+    check('导出完成后收起进度条', exported.progressGone === true, JSON.stringify(exported));
     check('导出 PNG 完成图标', await waitFor('window.__exportDoneSeen === true', 3000));
     check('导出 PNG 完成图标是勾', (await evaluate('window.__exportDonePath')) === 'M20 6 9 17l-5-5');
     check('导出完成期间禁用按钮', (await evaluate('window.__exportDoneDisabled')) === true);
