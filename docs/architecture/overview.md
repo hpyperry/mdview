@@ -59,8 +59,8 @@ mdview --root docs --host 127.0.0.1
 |---|---|
 | HTTP | axum 0.8 + tokio 1 |
 | CLI | clap 4 |
-| Markdown | comrak 0.56（关闭 syntect/tasklist 等不需要的扩展） |
-| front matter | comrak 扩展消费/省略（ADR 0007），不渲染 YAML 表格 |
+| Markdown | comrak 0.56（无 syntect；扩展集见 [ADR 0040](adr/0040-comrak-as-baseline.md)） |
+| front matter | comrak 扩展消费/省略（ADR 0040），不渲染 YAML 表格 |
 | 配置/Trust | `directories` + serde + TOML |
 | 文件遍历/搜索 | `walkdir` + 标准库；搜索行为与旧版一致 |
 | 前端高亮 | 完整 highlight.js 浏览器 bundle（构建期生成并入库） |
@@ -147,13 +147,12 @@ URL 重写与协议白名单仍是本站自己的契约，不受语义基准影�
     处理器，是服务器偏差）；
   - 裸 HTML 不经过这条校验，由 CSP 约束。
 - 裸 URL 自动链接采用 comrak autolink：`https://…` 与裸邮箱会链接；
-  `www.example.com` **会**链接（与 VS Code 不同，accepted）；
-  实体/冒号/病态邮箱边界跟随 comrak（ADR 0007）。
+  `www.example.com` **会**链接；实体/冒号/病态邮箱边界跟随 comrak（ADR 0040）。
 
-### 6.3 comrak 需要补齐的地方
+### 6.3 comrak 之外的自定义层
 
-P0 差分（[报告](../research/comrak-vs-markdown-it.md)）确认 comrak 的核心解析可用。
-按 [ADR 0007](adr/0007-hard-edge-cases-use-comrak.md)，以下工作保留为自定义层：
+语义与扩展由 comrak 决定（[ADR 0040](adr/0040-comrak-as-baseline.md)），
+以下仍是本站自己实现的部分：
 
 1. **Link/image 协议校验**：自定义 `validateLink`（§6.2）：拒 `javascript:`/
    `vbscript:`/`file:`/非法 `data:`；放行任意 `data:image/*;…`（链接与图片位置）；
@@ -165,16 +164,16 @@ P0 差分（[报告](../research/comrak-vs-markdown-it.md)）确认 comrak 的�
 3. **表格对齐**：单元格输出 `style="text-align:…"`，不是 `align="…"`。
 4. **代码块**：输出 `<pre><code class="language-…">`，不在服务端高亮；
    `~~x~~` 输出 `<s>`（不是 `<del>`）。
-5. **任务列表/标题 id**：tasklist 扩展关闭；标题不生成 `id`。
+5. **任务列表/标题 id**：tasklist 扩展开启，输出只读复选框；标题由
+   `header_id_prefix` 生成 `id` 与锚点。
 6. **Raw HTML**：`render.unsafe = true`，由 Trust/CSP 约束。
 7. **Front matter**：启用 comrak 的 `front_matter_delimiter = Some("---")`，
    消费/省略该块；不渲染 VS Code 表格。
 8. **Linkify / reference definition / URL normalization / image alt**：直接使用
-   comrak 行为；23 条 comrak accepted deviations 见 ADR 0007。
+   comrak 行为，不再单列 deviation。
 
-P0 的 28 条差异中：**25 条 accepted**（linkify 6、reference 6、front matter 10、
-alt 1、vscode 链接 2），**3 条表格对齐仍需自定义**；`<s>` 与协议校验已在探针/设计中处理。
-P2 的 golden 仍要覆盖这 28 条，但期望值按 comrak/服务器行为固定为 accepted。
+历史 P0 差分（[报告](../research/comrak-vs-markdown-it.md)）保留作证据；
+当前验收以 `tests/golden/` 的 comrak 快照与 `render_compat` 的行为断言为准。
 
 ### 6.4 视觉
 
@@ -279,12 +278,11 @@ security_level = 0
 
 1. **Rust 单元/集成测试**：URL 重写、协议校验、表格对齐、源码页、
    trust/CSP、路径夹紧、MIME 判定。
-2. **Golden 差分**：Node 22 + `markdown-it@14.3.2` + VS Code 的 `validateLink`
-   覆盖逻辑生成对照 HTML；Rust 渲染器对比。ADR 0007 的 23 条 comrak accepted
-   deviations + 2 条 vscode 链接服务器偏差固定为期望值；3 条表格对齐按 VS Code
-   行为修。允许忽略纯空白与 VS Code 私有属性；accepted deviations 必须有夹具，
-   不能沉默。golden 入库。
-3. **移植旧测试**：217 项渲染断言逐条审阅，冲突处按 ADR 0005/0007 改期望；
+2. **Golden 快照**：`tests/golden/` 把固定语料的 comrak 输出冻结成期望文件，
+   扩展或升级 comrak 后整组重生；差异即变更内容，必须随 ADR 一起评审。
+   P0 阶段的 markdown-it 对照探针（`tools/spike/`）保留作历史证据，不再是验收基准。
+3. **行为套件**：`tests/render_compat.rs` 保留安全、URL 重写、图片包裹、表格对齐
+   与自动链接边界等契约，不再承担“与 VS Code 逐字节一致”的职责；
    345 项 HTTP 断言改为跑新二进制，并补 Trust/CSP/源码页/资产断言。
 4. **安全测试**：`javascript:`/`vbscript:`/`file:`/非法 `data:` 拒绝；
    任意 `data:image/*;` 在链接与图片位置放行；`vscode:`/`vscode-insiders:` 拒绝；
@@ -310,17 +308,16 @@ security_level = 0
 
 - `desk%2520top.jpg` 这类相对链接不可达。
 - `2*3*4` 会被强调；`文字` + `---` 会变成二级标题。
-- 任务列表没有勾选框；标题没有自动 `id`，页内锚点失效。
+- 任务列表渲染只读复选框；标题自动生成 `id`，`[x](#标题)` 可以跳转。
 - 裸 HTML 会渲染；安全性由 Trust/CSP 承担，级别 2 可执行文档脚本。
 - 非 md 文本的普通 URL 从 `text/plain` 变成 HTML 查看页；原文用 `?download=1`。
 - 二进制体积显著大于 Python 单文件；构建需要 crates.io。
 - 旧的“零第三方依赖”身份结束；运行时离线与单文件交付保持不变。
-- **Linkify 用 comrak**：`www.example.com` 会被链接；实体分号、尾部冒号、
-  病态邮箱边界的文本范围与 VS Code 不同（accepted，ADR 0007）。
+- **Linkify 用 comrak**：`www.example.com` 会被 链接；实体分号、尾部冒号、
+  病态邮箱边界由 comrak 决定（ADR 0040）。
 - **Reference definition 用 comrak**：被拒协议的整条定义会被移除；尖括号目标
-  （`[r]: <a b.md>`）可能以字面/畸形 raw HTML 留下（accepted）。
-- **Front matter 用 comrak 扩展**：合法块被消费/省略，不显示 VS Code 表格；
-  空 `---\n---` 不被消费（accepted）。
+  （`[r]: <a b.md>`）可能以字面/畸形 raw HTML 留下。
+- **Front matter 用 comrak 扩展**：合法块被消费/省略；空 `---\n---` 不被消费。
 - **URL normalization / 图像 alt 用 comrak**：`href` 的 percent/Unicode 边角与
   markdown-it 可能不同；alt 保留解码后的实体字符（accepted）。
 - **安全例外**：行内链接/图片的 `validateLink` 仍是自定义层，不能交给

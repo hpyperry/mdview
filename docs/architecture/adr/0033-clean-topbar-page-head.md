@@ -1,6 +1,6 @@
-# ADR 0033：顶栏只保留外壳控制，页面身份回到底部页头岛
+顶栏只保留外壳控制，页面身份回到底部页头岛
 
-- Status: accepted
+- Status: accepted；布局部分由 [0034](0034-topbar-title-gap-crumb-island-head.md) 取代
 - Date: 2026-11-07
 - Supersedes: [ADR 0032](0032-topbar-page-context.md)
 

@@ -1,6 +1,7 @@
 # markdown 目标路径的编码语义：以 VS Code 预览为准
 
-**Status**: superseded by [ADR 0005](0005-vscode-1.142-as-oracle.md)
+- Status: superseded by [ADR 0005](0005-vscode-1.142-as-oracle.md)
+- Date: 2026-10-20
 
 > **新实现注意**：Rust 重写按 VS Code 核心语义，相对路径改为**解码两次**
 > （硬边角见 [ADR 0007](0007-hard-edge-cases-use-comrak.md)）。本文保留旧 Python 实现的

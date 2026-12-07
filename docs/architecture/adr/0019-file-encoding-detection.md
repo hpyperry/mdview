@@ -1,6 +1,7 @@
 # 文件编码检测与 UTF-8 预览
 
-**Status**: accepted（2026-10-27）
+- Status: accepted
+- Date: 2026-10-27
 
 当前 Markdown、源码页与搜索都直接 `String::from_utf8_lossy`：GBK/Shift_JIS 文件
 预览乱码，UTF-16 因含 NUL 被当二进制下载。决定增加启发式编码检测，让 mdview

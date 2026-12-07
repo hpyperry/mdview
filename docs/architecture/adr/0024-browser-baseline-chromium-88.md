@@ -1,8 +1,7 @@
 # 浏览器兼容基线：Chromium 88
 
-**Status**: accepted（2026-11-04）。取代 [ADR 0022](0022-browser-baseline-chromium-86.md)
-的 Chromium 86 基线；CSS 约束仍由
-[`tests/check-css-baseline.mjs`](../../../tests/check-css-baseline.mjs) 执行。
+- Status: accepted；取代 [ADR 0022](0022-browser-baseline-chromium-86.md) 的 Chromium 86 基线；CSS 约束仍由 [`tests/check-css-baseline.mjs`](../../../tests/check-css-baseline.mjs) 执行。
+- Date: 2026-11-04
 
 ## 背景
 

@@ -50,7 +50,7 @@ _Avoid_: 特殊字符文件名
 `[文字][引用]` 与 `![替代文字][引用]`（含折叠式 `[引用][]` 与简写 `[引用]`），
 目标写在别处的 `[引用]: 目标` 定义里。两者共用同一条目标重写与协议白名单。
 被拒协议的整条定义由 comrak 移除；尖括号目标（`[r]: <a b.md>`）在文件末尾
-无换行时可能留下字面/畸形 raw HTML（EOF quirk，accepted，[ADR 0007](docs/architecture/adr/0007-hard-edge-cases-use-comrak.md)）。
+无换行时可能留下字面/畸形 raw HTML（EOF quirk，comrak 行为，[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md)）。
 _Avoid_: 参考链接、脚注
 
 **尖括号自动链接**：
@@ -67,14 +67,14 @@ _Avoid_: 纯文本链接、自动链接
 把裸 URL 变成 `<a>` 的能力。本站采用 **comrak autolink**：`https://…`、裸邮箱
 `a@b.com`（`mailto:`）与 `www.example.com` 都会链接。实体分号、尾部冒号、
 病态邮箱边界的文本范围跟随 comrak，与 VS Code/markdown-it 可能不同
-（accepted，[ADR 0007](docs/architecture/adr/0007-hard-edge-cases-use-comrak.md)）。
+（comrak 行为，[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md)）。
 与尖括号自动链接的区别在**输入形态**：一个要写成 `<>`，一个不用写任何标记。
 _Avoid_: 自动链接、URL 识别
 
 **句末标点**：
 URL 紧邻的、**归句子而不归 URL** 的字符。comrak autolink 把半角
 `.` `,` `:` `;` `!` `?` 与成对引号归句子；全角 `。，、；：！？` **属于 URL**。
-实体分号、尾部冒号等边界与 VS Code/markdown-it 可能不同（ADR 0007）。
+实体分号、尾部冒号等边界由 comrak 决定，不再对照 markdown-it（ADR 0040）。
 _Avoid_: 尾随字符、边界字符
 
 **尖括号目标**：
@@ -464,19 +464,16 @@ _Avoid_: 源码模式、编辑器页
 
 **VS Code 基准**：
 本机 VS Code 1.142.0 的 Markdown 预览（markdown-it 14.3.2 + highlight.js +
-4 档安全级别）。**Markdown 语义与代码高亮**冲突时以它为准；linkify、reference
-definition、front matter、URL normalization、图像 alt 的硬边角按
-[ADR 0007](docs/architecture/adr/0007-hard-edge-cases-use-comrak.md) 采用 comrak 行为。
-页面外壳与正文阅读排版自 [ADR 0008](docs/architecture/adr/0008-docs-shell-and-reading-typography.md)
-起改为文档站风格，不再逐像素对齐 VS Code 预览。
+4 档安全级别）。历史上曾用作 Markdown 语义与视觉基准，现已被
+[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md) 取代：语义交给 comrak，
+只保留 `assets/markdown.css`/`highlight.css` 的正文样式；页面外壳与阅读排版自
+[ADR 0008](docs/architecture/adr/0008-docs-shell-and-reading-typography.md) 起就是文档站风格。
 _Avoid_: 参考实现、标准
 
-**golden 差分**：
-用 VS Code 同款的 markdown-it 对固定语料生成期望 HTML，再与新实现逐条对比的测试
-方式。允许忽略纯空白与 VS Code 私有属性；ADR 0007 的 23 条 comrak accepted
-deviations + 2 条 vscode 服务器偏差单独标记为“期望行为”，不算失败。
-当前落地的是 P0 探针（`tools/spike/`）与 `render::tests::golden_outputs_are_frozen`
-的 14 条精确输出；完整 golden 生成器仍待做。
+**golden 快照**：
+用固定语料渲染出 HTML 并冻结成期望文件，用来发现非预期的渲染变化。当前是
+`tests/golden/` 的 32 条 comrak 输出快照；扩展或升级 comrak 后整组重生，差异即变更内容。
+历史 P0 阶段的 markdown-it 对照探针保留在 `tools/spike/`，不再作为验收基准。
 _Avoid_: 快照测试、对拍
 
 **资产版本参数**：

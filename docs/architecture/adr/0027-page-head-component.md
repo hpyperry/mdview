@@ -1,4 +1,4 @@
-# ADR 0027：四类页面共用服务端 PageHead 构建器
+四类页面共用服务端 PageHead 构建器
 
 - Status: accepted
 - Date: 2026-11-06

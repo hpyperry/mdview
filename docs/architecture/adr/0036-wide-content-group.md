@@ -1,4 +1,4 @@
-# ADR 0036：超宽屏外壳铺满，进入 Markdown 时主岛让出目录岛宽度
+超宽屏外壳铺满，进入 Markdown 时主岛让出目录岛宽度
 
 - Status: accepted
 - Date: 2026-11-11

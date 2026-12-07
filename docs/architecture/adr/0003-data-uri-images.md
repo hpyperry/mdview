@@ -1,6 +1,7 @@
 # data URI 图片：只对图片 src 放行 base64
 
-**Status**: superseded by [ADR 0005](0005-vscode-1.142-as-oracle.md)
+- Status: superseded by [ADR 0005](0005-vscode-1.142-as-oracle.md)
+- Date: 2026-10-20
 
 > **新实现注意**：Rust 重写按 VS Code 1.142 的实际协议行为，data URI 放行范围是
 > **任意 `data:image/*;…`**（含 svg/bmp/ico/avif），且**链接与图片位置都放行**；

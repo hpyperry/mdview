@@ -1,6 +1,6 @@
-# ADR 0031：文档页头固定为独立页头岛
+文档页头固定为独立页头岛
 
-- Status: accepted
+- Status: superseded by [0032](0032-topbar-page-context.md)
 - Date: 2026-11-07
 
 ## 背景

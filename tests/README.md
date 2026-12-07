@@ -81,13 +81,12 @@ Agent 自主测试的 fixture、browser-use 流程、截图证据和报告格式
 ## `render_compat.rs` 覆盖什么
 
 这是旧 `tests_render.py` 渲染类的 Rust 后继（P4-1），期望按
-[ADR 0005](../docs/architecture/adr/0005-vscode-1.142-as-oracle.md)、
-[ADR 0006](../docs/architecture/adr/0006-html-trust-and-csp.md)、
-[ADR 0007](../docs/architecture/adr/0007-hard-edge-cases-use-comrak.md) 更新：
+[ADR 0040](../docs/architecture/adr/0040-comrak-as-baseline.md)、
+[ADR 0006](../docs/architecture/adr/0006-html-trust-and-csp.md) 更新：
 
 - **内联/块**：三连强调、`*` 词内强调、`_` 词内规则、相邻/未配对定界符、
   行内码与转义（无占位符泄漏）、代码块 HTML 转义、裸 HTML 透传、
-  alt 纯文本、实体、Setext、列表松紧、任务列表只读 checkbox、标题无 id、
+  alt 纯文本、实体、Setext、列表松紧、任务列表只读 checkbox、标题 id 与锚点、
   表格 `style="text-align:…"`、front matter 消费。
 - **URL 重写**：根相对输出、`../` 夹紧、CJK 编码、`#` 锚点编码、
   `%20`/`%2520` 双重解码、`%23`/`%3F` 先切后解、查询串逐字节保留、
@@ -96,8 +95,8 @@ Agent 自主测试的 fixture、browser-use 流程、截图证据和报告格式
   尖括号引用定义的字面回退（accepted）、任意 `data:image/*;…` 在链接与图片
   位置放行、非图片/无分号拒绝、payload 引号转义、缩放链接与 `src` 逐字节相同。
 - **裸 URL（comrak 行为）**：`https`/`http`、尾随半角标点、括号配平、查询串
-  只转义一次；`www.`、裸邮箱、全角句号吞进 URL、`&copy;` 截断 URL 是
-  ADR 0007 的 accepted deviations，测试里显式标注。
+  只转义一次；`www.`、裸邮箱、全角句号吞进 URL、`&copy;` 截断 URL 都是
+  comrak 的既定行为（ADR 0040），测试里显式标注。
 - **安全**：`javascript:`/`vbscript:`/`file:`/非法 `data:`/`vscode:` 拒绝，
   安全协议保留，生成的 `<a>`/`<img>` 属性白名单，alt/title 引号不能逃逸，
   autolink 注入被转义，NUL 不产生可执行 scheme。

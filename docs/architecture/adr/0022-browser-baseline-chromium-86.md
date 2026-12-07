@@ -1,7 +1,7 @@
 # 浏览器兼容基线：Chromium 86
 
-**Status**: superseded by [ADR 0024](0024-browser-baseline-chromium-88.md)（2026-11-04）；原决定 accepted（2026-10-30）。约束 `web/src/styles/` 与 `assets/*.css` 可用的
-CSS 语法；由 [`tests/check-css-baseline.mjs`](../../../tests/check-css-baseline.mjs) 执行。
+- Status: superseded by [ADR 0024](0024-browser-baseline-chromium-88.md)；原决定 accepted（2026-10-30）。约束 `web/src/styles/` 与 `assets/*.css` 可用的 CSS 语法；由 [`tests/check-css-baseline.mjs`](../../../tests/check-css-baseline.mjs) 执行。
+- Date: 2026-11-04
 
 在统信 UOS x86 + 360 信创版（旧 Chromium 内核）上打开 mdview，顶栏 `brand-mark`
 不可见、`topbar` 没有底色和边框只在滚动内容上留一层模糊、搜索弹层的 `kbd` 没有

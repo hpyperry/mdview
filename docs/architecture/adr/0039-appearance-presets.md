@@ -1,6 +1,7 @@
 # 外观预设：风格与明暗分离
 
-**Status**: accepted（2026-12-07）
+- Status: accepted
+- Date: 2026-12-07
 
 现有外观只有主题三态（[F-54](../../reference/features.md)），排版与配色写死在
 一套 GitHub Docs / VS Code 观感里。用户希望能在不同观感之间切换，而不是只有一个

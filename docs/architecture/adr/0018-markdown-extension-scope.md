@@ -1,6 +1,7 @@
 # Markdown 扩展名口径：`.md`/`.markdown` 渲染，`.mdx` 源码
 
-**Status**: accepted（2026-10-21）
+- Status: accepted
+- Date: 2026-10-21
 
 旧 Python 实现只把 `.md` 当 Markdown（`MD_EXT = ".md"`，注释写明“只有 .md 被
 特殊处理”）；Rust 实现的导航和语言标签却把 `.md`/`.markdown`/`.mdx` 都标成

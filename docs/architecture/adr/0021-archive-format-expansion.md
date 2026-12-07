@@ -1,8 +1,7 @@
 # 压缩包格式扩展：tar 家族与 ZIP 容器
 
-**Status**: accepted（2026-10-26）。扩展
-[ADR 0016](0016-archive-virtual-paths.md) 的格式列表；虚拟包路径、解压缓存、
-安全上限与“不递归解包”保持不变。
+- Status: accepted；扩展 [ADR 0016](0016-archive-virtual-paths.md) 的格式列表；虚拟包路径、解压缓存、 安全上限与“不递归解包”保持不变。
+- Date: 2026-10-26
 
 ADR 0016 只支持 `.zip`、`.tar.gz`/`.tgz`、`.7z`。实际文档库还会遇到未压缩
 `.tar`、bzip2/xz 压缩的 tar，以及 `.jar`、`.epub`、`.cbz` 这类本质是 ZIP 的

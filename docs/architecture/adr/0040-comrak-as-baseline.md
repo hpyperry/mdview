@@ -1,6 +1,8 @@
 # Markdown 基准：以 comrak 为准
 
-**Status**: accepted（2026-12-07）
+- Status: accepted
+- Date: 2026-12-07
+
 **Supersedes**: [ADR 0005](0005-vscode-1.142-as-oracle.md) 的 Markdown 语义基准与
 [ADR 0007](0007-hard-edge-cases-use-comrak.md) 的 accepted deviations 清单
 
