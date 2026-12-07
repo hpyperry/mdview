@@ -103,7 +103,7 @@ export const islands: Record<string, IslandDefinition> = {
   export: {
     name: 'export',
     when: 'idle',
-    root: () => document.getElementById('export-png'),
+    root: () => document.getElementById('export-png') ?? document.getElementById('export-html'),
     mount: mountExport,
   },
 };

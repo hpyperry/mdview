@@ -506,7 +506,7 @@ async function main() {
         return text.includes('Markdown') && text.includes('KB') && text.includes('行') && !text.includes('更新于');
       })()`)) === true,
     );
-    check('主岛操作齐全', (await evaluate('[...document.querySelectorAll(".island-actions .action")].map((a) => a.getAttribute("data-tip")).join(",")')) === '搜索,复制,下载,源码,导出图片,导出 PDF');
+    check('主岛操作齐全', (await evaluate('[...document.querySelectorAll(".island-actions .action")].map((a) => a.getAttribute("data-tip")).join(",")')) === '搜索,复制,下载,源码,导出图片,导出 PDF,导出 HTML');
     check('主岛功能区为 sticky 顶栏', (await evaluate(`(() => {
       const cardEl = document.querySelector('.content-card');
       const card = cardEl.getBoundingClientRect();
@@ -681,17 +681,23 @@ async function main() {
 
     console.log('== export ==');
     await goto('/export.md');
-    check('导出按钮存在', (await evaluate('document.querySelectorAll(".export-action").length')) === 2);
+    check('导出按钮存在', (await evaluate('document.querySelectorAll(".export-action").length')) === 3);
     check('导出岛已水合', await waitFor('window.__mdviewIslands?.mounted.includes("export")', 3000));
-    const printed = await evaluate(`(() => {
+    const printed = await evaluate(`(async () => {
       let count = 0;
-      const original = window.print;
-      window.print = () => { count += 1; };
+      const originalOpen = window.open;
+      window.open = () => ({
+        document: { readyState: 'complete' },
+        addEventListener() {},
+        focus() {},
+        print() { count += 1; },
+      });
       document.getElementById('export-pdf').click();
-      window.print = original;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      window.open = originalOpen;
       return count;
     })()`);
-    check('导出 PDF 调用打印', printed === 1, String(printed));
+    check('导出 PDF 打开独立打印窗口', printed === 1, String(printed));
     const exported = await evaluate(`(async () => {
       const originalCreate = URL.createObjectURL;
       const originalClick = HTMLAnchorElement.prototype.click;
@@ -758,6 +764,42 @@ async function main() {
     await sleep(650);
     check('导出按钮图标恢复', (await evaluate('(() => { const png = document.getElementById("export-png"); return png?.disabled === false && png?.classList.contains("is-done") === false; })()')) === true);
     check('导出后仍无状态文案', (await evaluate('document.querySelector(".export-status")?.textContent || ""')) === '');
+    const htmlExport = await evaluate(`(async () => {
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let captured = null;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
+      document.getElementById('export-html').click();
+      const deadline = Date.now() + 5000;
+      while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      HTMLAnchorElement.prototype.click = originalClick;
+      URL.createObjectURL = originalCreate;
+      if (!captured || !blob) return { ok: false, status: document.querySelector('.export-status')?.textContent };
+      const text = await blob.text();
+      return {
+        ok: true,
+        download: captured.download,
+        doctype: text.startsWith('<!doctype html>'),
+        body: text.includes('class="markdown-body"'),
+        css: text.includes('.markdown-body'),
+        theme: (text.match(/data-theme="([^"]+)"/) || [])[1],
+        shell: /<[a-z]+[^>]*class="[^"]*\bisland-head\b/.test(text) || /<header[^>]*class="topbar"/.test(text),
+        script: /<script/i.test(text),
+        image: text.includes('data:image/'),
+        code: text.includes('class="code-block"'),
+        sourcepos: text.includes('data-sourcepos='),
+      };
+    })()`);
+    check('导出 HTML 下载文件', htmlExport.ok === true && String(htmlExport.download).endsWith('.html'), JSON.stringify(htmlExport));
+    check('导出 HTML 是完整文档', htmlExport.doctype === true && htmlExport.body === true, JSON.stringify(htmlExport));
+    check('导出 HTML 内嵌样式', htmlExport.css === true, JSON.stringify(htmlExport));
+    check('导出 HTML 只有正文', htmlExport.shell === false, JSON.stringify(htmlExport));
+    check('导出 HTML 不含脚本', htmlExport.script === false, JSON.stringify(htmlExport));
+    check('导出 HTML 内联图片', htmlExport.image === true, JSON.stringify(htmlExport));
+    check('导出 HTML 保留代码块', htmlExport.code === true, JSON.stringify(htmlExport));
+    check('导出 HTML 跟随主题', htmlExport.theme === 'light', JSON.stringify(htmlExport));
     const downloadDone = await evaluate(`(() => {
       const link = [...document.querySelectorAll('.island-actions a.action')].find((a) => a.href.includes('?download=1'));
       link.addEventListener('click', (event) => event.preventDefault(), { once: true });

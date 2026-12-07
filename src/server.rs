@@ -2977,6 +2977,11 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
                 .class("export-action")
                 .aria("导出 PDF"),
         )
+        .action(
+            PageAction::button("export-html", "导出 HTML", "file-code")
+                .class("export-action")
+                .aria("导出 HTML"),
+        )
         .topbar_title()
         .island()
         .file_tools();
@@ -4869,6 +4874,7 @@ mod tests {
         assert!(html.contains("id=\"export-png\""));
         assert!(html.contains("data-export-name=\"a\""));
         assert!(html.contains("id=\"export-pdf\""));
+        assert!(html.contains("id=\"export-html\""));
         assert!(html.contains("id=\"nav-toggle\""));
         assert!(html.contains("id=\"nav-panel\""));
         assert!(!html.contains("sidebar-toggle"));

@@ -1053,10 +1053,10 @@ html.no-js .shell.has-toc { grid-template-columns: minmax(0, 1fr); }
   /* 深色只在 @media screen 下生效，打印自然回落到当前风格的浅色 token */
   html { color-scheme: light; }
   html, body { background: #ffffff !important; color: var(--fg) !important; }
-  .topbar, .nav-panel, .nav-scrim, .page-head, .doc-head, .toc-rail, .toc-inline, .zoomdlg, .totop, .code-bar { display: none !important; }
+  .topbar, .nav-panel, .nav-scrim, .page-head, .doc-head, .island-head, .gap-crumb, .find-panel, .toc-rail, .toc-inline, .zoomdlg, .totop, .code-bar { display: none !important; }
   .app { max-width: none; padding: 0; }
   .shell, .shell.has-toc { display: block; margin: 0; }
-  .content-card { max-width: none; border: 0; box-shadow: none; }
+  .content-card { max-width: none; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
   .head-inner, .doc-prose .markdown-body, .toc-inline { max-width: none; padding: 0; }
   .markdown-body { margin: 0; }
   .source-chunk { content-visibility: visible; }

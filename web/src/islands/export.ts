@@ -39,6 +39,122 @@ function lightPalette(): string {
   return vars.length > 0 ? `${vars.join(';')};` : '';
 }
 
+/// 导出 HTML 用的样式：跳过 `@media print`，避免页面打印规则把深色导出改成白底。
+function collectExportCss(): string {
+  const parts: string[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSMediaRule && /print/i.test(rule.media.mediaText)) continue;
+      parts.push(rule.cssText);
+    }
+  }
+  return parts.join('\n');
+}
+
+/// 导出的文件没有 CSP，必须自己拿掉可执行内容。
+function sanitizeExport(root: HTMLElement): void {
+  root.querySelectorAll('script, iframe, object, embed, link, meta, base, form').forEach((node) => node.remove());
+  for (const element of [root, ...Array.from(root.querySelectorAll('*'))]) {
+    if (!(element instanceof HTMLElement)) continue;
+    for (const attribute of Array.from(element.attributes)) {
+      if (/^on/i.test(attribute.name) || attribute.name === 'srcdoc') {
+        element.removeAttribute(attribute.name);
+      }
+    }
+    for (const name of ['href', 'src', 'xlink:href']) {
+      const value = element.getAttribute(name) || '';
+      if (/^\s*(javascript|vbscript|file|data):/i.test(value) && !/^\s*data:image\//i.test(value)) {
+        element.removeAttribute(name);
+      }
+    }
+  }
+}
+
+function resolvedTheme(): 'light' | 'dark' {
+  const explicit = document.documentElement.dataset.theme;
+  if (explicit === 'light' || explicit === 'dark') return explicit;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function buildStandaloneHtml(article: HTMLElement, title: string): string {
+  const clone = article.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('.copy-btn, .zoomdlg, .totop').forEach((node) => node.remove());
+  sanitizeExport(clone);
+  inlineImages(article, clone);
+
+  const theme = resolvedTheme();
+  const style = document.documentElement.dataset.style === 'classic' ? 'classic' : 'xcode';
+  const base = window.location.origin + window.location.pathname;
+  clone.querySelectorAll('a[href]').forEach((node) => {
+    const href = node.getAttribute('href') || '';
+    if (!href || href.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(href)) return;
+    try {
+      node.setAttribute('href', new URL(href, base).href);
+    } catch {
+      // 保留原值，最多是打开不了的相对链接。
+    }
+  });
+
+  const extra = `
+html { background: var(--surface); }
+body { margin: 0; background: var(--surface); color: var(--fg); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body > .doc-prose { padding: 0 16px 48px; }
+.doc-prose .markdown-body { max-width: min(1200px, calc(100vw - 32px)); margin: 0 auto; padding: 25px 30px 40px; }
+@media print {
+  @page { margin: 16mm 14mm; }
+  body > .doc-prose { padding: 0; }
+  .doc-prose .markdown-body { max-width: none; padding: 0; }
+}`;
+
+  return `<!doctype html><html lang="zh-CN" data-style="${style}" data-theme="${theme}">` +
+    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<title>${escapeHtml(title)}</title><style>${collectExportCss()}\n${extra}</style></head>` +
+    `<body><div class="doc-prose">${clone.outerHTML}</div></body></html>`;
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch] as string));
+}
+
+/// 在独立窗口里打印导出的 HTML：只含正文，且和导出文件完全一致。
+function printStandalone(html: string): void {
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, '_blank');
+  if (!win) {
+    URL.revokeObjectURL(url);
+    window.print();
+    return;
+  }
+  let printed = false;
+  const run = (): void => {
+    if (printed) return;
+    printed = true;
+    try {
+      win.focus();
+      win.print();
+    } catch {
+      // 用户可能已经关掉了窗口。
+    }
+  };
+  try {
+    if (win.document?.readyState === 'complete') window.setTimeout(run, 60);
+    else win.addEventListener('load', () => window.setTimeout(run, 60), { once: true });
+  } catch {
+    window.setTimeout(run, 300);
+  }
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+
 function inlineImages(source: HTMLElement, clone: HTMLElement): void {
   const originals = Array.from(source.querySelectorAll('img'));
   const copies = Array.from(clone.querySelectorAll('img'));
@@ -183,13 +299,14 @@ async function renderPng(article: HTMLElement, name: string): Promise<void> {
 export function mountExport(): void {
   const pngButton = document.getElementById('export-png') as HTMLButtonElement | null;
   const pdfButton = document.getElementById('export-pdf') as HTMLButtonElement | null;
-  if (!pngButton && !pdfButton) return;
+  const htmlButton = document.getElementById('export-html') as HTMLButtonElement | null;
+  if (!pngButton && !pdfButton && !htmlButton) return;
 
   const status = document.createElement('span');
   status.className = 'export-status';
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
-  (pdfButton ?? pngButton)?.parentElement?.appendChild(status);
+  (pdfButton ?? htmlButton ?? pngButton)?.parentElement?.appendChild(status);
 
   const name = pngButton?.dataset.exportName || document.title.replace(/ · mdview$/, '');
   const downloadLink = document.querySelector<HTMLAnchorElement>(
@@ -212,7 +329,32 @@ export function mountExport(): void {
   });
 
   pdfButton?.addEventListener('click', () => {
-    window.print();
+    const article = document.querySelector<HTMLElement>('.markdown-body');
+    if (!article) return;
+    try {
+      printStandalone(buildStandaloneHtml(article, name));
+    } catch (error) {
+      console.error('[mdview] export pdf failed', error);
+      say('导出失败，请重试');
+    }
+  });
+
+  htmlButton?.addEventListener('click', () => {
+    const article = document.querySelector<HTMLElement>('.markdown-body');
+    if (!article || htmlButton.dataset.busy === '1') return;
+    htmlButton.dataset.busy = '1';
+    htmlButton.disabled = true;
+    try {
+      const html = buildStandaloneHtml(article, name);
+      download(new Blob([html], { type: 'text/html;charset=utf-8' }), `${safeName(name)}.html`);
+      flashDone(htmlButton);
+    } catch (error) {
+      console.error('[mdview] export html failed', error);
+      say('导出失败，请重试');
+    } finally {
+      delete htmlButton.dataset.busy;
+      if (!htmlButton.classList.contains('is-done')) htmlButton.disabled = false;
+    }
   });
 
   pngButton?.addEventListener('click', async () => {

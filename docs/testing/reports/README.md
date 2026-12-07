@@ -32,3 +32,4 @@
 | 2026-11-11 | 品牌标记与 favicon | [browser-report-2026-11-11-logo-favicon.md](browser-report-2026-11-11-logo-favicon.md) | [`../evidence/2026-11-11/`](../evidence/2026-11-11/) | F-100 |
 | 2026-11-11 | 资源按需加载与压缩 | [test-report-2026-11-11-performance.md](test-report-2026-11-11-performance.md) | [`../evidence/2026-11-11/`](../evidence/2026-11-11/) | F-102 |
 | 2026-12-07 | 外观预设（Xcode / 经典） | [browser-report-2026-12-07-appearance-presets.md](browser-report-2026-12-07-appearance-presets.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-54 / F-57 / F-103 |
+| 2026-12-07 | 导出 PDF 只含正文 / 单文件 HTML 导出 | [browser-report-2026-12-07-export-standalone.md](browser-report-2026-12-07-export-standalone.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-95 / F-104 |
