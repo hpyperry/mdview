@@ -508,7 +508,7 @@ body[data-page="source"] .main { position: relative; }
   background: var(--surface-translucent); pointer-events: none;
 }
 @media (min-width: 901px) {
-  body[data-page="source"] .totop { right: 100px; }
+  body[data-page="source"] .totop { right: 150px; }
   body[data-page="source"] .content-card { scrollbar-width: none; }
   body[data-page="source"] .content-card::-webkit-scrollbar { width: 0; height: 0; }
   body[data-page="source"] .island-head .find-panel { right: 96px; }

@@ -1496,6 +1496,12 @@ async function main() {
       return { hostTop: Math.round(host.top), headBottom: Math.round(head.bottom) };
     })()`);
     check('minimap 不覆盖页头', minimapBounds.hostTop >= minimapBounds.headBottom - 1, JSON.stringify(minimapBounds));
+    const totopGap = await evaluate(`(() => {
+      const totop = document.querySelector('.totop')?.getBoundingClientRect();
+      const minimap = document.querySelector('.minimap')?.getBoundingClientRect();
+      return totop && minimap ? { totopRight: Math.round(totop.right), minimapLeft: Math.round(minimap.left) } : null;
+    })()`);
+    check('回顶按钮让开 minimap', totopGap !== null && totopGap.totopRight <= totopGap.minimapLeft - 6, JSON.stringify(totopGap));
     const findAvoidsMinimap = await evaluate(`(() => {
       document.getElementById('find-open')?.click();
       const panel = document.querySelector('.find-panel')?.getBoundingClientRect();

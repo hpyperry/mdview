@@ -22,7 +22,7 @@
 |---|---|---|
 | 单元/集成 | `cargo test` | 101 单元 + 137 渲染兼容 + 32 golden 全过 |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=441 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=442 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 
@@ -30,7 +30,7 @@
 `行号列横向吸顶`、`源码页挂载 minimap 岛`、`minimap 有图形与视口框`、
 `minimap 视口跟随滚动`、`minimap 点击跳转`、`minimap 不覆盖页头`、`查找框让开 minimap`；
 文档页另有 `查找面板打开`、`查找有结果`、`再次点击查找按钮收起`、`收起后保留查询`、
-`重开保留结果次数`；小源码段另有
+`重开保留结果次数`；源码段另有 `回顶按钮让开 minimap`；小源码段另有
 `行号行高与代码一致`、`末行也有行号`；文档页有 `文档页不挂 minimap`。
 
 ## 复测步骤与证据
@@ -42,6 +42,7 @@
 | F-106 | 分块源码 | 打开 `/big.rs`，横向滚动长行文件 | 行号栏 `position: sticky`、不随代码滑走；仍可点 `#L<n>` 高亮 | 通过 | 探针 `行号列横向吸顶` |
 | F-106 | 深色主题 | 切深色后看源码页 | 行号、minimap、视口框与描边跟随主题 | 通过 | 人工目视 |
 | F-107 | 源码 minimap | 打开 `/src/render.rs`，滚动到 45%，再打开页内查找 | 右侧 80px 缩略图只占内容区域；查找框右移让开缩略图；原生滚动条在源码页隐藏；视口框跟随滚动；回顶按钮左移不重叠 | 通过 | [`source-minimap.png`](../evidence/2026-12-07/source-minimap.png) |
+| F-107 | 回顶按钮避让 | 源码页滚到最底 | 回顶按钮在缩略图左侧，二者不重叠，留出约 46px 间隙 | 通过 | [`source-minimap-totop.png`](../evidence/2026-12-07/source-minimap-totop.png) |
 | F-108 | 页内查找切换 | 点放大镜打开，输入 `options`，再点一次收起，再点打开 | 第二次点击收起；查询与次数保留，重开后结果次数一致 | 通过 | [`find-panel-toggle.png`](../evidence/2026-12-07/find-panel-toggle.png) |
 | F-107 | 点击/拖动定位 | 点 minimap 80% 处、拖动视口框 | 正文跳到接近文末/连续滚动 | 通过 | 探针 `minimap 点击跳转`、`minimap 视口跟随滚动` |
 | F-107 | 非源码页 | 打开 Markdown/目录页、收窄到 900px 以下 | 不渲染 minimap | 通过 | 探针 `文档页不挂 minimap`、人工目视 |
@@ -69,6 +70,8 @@
   从页头下方开始，并在源码页隐藏原生滚动条，避免两个指示器同时存在。
 - 宽度从 64px 加到 80px，缩略条更清楚；页内查找框原来固定 `right: 30px`，会和
   缩略图重叠，源码页改为 `right: 96px`，留出 8px 间隙。
+- 回顶按钮是 `position: fixed; right: 22px`，按视口定位；缩略图按主岛右边缘定位。
+  源码页把按钮右移到 150px，和缩略图之间留出 46px，滚动到底也不重叠。
 - 页内查找按钮原来第二次点击只是重新聚焦，不会收起。现在改成开关式；关闭时只
   隐藏面板并清掉当前高亮，输入框与次数保留，重开按原查询重新标记。
 
