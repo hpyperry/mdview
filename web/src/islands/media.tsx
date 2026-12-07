@@ -26,6 +26,8 @@ function MediaViewer() {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [fitScale, setFitScale] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
+  const [webFull, setWebFull] = useState(false);
+  const [closing, setClosing] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -42,12 +44,25 @@ function MediaViewer() {
     setItem(next);
   }
 
-  function close(): void {
+  function finishClose(): void {
     const dialog = dialogRef.current;
     const focus = item?.lastFocus;
     setItem(null);
+    setClosing(false);
+    setWebFull(false);
     if (dialog && typeof dialog.close === 'function') dialog.close();
     focus?.focus?.();
+  }
+
+  function close(): void {
+    if (closing) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      finishClose();
+      return;
+    }
+    setClosing(true);
+    window.setTimeout(finishClose, 150);
   }
 
   function measureFit(): number {
@@ -213,6 +228,11 @@ function MediaViewer() {
           event.preventDefault();
           void toggleFullscreen();
           break;
+        case 'w':
+        case 'W':
+          event.preventDefault();
+          setWebFull((current) => !current);
+          break;
         case 'ArrowLeft':
           event.preventDefault();
           setOffset((current) => ({ ...current, x: current.x + step }));
@@ -276,8 +296,8 @@ function MediaViewer() {
 
   return (
     <dialog
-      class="media-viewer"
       ref={dialogRef}
+      class={webFull ? 'media-viewer is-web-full' : 'media-viewer'}
       aria-label={item ? `预览 ${item.name}` : '媒体预览'}
       onCancel={(event) => {
         event.preventDefault();
@@ -286,7 +306,7 @@ function MediaViewer() {
       onClick={onBackdrop}
     >
       {item ? (
-        <div class="media-panel" ref={panelRef}>
+        <div class={closing ? 'media-panel is-closing' : 'media-panel'} ref={panelRef}>
           <div class="media-toolbar">
             <span class="media-name" title={item.name}>{item.name}</span>
             <div class="media-actions">
@@ -319,6 +339,16 @@ function MediaViewer() {
                   </button>
                 </>
               ) : null}
+              <button
+                type="button"
+                class="media-btn"
+                aria-label={webFull ? '退出网页全屏' : '网页全屏'}
+                aria-pressed={webFull ? 'true' : 'false'}
+                data-media="webfull"
+                onClick={() => setWebFull((current) => !current)}
+              >
+                <Icon name="fit" />
+              </button>
               <button
                 type="button"
                 class="media-btn"

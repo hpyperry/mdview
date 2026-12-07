@@ -620,7 +620,42 @@ async function main() {
     check('预览岛图片地址正确', (await evaluate('document.querySelector("dialog.media-viewer img.media-image")?.getAttribute("src")')) === zoom.href);
     check('预览岛焦点在 dialog', await waitFor('document.activeElement === document.querySelector("dialog.media-viewer")', 2000));
     const labels = await evaluate('[...document.querySelectorAll(".media-btn")].map((b) => b.getAttribute("aria-label")).join(",")');
-    check('图片控件齐全', labels === '缩小,放大,适应窗口,原始大小,旋转,全屏,关闭', labels);
+    check('图片控件齐全', labels === '缩小,放大,适应窗口,原始大小,旋转,网页全屏,全屏,关闭', labels);
+    const shell = await evaluate(`(() => {
+      const dialog = document.querySelector('dialog.media-viewer');
+      const panel = document.querySelector('.media-panel');
+      const rect = dialog.getBoundingClientRect();
+      return {
+        smaller: rect.width < innerWidth && rect.height < innerHeight,
+        alpha: getComputedStyle(panel).backgroundColor,
+        radius: getComputedStyle(dialog).borderTopLeftRadius,
+        animation: getComputedStyle(panel).animationName,
+      };
+    })()`);
+    check('默认不是全屏覆盖', shell.smaller === true && parseFloat(shell.radius) > 0, JSON.stringify(shell));
+    check('面板半透明', /rgba\([^)]*0?\.\d+\)/.test(shell.alpha), JSON.stringify(shell));
+    check('弹出有弹性动画', /media-pop/.test(shell.animation), JSON.stringify(shell));
+    const webFull = await evaluate(`(async () => {
+      const dialog = document.querySelector('dialog.media-viewer');
+      document.querySelector('[data-media=webfull]').click();
+      await new Promise((r) => setTimeout(r, 400));
+      const full = { width: dialog.getBoundingClientRect().width, viewport: innerWidth, cls: dialog.className };
+      document.querySelector('[data-media=webfull]').click();
+      await new Promise((r) => setTimeout(r, 400));
+      return { full, back: dialog.getBoundingClientRect().width < innerWidth };
+    })()`);
+    check('网页全屏铺满视口', Math.abs(webFull.full.width - webFull.full.viewport) < 2 && /is-web-full/.test(webFull.full.cls), JSON.stringify(webFull));
+    check('网页全屏可退出', webFull.back === true, JSON.stringify(webFull));
+    const nativeFull = await evaluate(`(async () => {
+      let called = false;
+      const original = Element.prototype.requestFullscreen;
+      Element.prototype.requestFullscreen = function () { called = true; return Promise.resolve(); };
+      document.querySelector('[data-media=fullscreen]').click();
+      await new Promise((r) => setTimeout(r, 60));
+      Element.prototype.requestFullscreen = original;
+      return called;
+    })()`);
+    check('全屏按钮调用 Fullscreen API', nativeFull === true);
     const zoomLabel = (await evaluate('document.querySelector(".media-scale")?.textContent')) || '';
     await evaluate('document.querySelector("[data-media=in]").click()');
     await sleep(80);
@@ -1830,7 +1865,7 @@ async function main() {
       return { has: Boolean(video), controls: video?.controls === true, src: video?.getAttribute('src'), buttons: [...document.querySelectorAll('.media-btn')].map((b) => b.getAttribute('aria-label')).join(',') };
     })()`);
     check('视频用原生控件', videoState.has && videoState.controls && videoState.src === '/clip.mp4', JSON.stringify(videoState));
-    check('视频隐藏图片工具', videoState.buttons === '全屏,关闭', JSON.stringify(videoState));
+    check('视频隐藏图片工具', videoState.buttons === '网页全屏,全屏,关闭', JSON.stringify(videoState));
     await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
     check('Esc 关闭视频预览', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
 
