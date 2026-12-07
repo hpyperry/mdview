@@ -28,9 +28,11 @@
    提供「网页全屏」把面板铺满视口，提供「全屏」走 Fullscreen API，两者可分别开关。
 7. **不打开新标签**：Ctrl/Cmd/Shift/Alt 点击、中键、下载与「更多」操作仍按普通链接
    处理；只有无修饰左键点击目录行才弹岛。
-8. **动画**：入场 220ms 淡入 + 10px 上浮 + `.985` 缩放（`cubic-bezier(.2,.8,.3,1)`），
-   关闭 140ms 缩小淡出，遮罩 180ms 淡入；网页全屏与系统全屏瞬时切换，不做尺寸
-   过渡。`prefers-reduced-motion` 下跳过入场/关闭与遮罩动画；`showModal()` 提供焦点圈定，Esc/遮罩/关闭
+8. **动画**：入场 220ms 上浮 + `.985` 缩放（`cubic-bezier(.2,.8,.3,1)`）+ 内容层
+   180ms 淡入；关闭 140ms 缩小淡出，遮罩 180ms 淡入。透明度只加在内容层，
+   dialog 本身只做 transform：给带 `backdrop-filter` 的祖先做 opacity 动画会让
+   Chrome 推迟合成，模糊会等动画结束才出现。网页全屏与系统全屏瞬时切换；
+   `prefers-reduced-motion` 下跳过入场/关闭与遮罩动画；`showModal()` 提供焦点圈定，Esc/遮罩/关闭
    按钮关闭后焦点回到触发行。
 9. **安全不变**：媒体仍按原 MIME 提供；SVG 走 `<img>` 显示，保留 raw 响应的
    sandbox CSP，不把 SVG 直接注入页面。

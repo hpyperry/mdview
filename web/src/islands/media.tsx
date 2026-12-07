@@ -30,6 +30,7 @@ function MediaViewer() {
   const [closing, setClosing] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const drag = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
@@ -202,12 +203,22 @@ function MediaViewer() {
           typeof dialog.animate === 'function' &&
           !window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ) {
+          // 只对 dialog 做位移/缩放，透明淡入交给内容层：
+          // 给带 backdrop-filter 的祖先做 opacity 动画会让 Chrome 推迟合成，
+          // 现象就是动画结束后才“加载”模糊。
           dialog.animate(
             [
-              { opacity: 0, transform: 'translateY(10px) scale(.985)' },
-              { opacity: 1, transform: 'none' },
+              { transform: 'translateY(10px) scale(.985)' },
+              { transform: 'none' },
             ],
             { duration: 220, easing: 'cubic-bezier(.2, .8, .3, 1)' },
+          );
+          innerRef.current?.animate(
+            [
+              { opacity: 0 },
+              { opacity: 1 },
+            ],
+            { duration: 180, easing: 'cubic-bezier(.2, .8, .3, 1)' },
           );
         }
       }
@@ -342,6 +353,7 @@ function MediaViewer() {
     >
       {item ? (
         <div class={closing ? 'media-panel is-closing' : 'media-panel'} ref={panelRef}>
+          <div class="media-inner" ref={innerRef}>
           <div class="media-toolbar">
             <span class="media-name" title={item.name}>{item.name}</span>
             <div class="media-actions">
@@ -433,6 +445,7 @@ function MediaViewer() {
                 <audio class="media-audio" src={item.src} controls autoplay />
               </div>
             )}
+          </div>
           </div>
         </div>
       ) : null}
