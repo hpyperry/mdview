@@ -22,7 +22,7 @@
 |---|---|---|
 | 单元/集成 | `cargo test` | 101 单元 + 137 渲染兼容 + 32 golden 全过 |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=422 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=424 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 
@@ -33,7 +33,8 @@
 - 图片：`图片控件齐全`（缩小/放大/适应窗口/原始大小/旋转/网页全屏/全屏/关闭）、
   `默认不是全屏覆盖`、`面板半透明`、`面板跟随明暗主题`、`打开有入场动画`、`网页全屏铺满视口`、
   `网页全屏可退出`、`全屏按钮调用 Fullscreen API`、`放大改变百分比`、
-  `旋转写入 transform`、`适应窗口恢复比例`、`关闭按钮生效`、`焦点归还图片链接`、
+  `旋转写入 transform`、`适应窗口恢复比例`、`关闭按钮生效`、`鼠标关闭不留下焦点框`、
+  `Esc 取消关闭预览岛`、`键盘关闭把焦点还给图片链接`、
   `修饰键不打开预览岛`、`预览岛使用 modal`。
 - 视频：`视频用原生控件`、`视频隐藏图片工具`、`Esc 关闭视频预览`。
 - 音频：`音频用原生控件`。
@@ -69,6 +70,9 @@
   尺寸过渡。
 - 面板原来是写死的深色，浅色主题下和页面割裂。改用 `--surface-translucent`、
   `--border`、`--fg`、`--surface-2` 等主题 token 后，浅色/深色与两套预设都能跟随。
+- 关闭后目录行残留一圈蓝色 focus ring：点击链接会把焦点给 `<a>`，`<dialog>` 关闭时
+  浏览器又把焦点还原给它。现在打开前先 `blur()`，鼠标关闭不主动 focus；只有 Esc/键盘
+  取消才把焦点还给触发行。
 
 ## 覆盖缺口
 

@@ -41,25 +41,28 @@ function MediaViewer() {
 
   function open(next: MediaItem): void {
     if (!canShowModal()) return;
+    // 先把触发行/图片的焦点交还给 body，避免关闭时浏览器自动把焦点还原成
+    // 一圈蓝色 focus ring；需要键盘恢复时由 close(true) 自己 focus。
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setItem(next);
   }
 
-  function finishClose(): void {
+  function finishClose(restoreFocus: boolean): void {
     const dialog = dialogRef.current;
     const focus = item?.lastFocus;
     setItem(null);
     setClosing(false);
     setWebFull(false);
     if (dialog && typeof dialog.close === 'function') dialog.close();
-    focus?.focus?.();
+    if (restoreFocus) focus?.focus?.();
   }
 
-  function close(): void {
+  function close(restoreFocus = false): void {
     if (closing) return;
     const dialog = dialogRef.current;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!dialog || !dialog.open || reduce || typeof dialog.animate !== 'function') {
-      finishClose();
+      finishClose(restoreFocus);
       return;
     }
     setClosing(true);
@@ -67,7 +70,7 @@ function MediaViewer() {
     const finish = (): void => {
       if (done) return;
       done = true;
-      finishClose();
+      finishClose(restoreFocus);
     };
     const animation = dialog.animate(
       [
@@ -145,7 +148,12 @@ function MediaViewer() {
         const kind = row.dataset.media as MediaKind | undefined;
         const src = row.dataset.mediaSrc;
         if (!kind || !src) return;
-        open({ src, name: row.dataset.mediaName || row.dataset.file || '', kind, lastFocus: row });
+        open({
+          src,
+          name: row.dataset.mediaName || row.dataset.file || '',
+          kind,
+          lastFocus: row.querySelector<HTMLElement>('.nm') ?? row,
+        });
         return;
       }
 
@@ -220,7 +228,7 @@ function MediaViewer() {
     function onKey(event: KeyboardEvent): void {
       if (!item || !dialogRef.current?.open) return;
       if (item.kind !== 'image') {
-        if (event.key === 'Escape') close();
+        if (event.key === 'Escape') close(true);
         return;
       }
       const step = event.shiftKey ? 60 : 20;
@@ -315,7 +323,7 @@ function MediaViewer() {
   }
 
   function onBackdrop(event: MouseEvent): void {
-    if (event.target === dialogRef.current) close();
+    if (event.target === dialogRef.current) close(false);
   }
 
   const percent = Math.round(scale * 100);
@@ -327,7 +335,7 @@ function MediaViewer() {
       aria-label={item ? `预览 ${item.name}` : '媒体预览'}
       onCancel={(event) => {
         event.preventDefault();
-        close();
+        close(true);
       }}
       onClick={onBackdrop}
     >
@@ -384,7 +392,7 @@ function MediaViewer() {
               >
                 <Icon name="expand" />
               </button>
-              <button type="button" class="media-btn" aria-label="关闭" data-media="close" onClick={close}>
+              <button type="button" class="media-btn" aria-label="关闭" data-media="close" onClick={() => close(false)}>
                 <Icon name="x" />
               </button>
             </div>

@@ -686,7 +686,15 @@ async function main() {
     check('适应窗口恢复比例', (await evaluate('document.querySelector(".media-scale")?.textContent')) === '100%');
     await evaluate('document.querySelector("[data-media=close]").click()');
     check('关闭按钮生效', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
-    check('焦点归还图片链接', await waitFor('document.activeElement === document.querySelector("a.zoom")', 2000));
+    check('鼠标关闭不留下焦点框', (await evaluate('document.activeElement !== document.querySelector("a.zoom")')) === true);
+    await evaluate(`document.querySelector('a.zoom').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))`);
+    await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000);
+    await evaluate(`(() => {
+      const dialog = document.querySelector('dialog.media-viewer');
+      dialog.dispatchEvent(new Event('cancel', { cancelable: true, bubbles: true }));
+    })()`);
+    check('Esc 取消关闭预览岛', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
+    check('键盘关闭把焦点还给图片链接', await waitFor('document.activeElement === document.querySelector("a.zoom")', 2000));
 
     console.log('== blockquote spacing ==');
     await goto('/quote.md');
