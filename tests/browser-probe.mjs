@@ -641,7 +641,7 @@ async function main() {
       const dialog = document.querySelector('dialog.media-viewer');
       return { open: dialog?.open === true, count: (dialog?.getAnimations?.() || []).length };
     })()`);
-    check('打开有入场动画', openAnim.open === true && openAnim.count >= 1, JSON.stringify(openAnim));
+    check('打开没有入场动画', openAnim.open === true && openAnim.count === 0, JSON.stringify(openAnim));
     const themeColors = await evaluate(`(() => {
       const panel = document.querySelector('.media-panel');
       const root = document.documentElement;

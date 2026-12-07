@@ -59,27 +59,8 @@ function MediaViewer() {
 
   function close(restoreFocus = false): void {
     if (closing) return;
-    const dialog = dialogRef.current;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!dialog || !dialog.open || reduce || typeof dialog.animate !== 'function') {
-      finishClose(restoreFocus);
-      return;
-    }
     setClosing(true);
-    let done = false;
-    const finish = (): void => {
-      if (done) return;
-      done = true;
-      finishClose(restoreFocus);
-    };
-    const animation = dialog.animate(
-      [
-        { opacity: 1, transform: 'none' },
-        { opacity: 0, transform: 'translateY(-6px) scale(.97)' },
-      ],
-      { duration: 150, easing: 'cubic-bezier(.4, 0, 1, 1)' },
-    );
-    animation.finished.then(finish).catch(finish);
+    finishClose(restoreFocus);
   }
 
   function measureFit(): number {
@@ -197,18 +178,6 @@ function MediaViewer() {
           return;
         }
         dialog.showModal();
-        if (
-          typeof dialog.animate === 'function' &&
-          !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ) {
-          dialog.animate(
-            [
-              { opacity: 0, transform: 'translateY(8px) scale(.955)' },
-              { opacity: 1, transform: 'none' },
-            ],
-            { duration: 260, easing: 'cubic-bezier(.16, 1, .3, 1)' },
-          );
-        }
       }
       dialog.focus();
     } else if (dialog.open) {
