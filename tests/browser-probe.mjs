@@ -1474,6 +1474,22 @@ async function main() {
     })()`);
     check('行号行高与代码一致', smallSource.gutterLineHeight === smallSource.codeLineHeight, JSON.stringify(smallSource));
     check('末行也有行号', smallSource.lines > 0 && String(smallSource.lines) === smallSource.last, JSON.stringify(smallSource));
+    await goto('/page.md?raw=1');
+    const mdSource = await evaluate(`(() => {
+      const spans = [...document.querySelectorAll('.source .code code .hljs-emphasis, .source .code code .hljs-strong')];
+      const bold = [...document.querySelectorAll('.source .code code .hljs-strong')].some((el) => el.textContent.includes('粗体'));
+      const wrap = document.querySelector('.source-wrap').getBoundingClientRect();
+      const minimap = document.querySelector('.minimap').getBoundingClientRect();
+      return {
+        multiline: spans.filter((el) => (el.textContent || '').includes('\\n')).length,
+        bold,
+        wrapRight: Math.round(wrap.right),
+        minimapLeft: Math.round(minimap.left),
+      };
+    })()`);
+    check('Markdown 源码高亮不跨行', mdSource.multiline === 0, JSON.stringify(mdSource));
+    check('Markdown 粗体按行识别', mdSource.bold === true, JSON.stringify(mdSource));
+    check('源码内容止于缩略图左侧', mdSource.wrapRight <= mdSource.minimapLeft, JSON.stringify(mdSource));
     const chunkedStarted = Date.now();
     await goto('/big.txt');
     check('源码全文分块容器', (await evaluate('document.querySelectorAll(".source-chunked .source-chunk").length')) === 31);
@@ -1489,7 +1505,7 @@ async function main() {
         viewHeight: parseFloat(view.style.height) || 0,
       } : null;
     })()`);
-    check('minimap 有图形与视口框', minimap !== null && minimap.width === 80 && minimap.height > 100 && minimap.drawn && minimap.viewHeight > 0, JSON.stringify(minimap));
+    check('minimap 有图形与视口框', minimap !== null && minimap.width === 128 && minimap.height > 100 && minimap.drawn && minimap.viewHeight > 0, JSON.stringify(minimap));
     const minimapBounds = await evaluate(`(() => {
       const host = document.querySelector('.minimap').getBoundingClientRect();
       const head = document.querySelector('.island-head').getBoundingClientRect();

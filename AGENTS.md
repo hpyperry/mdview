@@ -374,6 +374,9 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
   不要恢复 `查看渲染页` 或把参数重新堆成一行纯文本。
 - **源码行号边框**：行号是 `<pre>`，`assets/markdown.css` 有全局 `pre { border: 1px }`；
   去掉分隔线或改行号样式时必须显式 `border: 0`，否则会残留 1px 边框。
+- **Markdown 源码高亮**：`assets/highlight.min.js` 的 markdown 语法会把 `_kind` 这类
+  代码里的下划线跨几十行配成 `hljs-emphasis`，吞掉后面的 `**加粗**`。源码页对
+  Markdown 必须按行高亮（主线程与 Worker 都是），不要退回整篇 `highlightElement`。
 - **大源码回退**：`content-visibility: auto` 必须和 `contain-intrinsic-*` 一起放在
   `@supports` 里；单独使用会让 86–97 的离屏分块按 0 高度布局，滚动条与 `#L<n>` 跳。
   `source.ts` 的 `replaceChildren` 要保留回退，否则 <86 直接丢行号。

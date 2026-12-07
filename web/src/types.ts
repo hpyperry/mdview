@@ -17,6 +17,7 @@ declare global {
     __mdviewIslands?: IslandDiagnostics;
     hljs?: {
       highlightElement: (element: HTMLElement) => void;
+      highlight: (code: string, options: { language: string; ignoreIllegals?: boolean }) => { value: string };
     };
   }
 }

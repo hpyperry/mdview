@@ -7,7 +7,7 @@
 
 :root {
   color-scheme: light dark;
-  --minimap-width: 80px;
+  --minimap-width: 128px;
   --minimap-gap: 8px;
   /* Xcode（默认）：窗口灰底 + 白色内容面、系统蓝强调、细灰分隔线 */
   --bg: #f5f5f7;
@@ -512,6 +512,8 @@ body[data-page="source"] .main { position: relative; }
 @media (min-width: 901px) {
   body[data-page="source"] .content-card { scrollbar-width: none; }
   body[data-page="source"] .content-card::-webkit-scrollbar { width: 0; height: 0; }
+  /* 给右侧缩略图留出独立区域，长行不会画到缩略图下面 */
+  body[data-page="source"] .source-wrap { margin-right: calc(var(--minimap-width) + var(--minimap-gap) + 8px); }
 }
 @media (max-width: 900px) { .minimap { display: none; } }
 /* Source pages fill the island: a short file still gets a full-height code

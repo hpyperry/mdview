@@ -35,11 +35,17 @@ self.onmessage = function (event) {
   var data = event.data || {};
   if (typeof data.code !== 'string') return;
   try {
-    var result = self.hljs.highlight(data.code, {
-      language: data.language || 'plaintext',
-      ignoreIllegals: true,
-    });
-    self.postMessage({ id: data.id, html: result.value });
+    var language = data.language || 'plaintext';
+    var html;
+    if (language === 'markdown') {
+      // Markdown 强调按行匹配，避免跨行的 hljs-emphasis 吞掉后面的加粗。
+      html = data.code.split('\\n').map(function (line) {
+        return self.hljs.highlight(line, { language: 'markdown', ignoreIllegals: true }).value;
+      }).join('\\n');
+    } else {
+      html = self.hljs.highlight(data.code, { language: language, ignoreIllegals: true }).value;
+    }
+    self.postMessage({ id: data.id, html: html });
   } catch (error) {
     self.postMessage({ id: data.id, error: String((error && error.message) || error) });
   }
