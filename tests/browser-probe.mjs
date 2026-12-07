@@ -693,22 +693,35 @@ async function main() {
       URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
       HTMLAnchorElement.prototype.click = function () { name = this.download; };
       document.getElementById('export-pdf').click();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const bar = document.querySelector('.export-progress');
+      const progressSeen = Boolean(bar && !bar.hidden && bar.getAttribute('role') === 'progressbar');
+      const progressValue = bar?.getAttribute('aria-valuenow');
+      const progressLabel = bar?.querySelector('.export-progress-label')?.textContent || '';
+      const progressRemovedAfter = () => document.querySelector('.export-progress') === null;
       const deadline = Date.now() + 25000;
       while (!blob && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
       HTMLAnchorElement.prototype.click = originalClick;
       URL.createObjectURL = originalCreate;
       if (!blob) return { ok: false, status: document.querySelector('.export-status')?.textContent };
+      const cleaned = progressRemovedAfter();
       const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
       return {
         ok: true,
         type: blob.type,
         name,
         size: blob.size,
+        progressSeen,
+        progressValue,
+        progressLabel,
+        cleaned,
         signature: [...head].map((value) => String.fromCharCode(value)).join(''),
       };
     })()`);
     check('导出 PDF 直接下载', pdfExport.ok === true && pdfExport.type === 'application/pdf' && pdfExport.signature === '%PDF-', JSON.stringify(pdfExport));
     check('导出 PDF 体积合理', pdfExport.size > 10000, JSON.stringify(pdfExport));
+    check('导出显示进度条', pdfExport.progressSeen === true && pdfExport.progressValue !== null, JSON.stringify(pdfExport));
+    check('导出完成后收起进度条', pdfExport.cleaned === true, JSON.stringify(pdfExport));
     const exported = await evaluate(`(async () => {
       const originalCreate = URL.createObjectURL;
       const originalClick = HTMLAnchorElement.prototype.click;

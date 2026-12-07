@@ -227,7 +227,21 @@ interface Rendered {
   background: string;
 }
 
-async function renderCanvas(article: HTMLElement, theme: 'light' | 'dark'): Promise<Rendered> {
+type Progress = (value: number, label: string) => void;
+
+const nextFrame = (): Promise<void> =>
+  new Promise((resolve) => {
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
+    else window.setTimeout(resolve, 0);
+  });
+
+async function renderCanvas(
+  article: HTMLElement,
+  theme: 'light' | 'dark',
+  maxScale: number,
+  progress: Progress,
+): Promise<Rendered> {
+  progress(0.02, '准备字体');
   await document.fonts.ready;
 
   const rect = article.getBoundingClientRect();
@@ -236,7 +250,7 @@ async function renderCanvas(article: HTMLElement, theme: 'light' | 'dark'): Prom
   if (!width || !height) throw new Error('正文为空');
 
   const limit = Math.min(
-    MAX_SCALE,
+    maxScale,
     MAX_SIDE / width,
     MAX_SIDE / height,
     Math.sqrt(MAX_AREA / (width * height)),
@@ -246,6 +260,7 @@ async function renderCanvas(article: HTMLElement, theme: 'light' | 'dark'): Prom
     throw new Error('文档过长');
   }
 
+  progress(0.08, '复制正文');
   const clone = article.cloneNode(true) as HTMLElement;
   clone.querySelectorAll('.code-bar .copy-btn, .copy-btn, .zoomdlg, .totop').forEach((node) => node.remove());
   inlineImages(article, clone);
@@ -255,6 +270,7 @@ async function renderCanvas(article: HTMLElement, theme: 'light' | 'dark'): Prom
   clone.style.background = 'transparent';
   clone.style.color = 'inherit';
 
+  progress(0.16, '收集样式');
   const style = document.createElement('style');
   style.textContent = collectCss();
 
@@ -274,6 +290,8 @@ async function renderCanvas(article: HTMLElement, theme: 'light' | 'dark'): Prom
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
     `<foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(wrapper)}` +
     `</foreignObject></svg>`;
+  progress(0.26, '绘制画布');
+  await nextFrame();
   const image = await loadImage(svg);
 
   const canvas = document.createElement('canvas');
@@ -285,12 +303,15 @@ async function renderCanvas(article: HTMLElement, theme: 'light' | 'dark'): Prom
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.scale(scale, scale);
   context.drawImage(image, 0, 0);
+  progress(0.5, '排版分页');
+  await nextFrame();
 
   return { canvas, width, height, background };
 }
 
-async function renderPng(article: HTMLElement, name: string): Promise<void> {
-  const { canvas } = await renderCanvas(article, 'light');
+async function renderPng(article: HTMLElement, name: string, progress: Progress): Promise<void> {
+  const { canvas } = await renderCanvas(article, 'light', MAX_SCALE, progress);
+  progress(0.9, '编码图片');
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('无法生成图片');
   download(blob, `${safeName(name)}.png`);
@@ -300,8 +321,8 @@ const PDF_MARGIN_MM = 14;
 const PDF_PAGE_W_MM = 210;
 const PDF_PAGE_H_MM = 297;
 
-async function renderPdf(article: HTMLElement, name: string): Promise<void> {
-  const { canvas, width, height, background } = await renderCanvas(article, resolvedTheme());
+async function renderPdf(article: HTMLElement, name: string, progress: Progress): Promise<void> {
+  const { canvas, width, height, background } = await renderCanvas(article, resolvedTheme(), 1.5, progress);
   const rgb = background.replace('#', '');
   const backgroundR = parseInt(rgb.slice(0, 2), 16);
   const backgroundG = parseInt(rgb.slice(2, 4), 16);
@@ -315,33 +336,37 @@ async function renderPdf(article: HTMLElement, name: string): Promise<void> {
   if (pagePx <= 0) throw new Error('文档过长');
 
   const ratio = canvas.height / height;
-  const backgroundRgb = [backgroundR, backgroundG, backgroundB];
   const context = canvas.getContext('2d');
-  const isBlankRow = (cssY: number): boolean => {
-    if (!context) return true;
-    const y = Math.round(cssY * ratio);
-    if (y <= 0 || y >= canvas.height) return true;
-    const row = context.getImageData(0, y, canvas.width, 1).data;
-    for (let index = 0; index < row.length; index += 16) {
+  const rowIsBlank = (data: Uint8ClampedArray, offset: number): boolean => {
+    for (let index = offset; index < offset + canvas.width * 4; index += 16) {
       if (
-        Math.abs(row[index] - backgroundRgb[0]) > 8 ||
-        Math.abs(row[index + 1] - backgroundRgb[1]) > 8 ||
-        Math.abs(row[index + 2] - backgroundRgb[2]) > 8
+        Math.abs(data[index] - backgroundR) > 8 ||
+        Math.abs(data[index + 1] - backgroundG) > 8 ||
+        Math.abs(data[index + 2] - backgroundB) > 8
       ) {
         return false;
       }
     }
     return true;
   };
-  for (let offset = 0, page = 0; offset < height; page += 1) {
-    const preferred = offset + pagePx;
-    let cut = Math.min(preferred, height);
-    if (cut < height) {
-      const floor = offset + Math.round(pagePx * 0.65);
-      for (let y = cut; y >= floor; y -= 1) {
-        if (isBlankRow(y)) { cut = y; break; }
+  // 在页尾附近找一段整行空白再下刀，避免把文字切成两半。
+  const findCut = (offset: number, preferred: number): number => {
+    if (!context || preferred >= height) return Math.min(preferred, height);
+    const fromCss = Math.max(offset, preferred - 120);
+    const fromY = Math.round(fromCss * ratio);
+    const rows = Math.max(1, Math.round(preferred * ratio) - fromY);
+    const strip = context.getImageData(0, fromY, canvas.width, rows);
+    for (let row = rows - 1; row >= 0; row -= 1) {
+      if (rowIsBlank(strip.data, row * canvas.width * 4)) {
+        return Math.round((fromY + row) / ratio);
       }
     }
+    return preferred;
+  };
+  const pages = Math.max(1, Math.ceil(height / pagePx));
+  for (let offset = 0, page = 0; offset < height; page += 1) {
+    const preferred = offset + pagePx;
+    const cut = findCut(offset, preferred);
     const sliceH = cut - offset;
     const slice = document.createElement('canvas');
     slice.width = canvas.width;
@@ -355,15 +380,18 @@ async function renderPdf(article: HTMLElement, name: string): Promise<void> {
     );
     if (page > 0) pdf.addPage();
     pdf.addImage(
-      slice.toDataURL('image/png'),
-      'PNG',
+      slice.toDataURL('image/jpeg', 0.92),
+      'JPEG',
       PDF_MARGIN_MM,
       PDF_MARGIN_MM,
       contentW,
       sliceH * mmPerPx,
     );
     offset += sliceH;
+    progress(0.5 + Math.min(1, offset / height) * 0.45, `写入第 ${page + 1}/${pages} 页`);
+    await nextFrame();
   }
+  progress(0.98, '生成文件');
   pdf.save(`${safeName(name)}.pdf`);
 }
 
@@ -385,6 +413,66 @@ export function mountExport(): void {
     '.island-actions a.action[href*="?download=1"], .more-panel a.action[href*="?download=1"]',
   );
   let timer = 0;
+  const buttons = [pngButton, pdfButton, htmlButton].filter(Boolean) as HTMLButtonElement[];
+  let busy = false;
+  let bar: HTMLElement | null = null;
+  let fill: HTMLElement | null = null;
+
+  const updateProgress: Progress = (value, label) => {
+    if (!bar || !fill) return;
+    const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
+    bar.setAttribute('aria-valuenow', String(pct));
+    const text = bar.querySelector<HTMLElement>('.export-progress-label');
+    if (text) text.textContent = `${label}… ${pct}%`;
+    fill.style.width = `${pct}%`;
+  };
+
+  const startProgress = (label: string): void => {
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'export-progress';
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', '100');
+      bar.setAttribute('aria-label', '导出进度');
+      const text = document.createElement('div');
+      text.className = 'export-progress-label';
+      const track = document.createElement('div');
+      track.className = 'export-progress-track';
+      fill = document.createElement('div');
+      fill.className = 'export-progress-fill';
+      track.appendChild(fill);
+      bar.append(text, track);
+      document.body.appendChild(bar);
+    }
+    bar.hidden = false;
+    updateProgress(0, label);
+    for (const button of buttons) button.disabled = true;
+  };
+
+  const endProgress = (): void => {
+    if (bar) {
+      const node = bar;
+      bar = null;
+      fill = null;
+      node.remove();
+    }
+    for (const button of buttons) {
+      if (!button.classList.contains('is-done')) button.disabled = false;
+    }
+  };
+
+  const begin = (label: string): boolean => {
+    if (busy) return false;
+    busy = true;
+    startProgress(label);
+    return true;
+  };
+
+  const finish = (): void => {
+    busy = false;
+    endProgress();
+  };
 
   const say = (message: string, duration = 4000): void => {
     status.textContent = message;
@@ -402,11 +490,9 @@ export function mountExport(): void {
 
   pdfButton?.addEventListener('click', async () => {
     const article = document.querySelector<HTMLElement>('.markdown-body');
-    if (!article || pdfButton.dataset.busy === '1') return;
-    pdfButton.dataset.busy = '1';
-    pdfButton.disabled = true;
+    if (!article || !begin('准备导出')) return;
     try {
-      await renderPdf(article, name);
+      await renderPdf(article, name, updateProgress);
       flashDone(pdfButton);
     } catch (error) {
       console.error('[mdview] export pdf failed', error);
@@ -414,36 +500,31 @@ export function mountExport(): void {
         ? '文档太长，请改用导出图片'
         : '导出失败，请重试');
     } finally {
-      delete pdfButton.dataset.busy;
-      if (!pdfButton.classList.contains('is-done')) pdfButton.disabled = false;
+      finish();
     }
   });
 
   htmlButton?.addEventListener('click', () => {
     const article = document.querySelector<HTMLElement>('.markdown-body');
-    if (!article || htmlButton.dataset.busy === '1') return;
-    htmlButton.dataset.busy = '1';
-    htmlButton.disabled = true;
+    if (!article || !begin('打包文件')) return;
     try {
       const html = buildStandaloneHtml(article, name);
+      updateProgress(0.8, '写入文件');
       download(new Blob([html], { type: 'text/html;charset=utf-8' }), `${safeName(name)}.html`);
       flashDone(htmlButton);
     } catch (error) {
       console.error('[mdview] export html failed', error);
       say('导出失败，请重试');
     } finally {
-      delete htmlButton.dataset.busy;
-      if (!htmlButton.classList.contains('is-done')) htmlButton.disabled = false;
+      finish();
     }
   });
 
   pngButton?.addEventListener('click', async () => {
     const article = document.querySelector<HTMLElement>('.markdown-body');
-    if (!article || pngButton.dataset.busy === '1') return;
-    pngButton.dataset.busy = '1';
-    pngButton.disabled = true;
+    if (!article || !begin('准备导出')) return;
     try {
-      await renderPng(article, name);
+      await renderPng(article, name, updateProgress);
       flashDone(pngButton);
     } catch (error) {
       console.error('[mdview] export png failed', error);
@@ -451,8 +532,7 @@ export function mountExport(): void {
         ? '文档太长，请改用导出 PDF'
         : '导出失败，请重试');
     } finally {
-      delete pngButton.dataset.busy;
-      if (!pngButton.classList.contains('is-done')) pngButton.disabled = false;
+      finish();
     }
   });
 }

@@ -381,6 +381,16 @@ html.no-js .shell.has-toc { grid-template-columns: minmax(0, 1fr) !important; }
 .action .icon { width: 14px; height: 14px; }
 button.action { font-family: inherit; line-height: 1.2; }
 .export-status { color: var(--muted); font-size: 12px; }
+.export-progress {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 95;
+  width: min(320px, calc(100vw - 32px)); padding: 10px 14px 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+  box-shadow: var(--shadow-float); color: var(--fg);
+}
+.export-progress[hidden] { display: none; }
+.export-progress-label { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+.export-progress-track { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.export-progress-fill { width: 0; height: 100%; border-radius: 999px; background: var(--accent); transition: width .18s ease; }
 html.no-js .export-action { display: none !important; }
 .markdown-body { max-width: 780px; margin: 0 auto; padding: 30px 30px 58px; font-size: 16px; line-height: 1.7; }
 .markdown-body h1 { font-size: 2em; line-height: 1.25; margin: 0 0 18px; letter-spacing: -.015em; border-bottom: 0; padding-bottom: 0; }
