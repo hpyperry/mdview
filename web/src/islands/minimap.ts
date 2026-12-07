@@ -1,5 +1,13 @@
-const MINIMAP_WIDTH = 80;
 const MIN_VIEW_HEIGHT = 18;
+const DEFAULT_WIDTH = 80;
+const DEFAULT_GAP = 8;
+const EDGE_GAP = 8;
+
+function cssLength(name: string, fallback: number): number {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -27,6 +35,10 @@ export function mountMinimap(): void {
     host.remove();
     return;
   }
+  const panel = document.querySelector<HTMLElement>('.find-panel');
+  const totop = document.querySelector<HTMLElement>('.totop');
+  let width = cssLength('--minimap-width', DEFAULT_WIDTH);
+  let gap = cssLength('--minimap-gap', DEFAULT_GAP);
   let dragging = false;
 
   function layout(): void {
@@ -34,11 +46,18 @@ export function mountMinimap(): void {
     const cardRect = card!.getBoundingClientRect();
     const head = card!.querySelector<HTMLElement>('.island-head');
     const headHeight = head ? head.offsetHeight : 0;
+    width = cssLength('--minimap-width', DEFAULT_WIDTH);
+    gap = cssLength('--minimap-gap', DEFAULT_GAP);
     // 只占内容区域：从页头下方开始，不覆盖文件名与操作栏。
+    host.style.width = `${width}px`;
     host.style.top = `${Math.round(cardRect.top - mainRect.top + headHeight)}px`;
     host.style.height = `${Math.round(Math.max(0, cardRect.height - headHeight))}px`;
-    host.style.left = `${Math.round(cardRect.left - mainRect.left + cardRect.width - MINIMAP_WIDTH - 8)}px`;
+    host.style.left = `${Math.round(cardRect.left - mainRect.left + cardRect.width - width - gap)}px`;
     host.style.right = 'auto';
+    // 查找框与回顶按钮都按缩略图的实际左边缘算，不再写死像素。
+    const hostRect = host.getBoundingClientRect();
+    if (panel) panel.style.right = `${Math.round(cardRect.right - hostRect.left + EDGE_GAP)}px`;
+    if (totop) totop.style.right = `${Math.round(window.innerWidth - hostRect.left + EDGE_GAP)}px`;
     draw();
     updateView();
   }
@@ -88,12 +107,12 @@ export function mountMinimap(): void {
     const docHeight = Math.max(0, card!.scrollHeight - headHeight());
     if (!height || !docHeight) return;
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(MINIMAP_WIDTH * dpr);
+    canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
-    canvas.style.width = `${MINIMAP_WIDTH}px`;
+    canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     context!.setTransform(dpr, 0, 0, dpr, 0, 0);
-    context!.clearRect(0, 0, MINIMAP_WIDTH, height);
+    context!.clearRect(0, 0, width, height);
 
     const styles = getComputedStyle(document.documentElement);
     const fg = styles.getPropertyValue('--fg').trim() || '#1d1d1f';
@@ -108,9 +127,9 @@ export function mountMinimap(): void {
       const isComment = /^(\/\/|#|\*|\/\*|--)/.test(trimmed);
       context!.fillStyle = isComment ? muted : fg;
       context!.globalAlpha = isComment ? 0.5 : 0.38;
-      const x = Math.min(MINIMAP_WIDTH - 6, 4 + (indent / 4) * 3);
-      const width = Math.max(2, Math.min(MINIMAP_WIDTH - x - 4, trimmed.length * 0.42));
-      context!.fillRect(x, y, width, 1);
+      const x = Math.min(width - 6, 4 + (indent / 4) * 3);
+      const barWidth = Math.max(2, Math.min(width - x - 4, trimmed.length * 0.42));
+      context!.fillRect(x, y, barWidth, 1);
     }
     context!.globalAlpha = 1;
   }

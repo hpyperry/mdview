@@ -7,6 +7,8 @@
 
 :root {
   color-scheme: light dark;
+  --minimap-width: 80px;
+  --minimap-gap: 8px;
   /* Xcode（默认）：窗口灰底 + 白色内容面、系统蓝强调、细灰分隔线 */
   --bg: #f5f5f7;
   --surface: #ffffff;
@@ -497,21 +499,19 @@ html.no-js .export-action { display: none !important; }
 /* source */
 body[data-page="source"] .main { position: relative; }
 .minimap {
-  position: absolute; top: 0; right: 8px; z-index: 3; width: 80px;
+  position: absolute; top: 0; z-index: 3; width: var(--minimap-width);
   border-radius: 8px; overflow: hidden; cursor: pointer; touch-action: none;
 }
 .minimap:hover { background: var(--hover); }
-.minimap-canvas { display: block; width: 80px; height: 100%; }
+.minimap-canvas { display: block; width: var(--minimap-width); height: 100%; }
 .minimap-view {
   position: absolute; left: 0; right: 0; top: 0; height: 40px;
   border: 1px solid var(--border-strong); border-radius: 4px;
   background: var(--surface-translucent); pointer-events: none;
 }
 @media (min-width: 901px) {
-  body[data-page="source"] .totop { right: 150px; }
   body[data-page="source"] .content-card { scrollbar-width: none; }
   body[data-page="source"] .content-card::-webkit-scrollbar { width: 0; height: 0; }
-  body[data-page="source"] .island-head .find-panel { right: 96px; }
 }
 @media (max-width: 900px) { .minimap { display: none; } }
 /* Source pages fill the island: a short file still gets a full-height code

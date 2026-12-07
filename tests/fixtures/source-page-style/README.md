@@ -63,6 +63,8 @@ cargo build --release
 - 分块源码的 `content-visibility: auto` 与 `position: sticky` 在 Chromium 86–97 的
   组合行为没有单独真机验证；不支持 `contain-intrinsic-*` 时走全量渲染。
 - 行号宽度随位数增长，5 位以上行号会比 42px 更宽，属预期。
+- 缩略图宽度与贴边距离由 `--minimap-width`/`--minimap-gap` 控制；改成别的值后，
+  查找框与回顶按钮会按新宽度重新计算间距。
 
 ## 清理
 
