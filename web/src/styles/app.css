@@ -25,7 +25,8 @@
   /* 半透明层次：静态 rgba，等价于原先 color-mix() 的混色结果 */
   --topbar-bg: rgba(245,245,247,.92);
   --surface-translucent: rgba(255,255,255,.75);
-  --media-bg: rgba(255,255,255,.28);
+  --media-bg: rgba(255,255,255,.18);
+  --media-scrim: rgba(255,255,255,.62);
   --accent-wash: rgba(0,122,255,.1);
   --hover: #ededf0;
   --hl-fg: #000000;
@@ -79,7 +80,8 @@ html[data-style="classic"] {
   --shadow-float: 0 20px 48px -32px rgba(31,35,40,.3);
   --topbar-bg: rgba(255,255,255,.92);
   --surface-translucent: rgba(255,255,255,.72);
-  --media-bg: rgba(255,255,255,.28);
+  --media-bg: rgba(255,255,255,.18);
+  --media-scrim: rgba(255,255,255,.62);
   --accent-wash: rgba(221,244,255,.38);
   --hover: #f9fafb;
 }
@@ -103,7 +105,8 @@ html[data-style="classic"] {
     --shadow-float: 0 24px 56px -36px rgba(0,0,0,.9);
     --topbar-bg: rgba(28,28,30,.92);
     --surface-translucent: rgba(28,28,30,.75);
-    --media-bg: rgba(28,28,30,.42);
+    --media-bg: rgba(28,28,30,.3);
+    --media-scrim: rgba(28,28,30,.66);
     --accent-wash: rgba(10,132,255,.14);
     --hover: #2d2d30;
     --hl-fg: #d4d4d4;
@@ -140,7 +143,8 @@ html[data-style="classic"] {
     --shadow-float: 0 20px 48px -32px rgba(0,0,0,.95);
     --topbar-bg: rgba(22,27,34,.92);
     --surface-translucent: rgba(22,27,34,.72);
-    --media-bg: rgba(22,27,34,.42);
+    --media-bg: rgba(22,27,34,.3);
+    --media-scrim: rgba(22,27,34,.66);
     --accent-wash: rgba(18,29,47,.38);
     --hover: #1e232a;
   }
@@ -165,7 +169,8 @@ html[data-theme="dark"] {
   --shadow-float: 0 24px 56px -36px rgba(0,0,0,.9);
   --topbar-bg: rgba(28,28,30,.92);
   --surface-translucent: rgba(28,28,30,.75);
-  --media-bg: rgba(28,28,30,.42);
+  --media-bg: rgba(28,28,30,.3);
+  --media-scrim: rgba(28,28,30,.66);
   --accent-wash: rgba(10,132,255,.14);
   --hover: #2d2d30;
   --hl-fg: #d4d4d4;
@@ -201,7 +206,8 @@ html[data-theme="dark"][data-style="classic"] {
   --shadow-float: 0 20px 48px -32px rgba(0,0,0,.95);
   --topbar-bg: rgba(22,27,34,.92);
   --surface-translucent: rgba(22,27,34,.72);
-  --media-bg: rgba(22,27,34,.42);
+  --media-bg: rgba(22,27,34,.3);
+  --media-scrim: rgba(22,27,34,.66);
   --accent-wash: rgba(18,29,47,.38);
   --hover: #1e232a;
 }
@@ -624,16 +630,23 @@ body[data-page="source"] .source { min-height: 100%; }
   box-shadow: var(--shadow-float);
 }
 .media-viewer.is-web-full { width: 100vw; height: 100vh; border-radius: 0; border-color: transparent; box-shadow: none; }
-.media-viewer::backdrop { background: rgba(0, 0, 0, .26); }
+.media-viewer::backdrop { background: rgba(0, 0, 0, .18); }
 .media-panel {
   display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: inherit;
+  position: relative; overflow: hidden;
   background: var(--media-bg); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.media-panel::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 110px; z-index: 0;
+  background: linear-gradient(to bottom, var(--media-scrim), transparent);
+  pointer-events: none;
 }
 .media-panel.is-closing { pointer-events: none; }
 .media-panel:fullscreen { width: 100vw; height: 100vh; border-radius: 0; background: var(--surface); }
 .media-toolbar {
+  position: relative; z-index: 1;
   display: flex; align-items: center; gap: 12px; padding: 12px 18px;
-  border-bottom: 1px solid var(--border); background: transparent;
+  background: transparent;
 }
 .media-name { min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-size: 13px; }
 .media-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
@@ -645,7 +658,7 @@ body[data-page="source"] .source { min-height: 100%; }
 .media-btn:hover { background: var(--hover); }
 .media-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .media-scale { min-width: 46px; text-align: center; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.media-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; cursor: grab; background: transparent; }
+.media-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; cursor: grab; background: transparent; }
 .media-stage:active { cursor: grabbing; }
 .media-stage.media-kind-video, .media-stage.media-kind-audio { cursor: default; }
 .media-image { display: block; max-width: none; max-height: none; user-select: none; -webkit-user-drag: none; transform-origin: center center; will-change: transform; }
