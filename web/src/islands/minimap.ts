@@ -1,7 +1,13 @@
-const MIN_VIEW_HEIGHT = 18;
-const DEFAULT_WIDTH = 80;
+const DEFAULT_WIDTH = 120;
 const DEFAULT_GAP = 8;
-const EDGE_GAP = 8;
+const EDGE_GAP = 14;
+const LINE_HEIGHT = 2;
+const MAX_COLUMNS = 120;
+const TILE_LINES = 1024;
+const MAX_TILES = 8;
+const MIN_SLIDER = 24;
+const SCROLL_FADE_MS = 900;
+const COLOR_REFRESH_MS = 80;
 
 function cssLength(name: string, fallback: number): number {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -13,16 +19,101 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+interface Run {
+  text: string;
+  color: string;
+}
+
+type SourceLine = Run[];
+
+interface SourceChunk {
+  start: number;
+  lines: SourceLine[];
+}
+
+interface SourceModel {
+  total: number;
+  chunks: SourceChunk[];
+}
+
+function isWide(codePoint: number): boolean {
+  return (
+    (codePoint >= 0x1100 && codePoint <= 0x115f) ||
+    (codePoint >= 0x2e80 && codePoint <= 0xa4cf) ||
+    (codePoint >= 0xac00 && codePoint <= 0xd7a3) ||
+    (codePoint >= 0xf900 && codePoint <= 0xfaff) ||
+    (codePoint >= 0xfe30 && codePoint <= 0xfe4f) ||
+    (codePoint >= 0xff00 && codePoint <= 0xff60) ||
+    (codePoint >= 0xffe0 && codePoint <= 0xffe6)
+  );
+}
+
+function collectRuns(block: HTMLElement): SourceLine[] {
+  const lines: SourceLine[] = [[]];
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    const color = getComputedStyle(node.parentElement ?? block).color;
+    const pieces = (node.nodeValue ?? '').split('\n');
+    for (let index = 0; index < pieces.length; index += 1) {
+      if (index > 0) lines.push([]);
+      const piece = pieces[index];
+      if (piece) lines[lines.length - 1].push({ text: piece, color });
+    }
+  }
+  if (textEndsWithNewline(block) && lines.length > 1 && lines[lines.length - 1].length === 0) {
+    lines.pop();
+  }
+  return lines;
+}
+
+function textEndsWithNewline(block: HTMLElement): boolean {
+  return (block.textContent ?? '').endsWith('\n');
+}
+
+function collectChunk(chunk: HTMLElement): SourceLine[] {
+  const code = chunk.querySelector<HTMLElement>('.code code');
+  const rows = Number.parseInt(chunk.getAttribute('data-rows') ?? '', 10) || 0;
+  const lines = code ? collectRuns(code) : [];
+  if (rows > 0) {
+    lines.length = Math.min(lines.length, rows);
+    while (lines.length < rows) lines.push([]);
+  }
+  return lines;
+}
+
+function buildModel(): SourceModel {
+  const chunks = Array.from(document.querySelectorAll<HTMLElement>('.source-chunk'));
+  if (chunks.length > 0) {
+    const collected = chunks
+      .map((chunk) => ({
+        start: Math.max(0, (Number.parseInt(chunk.getAttribute('data-start') ?? '', 10) || 1) - 1),
+        lines: collectChunk(chunk),
+      }))
+      .sort((a, b) => a.start - b.start);
+    const reported = Number.parseInt(
+      document.querySelector<HTMLElement>('.source-chunked')?.getAttribute('data-source-lines') ?? '',
+      10,
+    ) || 0;
+    const total = Math.max(reported, ...collected.map((chunk) => chunk.start + chunk.lines.length));
+    return { total, chunks: collected };
+  }
+  const code = document.querySelector<HTMLElement>('.source .code code');
+  const lines = code ? collectRuns(code) : [];
+  return { total: lines.length, chunks: [{ start: 0, lines }] };
+}
+
 export function mountMinimap(): void {
-  if (window.matchMedia('(max-width: 900px)').matches) return;
   const card = document.querySelector<HTMLElement>('.content-card');
   const main = card?.parentElement;
+  const sourceWrap = document.querySelector<HTMLElement>('.source-wrap');
   const code = document.querySelector<HTMLElement>('.source .code code, .source-chunk .code code');
-  if (!card || !main || !code) return;
+  if (!card || !main || !sourceWrap || !code) return;
 
   const host = document.createElement('div');
   host.className = 'minimap';
   host.setAttribute('aria-hidden', 'true');
+  host.title = '缩略图：点击或拖动定位';
   const canvas = document.createElement('canvas');
   canvas.className = 'minimap-canvas';
   const view = document.createElement('div');
@@ -35,154 +126,315 @@ export function mountMinimap(): void {
     host.remove();
     return;
   }
-  const panel = document.querySelector<HTMLElement>('.find-panel');
+  const findPanel = document.querySelector<HTMLElement>('.find-panel');
   const totop = document.querySelector<HTMLElement>('.totop');
+  const root = document.documentElement;
   let width = cssLength('--minimap-width', DEFAULT_WIDTH);
   let gap = cssLength('--minimap-gap', DEFAULT_GAP);
+  let viewWidth = 0;
+  let viewHeight = 0;
+  let dpr = Math.max(1, window.devicePixelRatio || 1);
+  let editorLineHeight = 21;
+  let sliderHeight = 0;
   let dragging = false;
+  let grab = 0;
+  let frame = 0;
+  let colorTimer = 0;
+  let scrollTimer = 0;
+  let model = buildModel();
+  let allDirty = false;
+  const dirtyChunks = new Set<HTMLElement>();
+  const tiles = new Map<number, HTMLCanvasElement>();
+
+  function lineAt(index: number): SourceLine | undefined {
+    let low = 0;
+    let high = model.chunks.length - 1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      const chunk = model.chunks[middle];
+      if (index < chunk.start) {
+        high = middle - 1;
+      } else if (index >= chunk.start + chunk.lines.length) {
+        low = middle + 1;
+      } else {
+        return chunk.lines[index - chunk.start];
+      }
+    }
+    return undefined;
+  }
+
+  function drawLine(target: CanvasRenderingContext2D, line: SourceLine, y: number): void {
+    let column = 0;
+    for (const run of line) {
+      for (const char of run.text) {
+        if (column >= MAX_COLUMNS) return;
+        if (char === '\t') {
+          column += 4 - (column % 4);
+          continue;
+        }
+        if (char === ' ') {
+          column += 1;
+          continue;
+        }
+        const codePoint = char.codePointAt(0) ?? 0;
+        target.fillStyle = run.color;
+        target.fillRect(column, y, 1, 1);
+        column += isWide(codePoint) ? 2 : 1;
+      }
+    }
+  }
+
+  function renderTile(index: number): HTMLCanvasElement | null {
+    const start = index * TILE_LINES;
+    const rows = Math.min(TILE_LINES, model.total - start);
+    if (rows <= 0 || viewWidth <= 0) return null;
+    const tile = document.createElement('canvas');
+    tile.width = Math.max(1, Math.round(viewWidth * dpr));
+    tile.height = Math.max(1, Math.round(rows * LINE_HEIGHT * dpr));
+    const tileContext = tile.getContext('2d');
+    if (!tileContext) return null;
+    tileContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+    tileContext.globalAlpha = 0.92;
+    for (let i = 0; i < rows; i += 1) {
+      const line = lineAt(start + i);
+      if (line) drawLine(tileContext, line, i * LINE_HEIGHT);
+    }
+    return tile;
+  }
+
+  function tileAt(index: number): HTMLCanvasElement | null {
+    const cached = tiles.get(index);
+    if (cached) {
+      tiles.delete(index);
+      tiles.set(index, cached);
+      return cached;
+    }
+    const tile = renderTile(index);
+    if (!tile) return null;
+    tiles.set(index, tile);
+    if (tiles.size > MAX_TILES) {
+      const oldest = tiles.keys().next().value;
+      if (oldest !== undefined) tiles.delete(oldest);
+    }
+    return tile;
+  }
+
+  function scrollRatio(): number {
+    const max = card!.scrollHeight - card!.clientHeight;
+    return max > 0 ? clamp(card!.scrollTop / max, 0, 1) : 0;
+  }
+
+  function draw(ratio: number, canScroll: boolean): void {
+    if (!viewWidth || !viewHeight) return;
+    const contentHeight = model.total * LINE_HEIGHT;
+    const travel = Math.max(0, contentHeight - viewHeight);
+    const windowTop = canScroll ? Math.min(travel, Math.round((ratio * travel) / LINE_HEIGHT) * LINE_HEIGHT) : 0;
+    const first = Math.floor(windowTop / LINE_HEIGHT);
+    const last = Math.min(model.total, Math.ceil((windowTop + viewHeight) / LINE_HEIGHT));
+    host.dataset.lines = String(model.total);
+    host.dataset.windowStart = String(first);
+    context!.clearRect(0, 0, viewWidth, viewHeight);
+    context!.imageSmoothingEnabled = false;
+    for (let index = Math.floor(first / TILE_LINES); index <= Math.floor((last - 1) / TILE_LINES); index += 1) {
+      const tile = tileAt(index);
+      if (!tile) continue;
+      const tileTop = index * TILE_LINES * LINE_HEIGHT;
+      const sourceY = Math.max(0, windowTop - tileTop);
+      const destinationY = Math.max(0, tileTop - windowTop);
+      const height = Math.min(tile.height / dpr - sourceY, viewHeight - destinationY);
+      if (height <= 0) continue;
+      context!.drawImage(
+        tile,
+        0,
+        Math.round(sourceY * dpr),
+        Math.round(viewWidth * dpr),
+        Math.round(height * dpr),
+        0,
+        destinationY,
+        viewWidth,
+        height,
+      );
+    }
+  }
+
+  function render(): void {
+    const ratio = scrollRatio();
+    const contentHeight = model.total * LINE_HEIGHT;
+    const canScroll = viewHeight > 0 && contentHeight > viewHeight;
+    if (editorLineHeight > 0 && viewHeight > 0) {
+      sliderHeight = canScroll
+        ? clamp(Math.round((viewHeight / editorLineHeight) * LINE_HEIGHT), MIN_SLIDER, viewHeight)
+        : viewHeight;
+    }
+    view.hidden = !canScroll;
+    if (canScroll) {
+      view.style.height = `${sliderHeight}px`;
+      view.style.top = `${Math.round(ratio * (viewHeight - sliderHeight))}px`;
+    }
+    draw(ratio, canScroll);
+  }
 
   function layout(): void {
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      host.style.display = 'none';
+      if (findPanel) findPanel.style.right = '';
+      if (totop) totop.style.right = '';
+      root.style.removeProperty('--minimap-reserve');
+      return;
+    }
+    host.style.display = '';
     const mainRect = main!.getBoundingClientRect();
     const cardRect = card!.getBoundingClientRect();
     const head = card!.querySelector<HTMLElement>('.island-head');
     const headHeight = head ? head.offsetHeight : 0;
+    const contentRight = cardRect.left + card!.clientLeft + card!.clientWidth;
     width = cssLength('--minimap-width', DEFAULT_WIDTH);
     gap = cssLength('--minimap-gap', DEFAULT_GAP);
-    // 只占内容区域：从页头下方开始，不覆盖文件名与操作栏。
+    dpr = Math.max(1, window.devicePixelRatio || 1);
+    const codeElement = document.querySelector<HTMLElement>('.source .code code, .source-chunk .code code');
+    const lineHeight = codeElement ? Number.parseFloat(getComputedStyle(codeElement).lineHeight) : 21;
+    editorLineHeight = Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : 21;
     host.style.width = `${width}px`;
     host.style.top = `${Math.round(cardRect.top - mainRect.top + headHeight)}px`;
     host.style.height = `${Math.round(Math.max(0, cardRect.height - headHeight))}px`;
-    host.style.left = `${Math.round(cardRect.left - mainRect.left + cardRect.width - width - gap)}px`;
+    host.style.left = `${Math.round(contentRight - mainRect.left - width - gap)}px`;
     host.style.right = 'auto';
-    // 查找框与回顶按钮都按缩略图的实际左边缘算，不再写死像素。
     const hostRect = host.getBoundingClientRect();
-    if (panel) panel.style.right = `${Math.round(cardRect.right - hostRect.left + EDGE_GAP)}px`;
+    if (findPanel) findPanel.style.right = `${Math.round(contentRight - hostRect.left + EDGE_GAP)}px`;
     if (totop) totop.style.right = `${Math.round(window.innerWidth - hostRect.left + EDGE_GAP)}px`;
-    draw();
-    updateView();
-  }
-
-  interface LineRow {
-    text: string;
-    y: number;
-  }
-
-  function collectRows(): LineRow[] {
-    const rows: LineRow[] = [];
-    const chunked = Array.from(document.querySelectorAll<HTMLElement>('.source-chunk'));
-    if (chunked.length > 0) {
-      let y = 0;
-      for (const chunk of chunked) {
-        const code = chunk.querySelector<HTMLElement>('.code code');
-        if (!code?.textContent) continue;
-        y += 14;
-        for (const text of code.textContent.split('\n')) {
-          if (!text.trim()) { y += 21; continue; }
-          rows.push({ text, y });
-          y += 21;
-        }
-        y += 14;
-      }
-    } else {
-      const code = document.querySelector<HTMLElement>('.source .code code');
-      if (code?.textContent) {
-        let y = 14;
-        for (const text of code.textContent.split('\n')) {
-          if (text.trim()) rows.push({ text, y });
-          y += 21;
-        }
-      }
+    root.style.setProperty('--minimap-reserve', `${Math.round(width + gap + 8)}px`);
+    const nextWidth = host.clientWidth;
+    const nextHeight = host.clientHeight;
+    if (nextWidth !== viewWidth || nextHeight !== viewHeight) {
+      tiles.clear();
+      viewWidth = nextWidth;
+      viewHeight = nextHeight;
+      canvas.width = Math.max(1, Math.round(viewWidth * dpr));
+      canvas.height = Math.max(1, Math.round(viewHeight * dpr));
+      canvas.style.width = `${viewWidth}px`;
+      canvas.style.height = `${viewHeight}px`;
+      context!.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    const contentHeight = Math.max(0, card!.scrollHeight - headHeight());
-    return rows.filter((row) => row.y < contentHeight);
+    render();
   }
 
-  function headHeight(): number {
-    const head = card!.querySelector<HTMLElement>('.island-head');
-    return head ? head.offsetHeight : 0;
+  function scheduleLayout(): void {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      layout();
+    });
   }
 
-  function draw(): void {
-    const height = host.clientHeight;
-    const docHeight = Math.max(0, card!.scrollHeight - headHeight());
-    if (!height || !docHeight) return;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-    context!.setTransform(dpr, 0, 0, dpr, 0, 0);
-    context!.clearRect(0, 0, width, height);
-
-    const styles = getComputedStyle(document.documentElement);
-    const fg = styles.getPropertyValue('--fg').trim() || '#1d1d1f';
-    const muted = styles.getPropertyValue('--muted').trim() || '#6e6e73';
-    let lastY = -1;
-    for (const row of collectRows()) {
-      const y = Math.floor((row.y / docHeight) * height);
-      if (y === lastY || y >= height) continue;
-      lastY = y;
-      const trimmed = row.text.trimStart();
-      const indent = row.text.length - trimmed.length;
-      const isComment = /^(\/\/|#|\*|\/\*|--)/.test(trimmed);
-      context!.fillStyle = isComment ? muted : fg;
-      context!.globalAlpha = isComment ? 0.5 : 0.38;
-      const x = Math.min(width - 6, 4 + (indent / 4) * 3);
-      const barWidth = Math.max(2, Math.min(width - x - 4, trimmed.length * 0.42));
-      context!.fillRect(x, y, barWidth, 1);
+  function refreshColors(): void {
+    colorTimer = 0;
+    if (allDirty) {
+      allDirty = false;
+      dirtyChunks.clear();
+      model = buildModel();
+      tiles.clear();
+      render();
+      return;
     }
-    context!.globalAlpha = 1;
-  }
-
-  function updateView(): void {
-    const height = host.clientHeight;
-    const docHeight = Math.max(0, card!.scrollHeight - headHeight());
-    if (!height || !docHeight) return;
-    const viewportHeight = Math.max(0, card!.clientHeight - headHeight());
-    const viewHeight = clamp((viewportHeight / docHeight) * height, MIN_VIEW_HEIGHT, height);
-    const maxTop = Math.max(0, height - viewHeight);
-    view.style.height = `${Math.round(viewHeight)}px`;
-    view.style.top = `${Math.round(clamp((card!.scrollTop / docHeight) * height, 0, maxTop))}px`;
+    for (const chunk of dirtyChunks) {
+      const start = Math.max(0, (Number.parseInt(chunk.getAttribute('data-start') ?? '', 10) || 1) - 1);
+      const entry = model.chunks.find((candidate) => candidate.start === start);
+      if (entry) entry.lines = collectChunk(chunk);
+    }
+    dirtyChunks.clear();
+    tiles.clear();
+    render();
   }
 
   function scrollToPointer(clientY: number): void {
+    if (sliderHeight <= 0 || viewHeight <= sliderHeight) return;
     const rect = host.getBoundingClientRect();
-    const ratio = clamp((clientY - rect.top) / rect.height, 0, 1);
+    const top = clamp(clientY - rect.top - grab, 0, rect.height - sliderHeight);
+    const ratio = top / (rect.height - sliderHeight);
     const max = Math.max(0, card!.scrollHeight - card!.clientHeight);
     card!.scrollTop = Math.round(ratio * max);
   }
 
   host.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
+    const sliderRect = view.getBoundingClientRect();
+    const inside = event.clientY >= sliderRect.top && event.clientY <= sliderRect.bottom;
+    grab = inside ? event.clientY - sliderRect.top : sliderHeight / 2;
     dragging = true;
-    host.setPointerCapture?.(event.pointerId);
+    host.classList.add('is-scrolling');
+    host.style.cursor = 'grabbing';
+    try {
+      host.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointers cannot be captured; dragging still works inside the host.
+    }
     scrollToPointer(event.clientY);
     event.preventDefault();
   });
   host.addEventListener('pointermove', (event) => {
     if (dragging) scrollToPointer(event.clientY);
   });
-  const stop = (): void => {
+  const stopDragging = (): void => {
     dragging = false;
+    host.style.cursor = 'pointer';
   };
-  host.addEventListener('pointerup', stop);
-  host.addEventListener('pointercancel', stop);
+  host.addEventListener('pointerup', stopDragging);
+  host.addEventListener('pointercancel', stopDragging);
+  host.addEventListener(
+    'wheel',
+    (event) => {
+      if (view.hidden) return;
+      event.preventDefault();
+      card!.scrollTop += event.deltaY;
+    },
+    { passive: false },
+  );
 
-  card.addEventListener('scroll', updateView, { passive: true });
-  window.addEventListener('resize', layout);
+  card.addEventListener(
+    'scroll',
+    () => {
+      host.classList.add('is-scrolling');
+      window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => host.classList.remove('is-scrolling'), SCROLL_FADE_MS);
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        render();
+      });
+    },
+    { passive: true },
+  );
+  window.addEventListener('resize', scheduleLayout);
   if (typeof ResizeObserver === 'function') {
-    const observer = new ResizeObserver(() => {
-      layout();
-    });
+    const observer = new ResizeObserver(scheduleLayout);
     observer.observe(card);
-    const source = document.querySelector<HTMLElement>('.source-wrap');
-    if (source) observer.observe(source);
+    observer.observe(sourceWrap);
   }
   if (typeof MutationObserver === 'function') {
-    new MutationObserver(() => {
-      draw();
-      updateView();
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const themeObserver = new MutationObserver(() => {
+      model = buildModel();
+      tiles.clear();
+      render();
+    });
+    themeObserver.observe(root, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'data-style', 'data-theme-mode'],
+    });
+    const colorObserver = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        const target = mutation.target.nodeType === Node.ELEMENT_NODE
+          ? (mutation.target as HTMLElement)
+          : mutation.target.parentElement;
+        if (!target?.closest('.code')) continue;
+        const chunk = target.closest<HTMLElement>('.source-chunk');
+        if (chunk) dirtyChunks.add(chunk);
+        else allDirty = true;
+      }
+      if (dirtyChunks.size === 0 && !allDirty) return;
+      window.clearTimeout(colorTimer);
+      colorTimer = window.setTimeout(refreshColors, COLOR_REFRESH_MS);
+    });
+    colorObserver.observe(sourceWrap, { subtree: true, childList: true, characterData: true });
   }
 
   layout();

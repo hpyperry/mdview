@@ -37,3 +37,4 @@
 | 2026-12-07 | 非文档页无阴影与源码行号 | [browser-report-2026-12-07-source-page-style.md](browser-report-2026-12-07-source-page-style.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-106 |
 | 2026-12-08 | 窄屏顶栏提示、单列正文与宽表格 | [browser-report-2026-12-08-audit-mobile-and-doc-width.md](browser-report-2026-12-08-audit-mobile-and-doc-width.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-100 / F-110 |
 | 2026-12-08 | 代码与文档陈旧内容整理 | [test-report-2026-12-08-code-cleanup.md](test-report-2026-12-08-code-cleanup.md) | 无截图（计算样式快照对比） | F-100 / F-110 |
+| 2026-12-08 | 源码页 VS Code 式缩略图 | [browser-report-2026-12-08-source-minimap-vscode.md](browser-report-2026-12-08-source-minimap-vscode.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-107 |

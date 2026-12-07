@@ -1560,9 +1560,15 @@ async function main() {
         height: Math.round(host.getBoundingClientRect().height),
         drawn: canvas.width > 0 && canvas.height > 0,
         viewHeight: parseFloat(view.style.height) || 0,
+        lines: Number(host.dataset.lines),
+        windowStart: Number(host.dataset.windowStart),
+        scrollbar: getComputedStyle(document.querySelector('.content-card')).scrollbarWidth,
       } : null;
     })()`);
-    check('minimap 有图形与视口框', minimap !== null && minimap.width === 128 && minimap.height > 100 && minimap.drawn && minimap.viewHeight > 0, JSON.stringify(minimap));
+    check('minimap 有图形与视口框', minimap !== null && minimap.width === 120 && minimap.height > 100 && minimap.drawn && minimap.viewHeight > 0, JSON.stringify(minimap));
+    check('minimap 按完整行数创建', minimap.lines === 15001, JSON.stringify(minimap));
+    check('minimap 初始窗口在顶部', minimap.windowStart === 0, JSON.stringify(minimap));
+    check('源码页保留原生滚动条', minimap.scrollbar !== 'none', JSON.stringify(minimap));
     const minimapBounds = await evaluate(`(() => {
       const host = document.querySelector('.minimap').getBoundingClientRect();
       const head = document.querySelector('.island-head').getBoundingClientRect();
@@ -1574,7 +1580,7 @@ async function main() {
       const minimap = document.querySelector('.minimap')?.getBoundingClientRect();
       return totop && minimap ? { totopRight: Math.round(totop.right), minimapLeft: Math.round(minimap.left) } : null;
     })()`);
-    check('回顶按钮让开 minimap', totopGap !== null && totopGap.totopRight <= totopGap.minimapLeft - 6, JSON.stringify(totopGap));
+    check('回顶按钮让开 minimap', totopGap !== null && totopGap.totopRight <= totopGap.minimapLeft - 12 && totopGap.totopRight >= totopGap.minimapLeft - 16, JSON.stringify(totopGap));
     const findAvoidsMinimap = await evaluate(`(() => {
       document.getElementById('find-open')?.click();
       const panel = document.querySelector('.find-panel')?.getBoundingClientRect();
@@ -1582,7 +1588,7 @@ async function main() {
       document.querySelector('.find-close')?.click();
       return panel && minimap ? { panelRight: Math.round(panel.right), minimapLeft: Math.round(minimap.left) } : null;
     })()`);
-    check('查找框让开 minimap', findAvoidsMinimap !== null && findAvoidsMinimap.panelRight <= findAvoidsMinimap.minimapLeft - 6, JSON.stringify(findAvoidsMinimap));
+    check('查找框让开 minimap', findAvoidsMinimap !== null && findAvoidsMinimap.panelRight <= findAvoidsMinimap.minimapLeft - 12 && findAvoidsMinimap.panelRight >= findAvoidsMinimap.minimapLeft - 16, JSON.stringify(findAvoidsMinimap));
     await evaluate('document.querySelector(".content-card").scrollTop = 2000');
     await sleep(150);
     const minimapMoved = await evaluate('parseFloat(document.querySelector(".minimap-view").style.top)');
@@ -1596,6 +1602,45 @@ async function main() {
       return { before, after: card.scrollTop, max: card.scrollHeight - card.clientHeight };
     })()`);
     check('minimap 点击跳转', minimapJump.after > minimapJump.before && minimapJump.after > minimapJump.max * 0.6, JSON.stringify(minimapJump));
+    const windowShift = await evaluate(`(() => {
+      const host = document.querySelector('.minimap');
+      const card = document.querySelector('.content-card');
+      card.scrollTop = 2000;
+      return { start: Number(host.dataset.windowStart), lines: Number(host.dataset.lines) };
+    })()`);
+    await sleep(200);
+    const shiftedStart = await evaluate('Number(document.querySelector(".minimap").dataset.windowStart)');
+    check('minimap 只画比例窗口', shiftedStart > 0 && shiftedStart < 200 && windowShift.lines === 15001, JSON.stringify({ ...windowShift, shiftedStart }));
+    const minimapDrag = await evaluate(`(() => {
+      const host = document.querySelector('.minimap');
+      const view = document.querySelector('.minimap-view');
+      const card = document.querySelector('.content-card');
+      const hostRect = host.getBoundingClientRect();
+      const viewRect = view.getBoundingClientRect();
+      const before = card.scrollTop;
+      host.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 2, clientX: hostRect.left + 10, clientY: viewRect.top + 10 }));
+      host.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 2, clientX: hostRect.left + 10, clientY: Math.max(hostRect.top + 2, viewRect.top - 80) }));
+      host.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, clientX: hostRect.left + 10, clientY: Math.max(hostRect.top + 2, viewRect.top - 80) }));
+      return { before, after: card.scrollTop };
+    })()`);
+    check('minimap 拖动定位', minimapDrag.after < minimapDrag.before, JSON.stringify(minimapDrag));
+    await goto('/small.rs');
+    await waitFor('document.querySelectorAll(".source .code code.hljs span").length > 0', 3000);
+    await sleep(350);
+    const minimapColors = await evaluate(`(() => {
+      const canvas = document.querySelector('.minimap canvas');
+      const context = canvas.getContext('2d');
+      const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      const colors = new Set();
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] === 0) continue;
+        colors.add(data[i] + ',' + data[i + 1] + ',' + data[i + 2]);
+      }
+      return { colors: colors.size };
+    })()`);
+    check('minimap 使用语法颜色', minimapColors.colors >= 4, JSON.stringify(minimapColors));
+    await goto('/big.txt');
+    await waitFor('document.querySelector(".source-chunk") !== null', 3000);
     const sourceCard = await evaluate(`(() => {
       const card = document.querySelector('.content-card');
       const gutter = document.querySelector('.source-chunk .gutter');
