@@ -10,10 +10,14 @@ cargo build --release
 ./target/release/mdview --root tests/fixtures/media-preview --trust --port 8003 --port-tries 0
 ```
 
-- 入口：`/`（目录页）
+- 入口：`/`（目录页）、`/demo.md`（媒体嵌入用例）
 - 自动化覆盖：`tests/browser-probe.mjs` 的 `== media viewer ==` 段与图片段、`src/server.rs` 的目录行断言；本页为人工视觉复测
 
 ## 文件
+
+`demo.md` 把 Markdown 里能嵌入媒体的写法集中摆出来：图片语法、引用式图片、
+链接到媒体文件、裸 HTML `<video>/<audio>/<img>`、链接里包图片、带标题的图片。
+当前只有图片语法与裸 `<img>` 会弹预览岛；媒体链接、裸 `<video>/<audio>` 保持原样。
 
 | 文件 | 类型 | 用途 |
 |---|---|---|
