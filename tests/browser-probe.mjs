@@ -191,7 +191,7 @@ async function writeFixture(root) {
   const filler = Array.from({ length: 120 }, (_, i) => `第 ${i + 1} 段，用来把页面撑到可滚动。`).join('\n\n');
   await writeFile(
     join(root, 'page.md'),
-    `# Probe\n\n中文 **粗体**。\n\n## Section A\n\n\`\`\`python\ndef f():\n    return 1\n\`\`\`\n\n\`\`\`\nplain fence text\n\`\`\`\n\n### Sub\n\n![图](img.png)\n\n[目录](/)\n\n#### Detail\n\n细节段落。\n\n##### Note\n\n注释段落。\n\n###### Tiny\n\n最小段落。\n\n## Section B\n\n末尾段落。\n\n${filler}\n`,
+    `# Probe\n\n中文 **粗体**。\n\n## Section A\n\n\`\`\`python\ndef f():\n    return 1\n\`\`\`\n\n\`\`\`\nplain fence text\n\`\`\`\n\n### Sub\n\n![图](img.png)\n\n[目录](/)\n\n#### Detail\n\n细节段落。\n\n##### Note\n\n注释段落。\n\n###### Tiny\n\n最小段落。\n\n## Section B\n\n末尾段落。\n\n| 列 | 值 |\n|---|---|\n| a | 1 |\n\n- [ ] todo\n- [x] done\n\n${filler}\n`,
   );
   const longSections = Array.from(
     { length: 60 },
@@ -416,6 +416,31 @@ async function main() {
     console.log('== preview page ==');
     await goto('/page.md');
     check('标题渲染', (await evaluate('document.querySelector("article.markdown-body h1").textContent')) === 'Probe');
+    const tableGrid = await evaluate(`(() => {
+      const cell = document.querySelector('.markdown-body td');
+      const th = document.querySelector('.markdown-body thead th');
+      const style = getComputedStyle(cell);
+      return {
+        left: style.borderLeftWidth,
+        right: style.borderRightWidth,
+        bottom: style.borderBottomWidth,
+        thBg: getComputedStyle(th).backgroundColor,
+      };
+    })()`);
+    check('表格单元格有竖线', tableGrid.left === '1px' && tableGrid.right === '1px', JSON.stringify(tableGrid));
+    check('表头有浅底', tableGrid.thBg !== 'rgba(0, 0, 0, 0)', JSON.stringify(tableGrid));
+    const tasks = await evaluate(`(() => [...document.querySelectorAll('.markdown-body .task-list-item')].map((li) => {
+      const box = li.querySelector('input[type=checkbox]');
+      return {
+        checked: box?.checked,
+        disabled: box?.disabled,
+        text: li.textContent.trim(),
+        listStyle: getComputedStyle(li).listStyleType,
+      };
+    }))()`);
+    check('任务列表是只读复选框', tasks.length === 2 && tasks.every((t) => t.disabled) && tasks[0].checked === false && tasks[1].checked === true, JSON.stringify(tasks));
+    check('任务列表条目无项目符号', tasks.every((t) => t.listStyle === 'none'), JSON.stringify(tasks));
+    check('任务列表标记不出现在文本', tasks.every((t) => !t.text.includes('[')), JSON.stringify(tasks));
     check('文档面包屑完整', await crumbsComplete('.gap-crumb .crumbs', 'page.md'));
     check('顶栏显示文件名', (await evaluate('document.querySelector(".topbar-title h1")?.textContent')) === 'page.md');
     check(

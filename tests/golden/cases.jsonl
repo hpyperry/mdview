@@ -3,7 +3,7 @@
 {"id":"entities","input":"&copy; &amp; &#65;\n","rel":"docs/a.md","note":"core"}
 {"id":"headings-no-id","input":"# 标题\n\n## 重复\n\n## 重复\n","rel":"docs/a.md","note":"no heading ids"}
 {"id":"setext","input":"一级\n===\n\n二级\n---\n","rel":"docs/a.md","note":"comrak/commonmark"}
-{"id":"task-list","input":"- [ ] 待办\n- [x] 完成\n","rel":"docs/a.md","note":"literal, no checkboxes"}
+{"id":"task-list","input":"- [ ] 待办\n- [x] 完成\n","rel":"docs/a.md","note":"disabled checkboxes, checked preserved"}
 {"id":"raw-html","input":"<div class=\"note\">raw</div>\n\na <b>c</b> d\n","rel":"docs/a.md","note":"trust+csp"}
 {"id":"table","input":"| a | b |\n|:--|--:|\n| 1 | 2 |\n","rel":"docs/a.md","note":"style alignment"}
 {"id":"front-matter","input":"---\ntitle: x\n---\n\n# Hi\n","rel":"docs/a.md","note":"consumed"}

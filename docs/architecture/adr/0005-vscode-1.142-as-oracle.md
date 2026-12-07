@@ -69,7 +69,7 @@ markdown-it **14.3.2**。本决定把“一致”钉成可验证的语义与视�
   `<table class="frontmatter" title="Frontmatter">` 规则渲染。值的渲染规则：
   null 为空、数组为嵌套 `<ul>`、对象为 `<code>{yaml}</code>`、日期为 ISO 字符串。
   VS Code 私有的 `data-vscode-context` 属性不生成。
-- 标题不生成 `id`；任务列表不渲染 checkbox。
+- 标题不生成 `id`；任务列表渲染只读 checkbox（勾选状态保留，不可交互）。
 
 ### 4. 视觉与高亮
 
@@ -105,7 +105,7 @@ markdown-it **14.3.2**。本决定把“一致”钉成可验证的语义与视�
 
 - 中文文档里 URL 后的全角句末标点会被吞进链接；`2*3*4` 会强调；
   `文字` + `---` 会变大标题。
-- 任务列表勾选框与标题自动锚点消失；`[x](#标题)` 不会滚动。
+- 标题自动锚点消失；`[x](#标题)` 不会滚动。
 - 文件名里字面含 `%xx` 的文件无法用相对链接打开。
 - `data:image/*;…`（含 svg/bmp/ico/avif）在 Markdown 链接与图片位置都放行
   （VS Code 1.142 的 `validateLink` 覆盖）；`vscode:`/`vscode-insiders:` 链接

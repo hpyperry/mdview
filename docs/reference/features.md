@@ -48,8 +48,8 @@
 | F-20 | 相对目标重写 | 切 `?`/`#` → 解码两次 → 相对解析 → 编码一次 | `render_compat` URL 用例 | ✅ 自动 |
 | F-21 | 协议白名单 | 拒绝 `javascript:`/`vbscript:`/`file:`/非法 `data:`/`vscode:`；`data:image/*;…` 放行 | `render_compat` 安全用例 | ✅ 自动 |
 | F-22 | comrak 硬边角 | linkify、引用定义、front matter、URL/alt 的 accepted deviations | `render_compat`、golden、ADR 0007 | ✅ 自动 |
-| F-23 | 表格对齐 | 输出 `style="text-align:…"`，不使用 `align=` | `render_compat` | ✅ 自动 |
-| F-24 | 标题与任务列表 | 不生成标题 `id`；任务列表按字面量显示 | `render_compat`、golden | ✅ 自动 |
+| F-23 | 表格对齐与描边 | 输出 `style="text-align:…"`，不使用 `align=`；单元格四边 `1px solid var(--border)`，表头浅底、下边框加深 | `render_compat`、浏览器探针 | ✅ 自动 |
+| F-24 | 标题与任务列表 | 不生成标题 `id`；任务列表渲染只读 checkbox（`disabled`，保留 `checked`），条目去掉项目符号 | `render_compat`、golden、浏览器探针 | ✅ 自动 |
 | F-25 | 图片放大包裹 | 非链接图片包 `<a class="zoom">`；徽章不嵌套；`<dialog>.showModal` 不可用时放行图片链接、直接打开原图 | `render_compat`、浏览器探针；[视觉验收](../testing/reports/browser-report-2026-11-11-capability-fallbacks.md) | ✅ 自动 |
 | F-26 | 渲染缓存 | 以 `(path, mtime, size)` 失效 | 服务端单测 | ✅ 自动 |
 | F-27 | 渲染行定位数据 | 服务端按需输出 `data-sourcepos`；默认渲染不带 | render 单测、浏览器行定位 | ✅ 自动 |

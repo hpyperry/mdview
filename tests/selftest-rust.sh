@@ -242,7 +242,8 @@ chk "渲染页行定位数据" "$RENDER" 'data-sourcepos='
 chk "Markdown 标题" "$RENDER" ">Hello</h1>"
 chk "Markdown 粗体" "$RENDER" ">bold</strong>"
 chk "Markdown 删除线" "$RENDER" "<s>del</s>"
-chk "任务列表字面量" "$RENDER" "[x] task"
+chk "任务列表复选框" "$RENDER" 'class="task-list-item-checkbox" checked=""'
+chk "任务列表文本不带标记" "$RENDER" "> task"
 chk "裸 HTML 透传" "$RENDER" '<div id="raw">raw</div>'
 chk "表格 style 对齐" "$RENDER" 'style="text-align:left"'
 nchk "没有 align 属性" "$RENDER" ' align="left"'

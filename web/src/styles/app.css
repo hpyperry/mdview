@@ -394,6 +394,16 @@ html.no-js .export-action { display: none !important; }
 .markdown-body img { max-width: 100%; height: auto; border-radius: 6px; }
 .markdown-body table { display: table; width: 100%; margin: 12px 0 18px; }
 .markdown-body th, .markdown-body td { padding: 7px 10px; }
+/* 表格带竖线：单元格四边描边，表头用浅底区分 */
+.markdown-body table { border-collapse: collapse; }
+.markdown-body th, .markdown-body td { border: 1px solid var(--border); }
+.markdown-body thead th { background: var(--surface-2); border-bottom-color: var(--border-strong); }
+/* 任务列表：复选框只读，条目去掉项目符号 */
+.markdown-body ul.contains-task-list { padding-left: 1.5em; }
+.markdown-body .task-list-item { list-style: none; }
+.markdown-body .task-list-item-checkbox {
+  width: 14px; height: 14px; margin: 0 .45em 0 -1.25em; vertical-align: -2px;
+}
 .markdown-body :not(pre) > code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: .1em .32em; }
 
 

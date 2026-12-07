@@ -9,6 +9,8 @@
 
 - 初版默认预设去掉了主岛卡片边框，看起来把岛的外壳风格显示没了；已整组替换为
   Xcode 并保留卡片、边框与阴影，色板、文案、断言与截图同步更新。
+- 补上任务列表复选框渲染（只读、保留勾选状态），表格改为四边描边、表头浅底；
+  `render_compat`、golden、浏览器探针同步更新。
 
 ## 环境
 
@@ -28,7 +30,7 @@
 |---|---|---|
 | 单元/集成 | `cargo test` | 101 单元 + 137 渲染兼容 + 1 golden（27 例）全过 |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=309 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=376 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=381 FAIL=0 |
 | CSS 基线 | `node tests/check-css-baseline.mjs` | ok（3 个样式表，Chromium 88+，两套预设各两份深色逐项一致） |
 | Web 类型检查 | `npm --prefix web run typecheck` | 通过 |
 
@@ -37,6 +39,9 @@
 - `src/server.rs` 的 `markdown_renders_when_trusted`：`<html data-style="xcode">`、
   `#appearance-toggle`、`#appearance-pop`、两组单选、`mdview-style` 预热脚本，
   且不存在旧的 `#theme-toggle`。
+- `tests/browser-probe.mjs` 的 `== preview page ==` 段：表格单元格四边 1px、表头浅底、
+  任务列表两个只读复选框（一个未勾选、一个已勾选）、条目无项目符号、`[ ]`/`[x]`
+  标记不出现在文本里。
 - `tests/browser-probe.mjs` 的 `== appearance ==` 段：浮层开关、明暗三选一、
   风格切换后 `--bg`/`--accent` 变化（`#f5f5f7` / `#007aff`）、单选态互斥、
   `Storage.setItem` 抛错仍切换、Esc 与点击外部关闭、按钮 aria-label 同步。
@@ -53,6 +58,8 @@
 | F-103 | 经典深色 | 再选「深色」 | 深色色板 + 经典组件规则，正文与 TOC 可读 | 通过 | [`appearance-classic-dark-1440.png`](../evidence/2026-12-07/appearance-classic-dark-1440.png) |
 | F-103 | Xcode 深色 | 选回「Xcode」 | `#1c1c1e` 窗口底、`#262628` 卡片面、`#0a84ff` 强调；边框与卡片仍在 | 通过 | [`appearance-xcode-dark-1440.png`](../evidence/2026-12-07/appearance-xcode-dark-1440.png) |
 | F-103 | 目录页 | 打开 `/` | 目录行长、大小、时间、下载操作对齐；卡片边框保留 | 通过 | [`appearance-index-1440.png`](../evidence/2026-12-07/appearance-index-1440.png) |
+| F-23 | 表格描边 | 打开 `/demo.md` 的「表格」一节 | 每个单元格四边 1px 细线，竖线可见；表头浅灰底、下边框略深；对齐仍生效 | 通过 | [`appearance-table-1440.png`](../evidence/2026-12-07/appearance-table-1440.png) |
+| F-24 | 任务列表 | 打开 `/demo.md` 的「任务列表」一节 | 只读复选框，`[x]` 勾选、`[ ]` 空框，嵌套项缩进正确，项目符号消失 | 通过 | [`appearance-task-list-1440.png`](../evidence/2026-12-07/appearance-task-list-1440.png) |
 | F-56 | 移动端 | 390×1600 | 单列、内联目录、表格收窄不溢出 | 通过 | [`appearance-xcode-mobile-390.png`](../evidence/2026-12-07/appearance-xcode-mobile-390.png) |
 | F-54 | 偏好保留 | 选经典 + 浅色后刷新 | 刷新后仍是经典 + 浅色，首屏无闪烁 | 通过 | 采集脚本输出 `kept`（脚本末尾已还原默认） |
 | F-57 | 打印 | 浏览器打印预览 | 顶栏/页头/TOC 隐藏，白底，当前预设的浅色 token | 通过 | `browser-probe.mjs` 的打印媒体断言 |

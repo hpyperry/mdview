@@ -316,11 +316,15 @@ fn nested_lists() {
 }
 
 #[test]
-fn task_list_is_literal() {
+fn task_list_renders_disabled_checkboxes() {
     let out = r("- [ ] 待办\n- [x] 完成");
-    assert!(!out.contains("<input"));
-    assert!(out.contains("[ ] 待办"));
-    assert!(out.contains("[x] 完成"));
+    assert!(out.contains("class=\"contains-task-list\""), "{out}");
+    assert!(out.contains("class=\"task-list-item\""), "{out}");
+    assert_eq!(out.matches("<input type=\"checkbox\"").count(), 2, "{out}");
+    assert_eq!(out.matches("disabled=\"\"").count(), 2, "{out}");
+    assert_eq!(out.matches("checked=\"\"").count(), 1, "{out}");
+    assert!(out.contains("待办"));
+    assert!(out.contains("完成"));
 }
 
 #[test]
