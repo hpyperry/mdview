@@ -1662,6 +1662,17 @@ fn fetch_kind(headers: &HeaderMap, path: &Path) -> FetchKind {
     FetchKind::Navigation
 }
 
+/// 目录行里可以弹出预览岛的媒体类型。文件本身仍按原字节服务。
+fn media_kind(path: &Path) -> Option<&'static str> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    match ext.as_str() {
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "bmp" | "ico" | "svg" => Some("image"),
+        "mp4" | "m4v" | "webm" | "ogv" | "mov" => Some("video"),
+        "mp3" | "wav" | "ogg" | "oga" | "flac" | "m4a" | "aac" | "opus" => Some("audio"),
+        _ => None,
+    }
+}
+
 fn is_html_path(path: &Path) -> bool {
     path.extension()
         .and_then(OsStr::to_str)
@@ -1829,8 +1840,19 @@ async fn list_dir_with(
             } else {
                 String::new()
             };
+            let media = media_kind(Path::new(name));
+            let media_attrs = media
+                .map(|kind| {
+                    format!(
+                        " data-media=\"{kind}\" data-media-src=\"{src}\" data-media-name=\"{label}\"",
+                        kind = kind,
+                        src = escape_html(&href),
+                        label = escape_html(name),
+                    )
+                })
+                .unwrap_or_default();
             file_rows.push_str(&format!(
-                "<div class=\"dir-row\" data-file=\"{file}\"><span class=\"file-icon\">{icon}</span>\
+                "<div class=\"dir-row\" data-file=\"{file}\"{media_attrs}><span class=\"file-icon\">{icon}</span>\
                  <a class=\"nm\" href=\"{href}\">{name}</a>\
                  <span class=\"meta-size\">{size}</span>\
                  <span class=\"meta-time\">{time}</span>\
@@ -1842,8 +1864,11 @@ async fn list_dir_with(
                  <div class=\"more-panel\" hidden><div class=\"page-actions\"></div></div></span>\
                  </span></div>",
                 file = escape_html(name),
+                media_attrs = media_attrs,
                 icon = if html {
                     icon("file-code")
+                } else if media == Some("image") {
+                    icon("image")
                 } else {
                     icon("file")
                 },
@@ -3826,7 +3851,7 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         islands.extend(["islandhead", "more"]);
     }
     if page.kind == PageKind::Dir {
-        islands.extend(["dirrows", "dirzip"]);
+        islands.extend(["dirrows", "dirzip", "media"]);
         if !has_island_head {
             islands.push("more");
         }
@@ -3836,7 +3861,7 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         islands.push("filetools");
     }
     if is_doc {
-        islands.extend(["toc", "linetarget", "code", "zoom", "export"]);
+        islands.extend(["toc", "linetarget", "code", "media", "export"]);
     }
     if page.kind == PageKind::Source {
         islands.push("source");
@@ -4862,7 +4887,7 @@ mod tests {
         assert!(html.contains("class=\"toc-rail\" id=\"toc-rail\""));
         assert!(html.contains("id=\"toc-slot\""));
         assert!(html.contains(
-            "data-islands=\"appearance nav search islandhead more totop filetools toc linetarget code zoom export\""
+            "data-islands=\"appearance nav search islandhead more totop filetools toc linetarget code media export\""
         ));
         assert!(html.contains("<html lang=\"zh-CN\" class=\"no-js\" data-style=\"xcode\">"));
         assert!(html.contains("id=\"appearance-toggle\""));
@@ -4890,7 +4915,7 @@ mod tests {
         assert!(html.contains("id=\"L1\""));
         assert!(!html.contains("id=\"export-png\""));
         assert!(!html.contains(
-            "data-islands=\"appearance nav search totop toc linetarget code zoom export\""
+            "data-islands=\"appearance nav search totop toc linetarget code media export\""
         ));
     }
 

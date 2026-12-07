@@ -48,3 +48,4 @@
 | [0038](0038-resource-loading-and-compression.md) | 资源按需加载与文本压缩 | accepted | 2026-11-11 |
 | [0039](0039-appearance-presets.md) | 外观预设：风格与明暗分离 | accepted | 2026-12-07 |
 | [0040](0040-comrak-as-baseline.md) | Markdown 基准：以 comrak 为准 | accepted | 2026-12-07 |
+| [0041](0041-media-preview-island.md) | 媒体预览岛：弹层查看器，原字节不变 | accepted | 2026-12-07 |

@@ -179,7 +179,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
    里（长属性 95/98 才支持，86–97 要回退全量渲染）；`replaceChildren` 要有
    `textContent` + `appendChild` 回退。不要恢复服务端截断、`?text=1`
    文本通道、`connect-src` 或 highlightAuto；无 JS 必须仍能读全文。
-9. **岛屿边界**：10 个岛（appearance/nav/search/totop/toc/linetarget/code/zoom/source/export）
+9. **岛屿边界**：10 个岛（appearance/nav/search/totop/toc/linetarget/code/media/source/export）
    由 `body[data-islands]` 清单控制；岛只接管自己的控制区，服务端 HTML 是权威。
    新增交互先判断是否能归入现有岛，不要回到一个全局 DOMContentLoaded 初始化器。
 10. **全站导航（分层预载）**：`/_nav?__mdview=nav` 只预载根 + 三层目录；第 3 层目录是
@@ -282,7 +282,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | 文件夹打包下载 | `src/server.rs` 的 `directory_zip`/`build_dir_zip` + `web/src/islands/dirzip.ts` |
 | 顶部栏/导航/页面 chrome/内容面 | `html_page`、`crumbs_html`、`nav.tsx` |
 | TOC 常驻岛/细轨/返回顶部 | `web/src/islands/toc.tsx` + `app.css` 的 `.toc-island`/`.toc-tip`/`.totop` 媒体查询 |
-| TOC/行定位/代码条/主题/导航/大源码分块 | `web/src/islands/*` |
+| TOC/行定位/代码条/主题/导航/大源码分块/媒体预览 | `web/src/islands/*` |
 | 导出图片 / PDF / HTML | `web/src/islands/export.ts` + `web/src/styles/app.css` 的 `@media print` + 文档页工具栏；PDF 走浏览器打印 |
 | 岛屿清单/水合策略 | `src/server.rs` 的 `data-islands` + `web/src/app.ts` |
 | 全站导航树/接口 | `src/server.rs` 的 `/_nav?__mdview=nav`、`nav_payload`/`nav_dir_payload` + `web/src/islands/nav.tsx` |
@@ -337,7 +337,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 - **客户端代码在 `web/src/`**：不要再改/恢复 `assets/mdview.js`；改完先
   `npm --prefix web run typecheck`，`cargo build` 会自动重跑 esbuild。
 - **岛清单**：`body[data-islands]` 与页面实际控制区必须一致；源码页不要挂 `toc`，
-  非文档页不要挂 `toc`/`linetarget`/`code`/`zoom`，否则会出现空岛或错误初始化。
+  非文档页不要挂 `toc`/`linetarget`/`code`，否则会出现空岛或错误初始化；目录页挂 `media` 仅供媒体行弹层。
 - **主岛与滚动**：文档页主岛的左边缘贴外壳左侧，右边缘 = 外壳右侧 -（TOC 宽度 +
   32px），不要让主岛 + TOC 整体居中，也不要把 TOC 绝对定位到主岛表面；无标题文档
   （`.no-toc`）恢复单列。源码/目录/搜索页的卡片铺满 `.app`。

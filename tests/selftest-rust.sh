@@ -236,7 +236,7 @@ nchk "大源码不截断" "$BIG" '前 1000 行'
 nchk "大源码无 text 通道" "$BIG" '?text=1'
 
 RENDER="$(curl -s "$BASE/a.md")"
-chk "文档岛清单" "$RENDER" 'data-islands="appearance nav search islandhead more totop filetools toc linetarget code zoom export"' 
+chk "文档岛清单" "$RENDER" 'data-islands="appearance nav search islandhead more totop filetools toc linetarget code media export"' 
 nchk "文档不挂 source 岛" "$RENDER" ' source"'
 chk "渲染页行定位数据" "$RENDER" 'data-sourcepos='
 chk "Markdown 标题" "$RENDER" '<h1 id="hello"'
@@ -507,7 +507,7 @@ chk "--no-search 关闭路由" "$(code "$NOS/search?__mdview=search&q=x")" "404"
 chk "--no-search 同名文件仍可取" "$(code "$NOS/search")" "200"
 NOS_HTML="$(curl -s "$NOS/")"
 nchk "--no-search 无搜索入口" "$NOS_HTML" 'id="search-open"'
-chk "--no-search 岛清单省略 search" "$NOS_HTML" 'data-islands="appearance nav dirrows dirzip more totop"' 
+chk "--no-search 岛清单省略 search" "$NOS_HTML" 'data-islands="appearance nav dirrows dirzip media more totop"' 
 
 echo "== max-preview server =="
 MP="$TMP/maxprev"

@@ -100,7 +100,7 @@ function resolvedTheme(): 'light' | 'dark' {
 
 function buildStandaloneHtml(article: HTMLElement, title: string): string {
   const clone = article.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll('.copy-btn, .zoomdlg, .totop').forEach((node) => node.remove());
+  clone.querySelectorAll('.copy-btn, .media-viewer, .totop').forEach((node) => node.remove());
   sanitizeExport(clone);
   inlineImages(article, clone);
 
@@ -262,7 +262,7 @@ async function renderCanvas(
 
   progress(0.08, '复制正文');
   const clone = article.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll('.code-bar .copy-btn, .copy-btn, .zoomdlg, .totop').forEach((node) => node.remove());
+  clone.querySelectorAll('.code-bar .copy-btn, .copy-btn, .media-viewer, .totop').forEach((node) => node.remove());
   inlineImages(article, clone);
   clone.style.maxWidth = 'none';
   clone.style.width = `${width}px`;

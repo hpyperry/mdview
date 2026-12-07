@@ -59,7 +59,7 @@
 - Markdown：标题/粗体/删除线/任务列表只读 checkbox/裸 HTML/表格 `style` 与四边描边/标题无 id；
 - 源码页：文件名为标题、类型/大小/行数/修改时间标签、行锚点、第 5 行内容、`预览`、下载入口；大于 256 KB 的文件
   全文输出为 24 个分块、服务端保留末行、无 `?text=1` 文本通道；
-- 岛屿清单：文档页 `appearance nav search totop toc linetarget code zoom`，源码页
+- 岛屿清单：文档页 `appearance nav search totop toc linetarget code media`，源码页
   `appearance nav search totop source`，搜索页与 `--no-search` 各自收敛；
 - 导航分层：初始只到三层、第三层目录占位、`dir=` 只返回直接子项、`active` 脊柱
   含深页当前文件；`dir` 拒绝 `..`/绝对路径/文件/隐藏目录/`SKIP_DIRS`；safe 与隐藏过滤；
@@ -91,7 +91,7 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
 
 `tests/browser-probe.mjs` 在真实 headless Chrome 里跑 **400 项**断言：
 
-- 岛屿：文档页按需水合 toc/linetarget/code/zoom，源码页只挂 source；
+- 岛屿：文档页按需水合 toc/linetarget/code/media，目录页挂 media 给媒体行弹层；
 - HTML 文件：trusted 根原文顶层、脚本/localStorage/同源 fetch 正常；untrusted 根 302 到第二 origin，module/sessionStorage/Service Worker/同源 fetch/相对 CSS 全部正常，主 origin 无 iframe 外壳；源码页切换、SVG 直开脚本不执行、目录大小/时间列对齐；
 - 压缩包：包根页、包内 Markdown/HTML/源码、相对图片、嵌套 zip/tar 不递归、整包/条目下载；
   tar.bz2/tar.xz、JAR/EPUB/CBZ 容器、`.xhtml` 源码页；

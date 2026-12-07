@@ -245,6 +245,9 @@ async function writeFixture(root) {
   await copyFile(join(REPO, 'tests', 'fixtures', 'blockquote-spacing', 'quote.md'), join(root, 'quote.md'));
   await copyFile(join(REPO, 'tests', 'fixtures', 'export-artifact', 'doc.md'), join(root, 'export.md'));
   await copyFile(join(REPO, 'tests', 'fixtures', 'export-artifact', 'pic.png'), join(root, 'pic.png'));
+  for (const name of ['wide.png', 'tone.wav', 'clip.mp4']) {
+    await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', name), join(root, name));
+  }
   await copyFile(join(REPO, 'tests', 'fixtures', 'toc-all-levels', 'root', 'multi-h1.md'), join(root, 'multi-h1.md'));
   const encodingFixtures = join(REPO, 'tests', 'fixtures', 'encodings');
   for (const name of await readdir(encodingFixtures)) {
@@ -590,14 +593,14 @@ async function main() {
     check('图片包裹存在', !!zoom, 'a.zoom missing');
     if (!zoom) throw new Error('fixture is missing a.zoom');
     check('href 与 src 相同', zoom.href === zoom.src, JSON.stringify(zoom));
-    check('图片放大岛已水合', await waitFor('window.__mdviewIslands?.mounted.includes("zoom")', 3000));
+    check('媒体预览岛已水合', await waitFor('window.__mdviewIslands?.mounted.includes("media")', 3000));
 
     const modifierPrevented = await evaluate(`(() => {
       const a = document.querySelector('a.zoom');
       let preventedByApp = null;
       const guard = (event) => {
         preventedByApp = event.defaultPrevented;
-        event.preventDefault();           // stop the synthetic click from navigating
+        event.preventDefault();
         a.removeEventListener('click', guard);
       };
       a.addEventListener('click', guard);
@@ -605,37 +608,33 @@ async function main() {
       return preventedByApp === false;
     })()`);
     check('修饰键点击不拦截', modifierPrevented === true);
-    check('修饰键不打开遮罩', (await evaluate('document.querySelector("dialog.zoomdlg")?.open !== true')) === true);
+    check('修饰键不打开预览岛', (await evaluate('document.querySelector("dialog.media-viewer")?.open !== true')) === true);
 
     await evaluate(`document.querySelector('a.zoom').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))`);
-    check('遮罩打开', await waitFor('document.querySelector("dialog.zoomdlg")?.open === true', 2000));
+    check('预览岛打开', await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000));
     const modalState = await evaluate(`(() => {
-      try { return document.querySelector('dialog.zoomdlg')?.matches(':modal') === true; }
+      try { return document.querySelector('dialog.media-viewer')?.matches(':modal') === true; }
       catch { return null; }
     })()`);
-    check('遮罩使用 modal', modalState === true || modalState === null, String(modalState));
-    check('遮罩图片地址正确', (await evaluate('document.querySelector("dialog.zoomdlg img")?.getAttribute("src")')) === zoom.href);
-    check('遮罩焦点在 dialog', await waitFor('document.activeElement === document.querySelector("dialog.zoomdlg")', 2000));
-    await evaluate('document.querySelector(".zoom-close").click()');
-    check('关闭按钮生效', await waitFor('document.querySelector("dialog.zoomdlg")?.open === false', 2000));
+    check('预览岛使用 modal', modalState === true || modalState === null, String(modalState));
+    check('预览岛图片地址正确', (await evaluate('document.querySelector("dialog.media-viewer img.media-image")?.getAttribute("src")')) === zoom.href);
+    check('预览岛焦点在 dialog', await waitFor('document.activeElement === document.querySelector("dialog.media-viewer")', 2000));
+    const labels = await evaluate('[...document.querySelectorAll(".media-btn")].map((b) => b.getAttribute("aria-label")).join(",")');
+    check('图片控件齐全', labels === '缩小,放大,适应窗口,原始大小,旋转,全屏,关闭', labels);
+    const zoomLabel = (await evaluate('document.querySelector(".media-scale")?.textContent')) || '';
+    await evaluate('document.querySelector("[data-media=in]").click()');
+    await sleep(80);
+    const zoomedLabel = (await evaluate('document.querySelector(".media-scale")?.textContent')) || '';
+    check('放大改变百分比', zoomLabel === '100%' && zoomedLabel !== '100%', JSON.stringify({ zoomLabel, zoomedLabel }));
+    await evaluate('document.querySelector("[data-media=rotate]").click()');
+    await sleep(80);
+    check('旋转写入 transform', String(await evaluate('document.querySelector(".media-image")?.style.transform')).includes('rotate(90deg)'));
+    await evaluate('document.querySelector("[data-media=fit]").click()');
+    await sleep(80);
+    check('适应窗口恢复比例', (await evaluate('document.querySelector(".media-scale")?.textContent')) === '100%');
+    await evaluate('document.querySelector("[data-media=close]").click()');
+    check('关闭按钮生效', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
     check('焦点归还图片链接', await waitFor('document.activeElement === document.querySelector("a.zoom")', 2000));
-    const noModalFallback = await evaluate(`(() => {
-      const anchor = document.querySelector('a.zoom');
-      const dialog = document.querySelector('dialog.zoomdlg');
-      if (!anchor || !dialog) return null;
-      dialog.showModal = undefined;
-      let prevented = null;
-      const guard = (event) => { prevented = event.defaultPrevented; };
-      document.addEventListener('click', guard);
-      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
-      document.removeEventListener('click', guard);
-      return { prevented, open: dialog.open === true };
-    })()`);
-    check(
-      'showModal 不可用时放行图片链接',
-      noModalFallback?.prevented === false && noModalFallback?.open === false,
-      JSON.stringify(noModalFallback),
-    );
 
     console.log('== blockquote spacing ==');
     await goto('/quote.md');
@@ -1795,6 +1794,63 @@ async function main() {
     check('xhtml 源码页', (await evaluate('document.querySelector("h1")?.textContent')) === 'page.xhtml');
     check('xhtml 源码内容', (await evaluate('document.body.textContent'))?.includes('xhtmlneedle'));
     check('xhtml 源码标签', (await evaluate('document.body.textContent'))?.includes('XHTML'));
+
+    console.log('== media viewer ==');
+    await goto('/');
+    check('媒体行带类型标记', await waitFor('document.querySelectorAll(".dir-row[data-media]").length >= 4', 3000));
+    const mediaRows = await evaluate(`(() => [...document.querySelectorAll('.dir-row[data-media]')].map((row) => ({
+      kind: row.dataset.media,
+      src: row.dataset.mediaSrc,
+      label: row.dataset.mediaName,
+    })))()`);
+    check('媒体类型齐全', ['image', 'video', 'audio'].every((kind) => mediaRows.some((row) => row.kind === kind)), JSON.stringify(mediaRows));
+    check('媒体预览岛已挂载', await waitFor('window.__mdviewIslands?.mounted.includes("media")', 3000));
+
+    await evaluate(`[...document.querySelectorAll('.dir-row[data-media="image"] .nm')].find((a) => a.getAttribute('href') === '/wide.png').click()`);
+    check('目录图片打开预览岛', await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000));
+    check('目录图片地址正确', (await evaluate('document.querySelector(".media-image")?.getAttribute("src")')) === '/wide.png');
+    await evaluate('document.querySelector("[data-media=close]").click()');
+    await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000);
+
+    const downloadGuard = await evaluate(`(() => {
+      const link = document.querySelector('.dir-row[data-media="image"] a[href*="download=1"]');
+      let prevented = null;
+      const guard = (event) => { prevented = event.defaultPrevented; event.preventDefault(); link.removeEventListener('click', guard); };
+      link.addEventListener('click', guard);
+      link.click();
+      return { prevented, open: document.querySelector('dialog.media-viewer')?.open === true };
+    })()`);
+    check('下载链接不打开预览岛', downloadGuard.open === false && downloadGuard.prevented === false, JSON.stringify(downloadGuard));
+
+    await evaluate(`[...document.querySelectorAll('.dir-row[data-media="video"] .nm')][0].click()`);
+    check('视频打开预览岛', await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000));
+    await sleep(120);
+    const videoState = await evaluate(`(() => {
+      const video = document.querySelector('video.media-video');
+      return { has: Boolean(video), controls: video?.controls === true, src: video?.getAttribute('src'), buttons: [...document.querySelectorAll('.media-btn')].map((b) => b.getAttribute('aria-label')).join(',') };
+    })()`);
+    check('视频用原生控件', videoState.has && videoState.controls && videoState.src === '/clip.mp4', JSON.stringify(videoState));
+    check('视频隐藏图片工具', videoState.buttons === '全屏,关闭', JSON.stringify(videoState));
+    await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+    check('Esc 关闭视频预览', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
+
+    await evaluate(`[...document.querySelectorAll('.dir-row[data-media="audio"] .nm')][0].click()`);
+    check('音频打开预览岛', await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000));
+    await sleep(120);
+    const audioState = await evaluate(`(() => {
+      const audio = document.querySelector('audio.media-audio');
+      return { has: Boolean(audio), controls: audio?.controls === true, src: audio?.getAttribute('src'), name: document.querySelector('.media-name')?.textContent };
+    })()`);
+    check('音频用原生控件', audioState.has && audioState.controls && audioState.src === '/tone.wav', JSON.stringify(audioState));
+    await evaluate('document.querySelector("[data-media=close]").click()');
+    await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000);
+
+    const rawMedia = await evaluate(`(async () => {
+      const image = await fetch('/wide.png');
+      const video = await fetch('/clip.mp4');
+      return { image: image.ok && image.headers.get('content-type') === 'image/png', video: video.ok && video.headers.get('content-type') === 'video/mp4' };
+    })()`);
+    check('媒体 URL 仍返回原字节', rawMedia.image === true && rawMedia.video === true, JSON.stringify(rawMedia));
 
     console.log('== no-JS baseline ==');
     await page.send('Emulation.setScriptExecutionDisabled', { value: true });

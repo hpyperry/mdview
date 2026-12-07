@@ -11,7 +11,7 @@ import { mountBackToTop } from './islands/totop';
 import { mountToc } from './islands/toc';
 import { mountLineTarget } from './islands/linetarget';
 import { mountMarkdownCode } from './islands/code';
-import { mountZoom } from './islands/zoom';
+import { mountMedia } from './islands/media';
 import { mountSource } from './islands/source';
 import { mountExport } from './islands/export';
 
@@ -88,11 +88,11 @@ export const islands: Record<string, IslandDefinition> = {
     root: () => document.querySelector('.markdown-body'),
     mount: mountMarkdownCode,
   },
-  zoom: {
-    name: 'zoom',
+  media: {
+    name: 'media',
     when: 'idle',
-    root: () => document.querySelector('.markdown-body'),
-    mount: mountZoom,
+    root: () => document.querySelector('.markdown-body') ?? document.querySelector('.dir-row[data-media]'),
+    mount: mountMedia,
   },
   source: {
     name: 'source',

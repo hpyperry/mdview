@@ -611,9 +611,41 @@ body[data-page="source"] .source { min-height: 100%; }
 .empty-state .action { margin-top: 10px; }
 
 /* image zoom and back to top (unchanged behaviour) */
-.zoomdlg { border: 0; padding: 0; background: transparent; color: #fff; max-width: none; max-height: none; outline: none; }
-.zoomdlg::backdrop { background: rgba(0, 0, 0, .72); }
-.zoomdlg img { display: block; max-width: 92vw; max-height: 86vh; object-fit: contain; border-radius: 6px; }
+.media-viewer {
+  position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; background: transparent; color: #fff; outline: none; overflow: hidden;
+}
+.media-viewer::backdrop { background: rgba(0, 0, 0, .74); animation: media-backdrop-in .22s ease; }
+.media-panel { display: flex; flex-direction: column; width: 100%; height: 100%; background: #0f0f12; animation: media-pop .22s cubic-bezier(.2, .7, .25, 1); }
+.media-panel:fullscreen { background: #000; }
+@keyframes media-backdrop-in { from { opacity: 0; } }
+@keyframes media-pop { from { opacity: 0; transform: scale(.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .media-panel, .media-viewer::backdrop { animation: none; }
+}
+.media-toolbar {
+  display: flex; align-items: center; gap: 12px; padding: 12px 18px;
+  background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.media-name { min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.media-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.media-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, .22); border-radius: 7px; background: rgba(255, 255, 255, .06);
+  color: #fff; font-size: 12px; cursor: pointer;
+}
+.media-btn:hover { background: rgba(255, 255, 255, .16); }
+.media-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.media-scale { min-width: 46px; text-align: center; color: rgba(255, 255, 255, .8); font-size: 12px; font-variant-numeric: tabular-nums; }
+.media-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; cursor: grab; }
+.media-stage:active { cursor: grabbing; }
+.media-stage.media-kind-video, .media-stage.media-kind-audio { cursor: default; }
+.media-image { display: block; max-width: none; max-height: none; user-select: none; -webkit-user-drag: none; transform-origin: center center; will-change: transform; }
+.media-video { display: block; max-width: 92vw; max-height: calc(100vh - 90px); background: #000; border-radius: 8px; }
+.media-audio { width: min(420px, 80vw); }
+.media-audio-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 32px 28px; border-radius: 14px; background: rgba(255, 255, 255, .08); }
+.media-audio-card > .icon { width: 34px; height: 34px; opacity: .7; }
+.media-audio-name { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .zoom-caption { margin: 10px 0 0; text-align: center; font-size: 13px; color: #fff; }
 .zoom-close { position: fixed; top: 18px; right: 22px; width: 34px; height: 34px; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; background: rgba(0,0,0,.35); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .zoom-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -1062,7 +1094,7 @@ html.no-js .shell.has-toc { grid-template-columns: minmax(0, 1fr); }
   /* 深色只在 @media screen 下生效，打印自然回落到当前风格的浅色 token */
   html { color-scheme: light; }
   html, body { background: #ffffff !important; color: var(--fg) !important; }
-  .topbar, .nav-panel, .nav-scrim, .page-head, .doc-head, .island-head, .gap-crumb, .find-panel, .toc-rail, .toc-inline, .zoomdlg, .totop, .code-bar { display: none !important; }
+  .topbar, .nav-panel, .nav-scrim, .page-head, .doc-head, .island-head, .gap-crumb, .find-panel, .toc-rail, .toc-inline, .media-viewer, .totop, .code-bar { display: none !important; }
   .app { max-width: none; padding: 0; }
   .shell, .shell.has-toc { display: block; margin: 0; }
   .content-card { max-width: none; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
