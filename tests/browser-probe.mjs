@@ -420,6 +420,22 @@ async function main() {
     await goto('/page.md');
     check('标题渲染', (await evaluate('document.querySelector("article.markdown-body h1").textContent')) === 'Probe');
     check('文档页不挂 minimap', (await evaluate('document.querySelector(".minimap") === null')) === true);
+    await evaluate('document.getElementById("find-open").click()');
+    check('查找面板打开', await waitFor('document.getElementById("find-panel")?.hidden === false', 2000));
+    await evaluate(`(() => {
+      const input = document.getElementById('find-input');
+      input.value = 'Probe';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(350);
+    const findCount = (await evaluate('document.getElementById("find-count")?.textContent')) || '';
+    check('查找有结果', findCount !== '0/0', findCount);
+    await evaluate('document.getElementById("find-open").click()');
+    check('再次点击查找按钮收起', (await evaluate('document.getElementById("find-panel")?.hidden')) === true);
+    check('收起后保留查询', (await evaluate('document.getElementById("find-input")?.value')) === 'Probe');
+    await evaluate('document.getElementById("find-open").click()');
+    check('重开保留结果次数', await waitFor(`document.getElementById('find-count')?.textContent === ${JSON.stringify(findCount)}`, 2000));
+    await evaluate('document.querySelector(".find-close")?.click()');
     const tableGrid = await evaluate(`(() => {
       const cell = document.querySelector('.markdown-body td');
       const th = document.querySelector('.markdown-body thead th');
