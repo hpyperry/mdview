@@ -34,3 +34,4 @@
 | 2026-12-07 | 外观预设（Xcode / 经典） | [browser-report-2026-12-07-appearance-presets.md](browser-report-2026-12-07-appearance-presets.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-54 / F-57 / F-103 |
 | 2026-12-07 | 导出 PDF 只含正文 / 单文件 HTML 导出 | [browser-report-2026-12-07-export-standalone.md](browser-report-2026-12-07-export-standalone.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-95 / F-104 |
 | 2026-12-07 | 媒体预览岛 | [browser-report-2026-12-07-media-viewer.md](browser-report-2026-12-07-media-viewer.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-105 |
+| 2026-12-07 | 非文档页无阴影与源码行号 | [browser-report-2026-12-07-source-page-style.md](browser-report-2026-12-07-source-page-style.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-106 |

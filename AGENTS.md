@@ -371,6 +371,8 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 - **源码页头**：H1 是文件名，不是“源码”；下方类型/大小/行数/修改时间用标签展示；
   操作只保留“预览”（HTML 源码页用“预览/源码”分段）；源码页不再提供下载按钮。
   不要恢复 `查看渲染页` 或把参数重新堆成一行纯文本。
+- **源码行号边框**：行号是 `<pre>`，`assets/markdown.css` 有全局 `pre { border: 1px }`；
+  去掉分隔线或改行号样式时必须显式 `border: 0`，否则会残留 1px 边框。
 - **大源码回退**：`content-visibility: auto` 必须和 `contain-intrinsic-*` 一起放在
   `@supports` 里；单独使用会让 86–97 的离屏分块按 0 高度布局，滚动条与 `#L<n>` 跳。
   `source.ts` 的 `replaceChildren` 要保留回退，否则 <86 直接丢行号。

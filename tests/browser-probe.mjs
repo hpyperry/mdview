@@ -1447,6 +1447,20 @@ async function main() {
     const chunkedStarted = Date.now();
     await goto('/big.txt');
     check('源码全文分块容器', (await evaluate('document.querySelectorAll(".source-chunked .source-chunk").length')) === 31);
+    const sourceCard = await evaluate(`(() => {
+      const card = document.querySelector('.content-card');
+      const gutter = document.querySelector('.source-chunk .gutter');
+      const style = getComputedStyle(gutter);
+      return {
+        shadow: getComputedStyle(card).boxShadow,
+        fontSize: style.fontSize,
+        border: style.borderRightWidth,
+        position: style.position,
+      };
+    })()`);
+    check('源码页主岛无阴影', sourceCard.shadow === 'none', JSON.stringify(sourceCard));
+    check('行号 12px 且无分隔线', sourceCard.fontSize === '12px' && sourceCard.border === '0px', JSON.stringify(sourceCard));
+    check('行号列横向吸顶', sourceCard.position === 'sticky', JSON.stringify(sourceCard));
     check('源码页只挂 source 岛', await waitFor('window.__mdviewIslands?.mounted.includes("source") && !window.__mdviewIslands.mounted.includes("toc")', 3000));
     check('源码末行在页面内', (await evaluate('document.querySelector(".source-chunked")?.textContent.includes("line 15000")')) === true);
     check('源码全文提示', (await evaluate('document.querySelector(".source-note")?.textContent.includes("15001 行") && document.querySelector(".source-note")?.textContent.includes("加载完整内容")')) === true);
