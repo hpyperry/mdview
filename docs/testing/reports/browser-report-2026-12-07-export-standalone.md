@@ -22,7 +22,7 @@
 |---|---|---|
 | 单元/集成 | `cargo test` | 101 单元 + 137 渲染兼容 + 32 golden 全过 |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=397 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=398 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 
@@ -38,7 +38,8 @@
 | F-104 | 浅色导出 HTML | 点「导出 HTML」，把下载的 `doc.html` 用浏览器打开 | 单文件、无外部请求；Xcode 排版、代码高亮、表格竖线、图片都在；无顶栏/文件名/目录/按钮 | 通过 | [`appearance-export-html.png`](../evidence/2026-12-07/appearance-export-html.png) |
 | F-104 | 深色导出 HTML | 切深色后导出并打开 | 页面底色 `#262628`，正文与代码高亮仍是深色，与预览一致 | 通过 | [`appearance-export-html-dark.png`](../evidence/2026-12-07/appearance-export-html-dark.png) |
 | F-95 | PDF 只含正文 | 打印媒体下检查页面 | `.island-head`、顶栏、缝隙面包屑、TOC 全部 `display:none`；卡片无边框；白底 | 通过 | [`appearance-export-print.png`](../evidence/2026-12-07/appearance-export-print.png) |
-| F-95 | PDF 直接下载 | 点「导出 PDF」 | 不弹对话框，直接下载 `demo.pdf`；A4 四页，正文与脚注完整，提示块/行内扩展/数学都在 | 通过 | [`appearance-export-pdf-page1.png`](../evidence/2026-12-07/appearance-export-pdf-page1.png) · [`appearance-export-pdf-page4.png`](../evidence/2026-12-07/appearance-export-pdf-page4.png) |
+| F-95 | PDF 直接下载 | 点「导出 PDF」 | 不弹对话框，直接下载 `demo.pdf`；A4 四页，正文与脚注完整，提示块/行内扩展/数学都在 | 通过 | [`appearance-export-pdf-page1.png`](../evidence/2026-12-07/appearance-export-pdf-page1.png) · [`appearance-export-pdf-page3.png`](../evidence/2026-12-07/appearance-export-pdf-page3.png) · [`appearance-export-pdf-page4.png`](../evidence/2026-12-07/appearance-export-pdf-page4.png) |
+| F-104 / F-22 | 剧透可见 | 打开 `/demo.md` 的「行内扩展」一节，并查看导出的 HTML | `||剧透内容||` 显示为浅底文字，不再是整块黑色遮挡 | 通过 | [`appearance-export-html-spoiler.png`](../evidence/2026-12-07/appearance-export-html-spoiler.png) |
 | F-95 | 独立打印窗口 | 点「导出 PDF」 | 新窗口只含正文并弹出打印对话框；弹窗被拦截时回退当前页打印 | 通过 | 探针 `导出 PDF 打开独立打印窗口` |
 | F-104 | 导出安全 | 检查导出的 HTML 文本 | 无 `<script>`、无事件属性、非图片 `data:`/`javascript:` 目标被移除 | 通过 | 探针 `导出 HTML 不含脚本` |
 | F-104 | 无 JS | 禁用 JavaScript 打开文档页 | 三个导出按钮隐藏，正文照常阅读 | 通过 | `== no-JS baseline ==` 段 |
@@ -64,8 +65,14 @@
 
 - 未自动生成真实 PDF 文件对比字节：浏览器打印对话框不可脚本化，只验证了打印媒体
   样式与独立窗口调用。人工验证走夹具 README 第 4 步。
-- PDF 是位图，分页按固定像素高度切，长代码块仍可能被页边切断；未做按元素分页。
+- PDF 是位图，分页在目标高度附近向上找整行空白再切，避免把文字切成两半；
+  超高的单个元素仍可能被页边切开。
 - 导出大图/超长文档时 HTML 体积会随图片内联增长，未设上限。
+
+- 剧透语法原来渲染成整块黑色遮挡条，预览和导出看着都像“没显示”。改为浅底
+  可见文字，不再需要悬停才显形。
+- 导出的 HTML 与 PDF 都以浅色/深色 token 渲染；PDF 页面在空白行处下刀，
+  `裸 HTML` 那段不再出现半行截断。
 
 ## 结论
 

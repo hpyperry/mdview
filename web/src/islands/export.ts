@@ -301,7 +301,11 @@ const PDF_PAGE_W_MM = 210;
 const PDF_PAGE_H_MM = 297;
 
 async function renderPdf(article: HTMLElement, name: string): Promise<void> {
-  const { canvas, width, height } = await renderCanvas(article, resolvedTheme());
+  const { canvas, width, height, background } = await renderCanvas(article, resolvedTheme());
+  const rgb = background.replace('#', '');
+  const backgroundR = parseInt(rgb.slice(0, 2), 16);
+  const backgroundG = parseInt(rgb.slice(2, 4), 16);
+  const backgroundB = parseInt(rgb.slice(4, 6), 16);
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
   const contentW = PDF_PAGE_W_MM - PDF_MARGIN_MM * 2;
@@ -311,8 +315,34 @@ async function renderPdf(article: HTMLElement, name: string): Promise<void> {
   if (pagePx <= 0) throw new Error('文档过长');
 
   const ratio = canvas.height / height;
+  const backgroundRgb = [backgroundR, backgroundG, backgroundB];
+  const context = canvas.getContext('2d');
+  const isBlankRow = (cssY: number): boolean => {
+    if (!context) return true;
+    const y = Math.round(cssY * ratio);
+    if (y <= 0 || y >= canvas.height) return true;
+    const row = context.getImageData(0, y, canvas.width, 1).data;
+    for (let index = 0; index < row.length; index += 16) {
+      if (
+        Math.abs(row[index] - backgroundRgb[0]) > 8 ||
+        Math.abs(row[index + 1] - backgroundRgb[1]) > 8 ||
+        Math.abs(row[index + 2] - backgroundRgb[2]) > 8
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
   for (let offset = 0, page = 0; offset < height; page += 1) {
-    const sliceH = Math.min(pagePx, height - offset);
+    const preferred = offset + pagePx;
+    let cut = Math.min(preferred, height);
+    if (cut < height) {
+      const floor = offset + Math.round(pagePx * 0.65);
+      for (let y = cut; y >= floor; y -= 1) {
+        if (isBlankRow(y)) { cut = y; break; }
+      }
+    }
+    const sliceH = cut - offset;
     const slice = document.createElement('canvas');
     slice.width = canvas.width;
     slice.height = Math.max(1, Math.round(sliceH * ratio));

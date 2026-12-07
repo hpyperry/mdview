@@ -453,6 +453,7 @@ async function main() {
         mark: document.querySelector('.markdown-body mark')?.textContent,
         ins: document.querySelector('.markdown-body ins')?.textContent,
         spoiler: document.querySelector('.markdown-body .spoiler')?.textContent,
+        spoilerVisible: (() => { const el = document.querySelector('.markdown-body .spoiler'); return el ? getComputedStyle(el).color !== 'rgba(0, 0, 0, 0)' : false; })(),
         emoji: [...document.querySelectorAll('.markdown-body p')].some((el) => el.textContent.includes('😄')),
         anchor: document.querySelector('.markdown-body h1 .anchor')?.getAttribute('href'),
         headingId: document.querySelector('.markdown-body h1')?.id,
@@ -462,6 +463,7 @@ async function main() {
     check('定义列表结构', extensions.dl, JSON.stringify(extensions));
     check('脚注结构', extensions.footnote, JSON.stringify(extensions));
     check('行内扩展', extensions.mark === 'hl' && extensions.ins === 'ins' && extensions.spoiler === 'spoiler', JSON.stringify(extensions));
+    check('剧透默认可见', extensions.spoilerVisible === true, JSON.stringify(extensions));
     check('emoji shortcode', extensions.emoji, JSON.stringify(extensions));
     check('标题 id 与锚点', extensions.headingId === 'probe' && extensions.anchor === '#probe', JSON.stringify(extensions));
     check('文档面包屑完整', await crumbsComplete('.gap-crumb .crumbs', 'page.md'));

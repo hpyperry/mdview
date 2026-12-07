@@ -433,8 +433,7 @@ html.no-js .export-action { display: none !important; }
 /* 行内扩展 */
 .markdown-body mark { padding: 0 2px; border-radius: 2px; background: var(--mark); color: var(--fg); }
 .markdown-body ins { border-bottom: 2px solid var(--ok); text-decoration: none; }
-.markdown-body .spoiler { padding: 0 3px; border-radius: 3px; background: var(--fg); color: transparent; cursor: pointer; }
-.markdown-body .spoiler:hover, .markdown-body .spoiler:focus { background: var(--surface-2); color: inherit; }
+.markdown-body .spoiler { padding: 0 3px; border-radius: 3px; background: var(--surface-2); }
 /* 数学：只输出标记，不做排版 */
 .markdown-body [data-math-style] { padding: 0 3px; border-radius: 4px; background: var(--surface-2); font-family: var(--vscode-editor-font-family); }
 .markdown-body [data-math-style="display"] { display: block; margin: 12px 0; padding: 10px 14px; overflow-x: auto; text-align: center; }
