@@ -443,8 +443,10 @@ async function main() {
     );
     check('文档页滚动条默认隐藏', docRail?.opacity === '0', JSON.stringify(docRail));
     await evaluate('document.querySelector(".content-card").scrollTop = 400');
-    await sleep(180);
-    check('文档页滚动条滚动时显示', (await evaluate('getComputedStyle(document.querySelector(".card-scrollbar")).opacity')) === '1');
+    check(
+      '文档页滚动条滚动时显示',
+      await waitFor('getComputedStyle(document.querySelector(".card-scrollbar")).opacity === "1"', 2000),
+    );
     await evaluate('document.querySelector(".content-card").scrollTop = 0');
     await evaluate('document.getElementById("find-open").click()');
     check('查找面板打开', await waitFor('document.getElementById("find-panel")?.hidden === false', 2000));
@@ -1728,11 +1730,13 @@ async function main() {
     await sleep(200);
     const shiftedStart = await evaluate('Number(document.querySelector(".minimap").dataset.windowStart)');
     check('minimap 只画比例窗口', shiftedStart > 0 && shiftedStart < 200 && windowShift.lines === 15001, JSON.stringify({ ...windowShift, shiftedStart }));
-    const railShown = await evaluate(`(() => {
-      const rail = document.querySelector('.card-scrollbar');
-      return { opacity: getComputedStyle(rail).opacity, scrolling: rail.classList.contains('is-scrolling') };
-    })()`);
-    check('滚动条滚动时显示', railShown.opacity === '1' && railShown.scrolling, JSON.stringify(railShown));
+    check(
+      '滚动条滚动时显示',
+      await waitFor(`(() => {
+        const rail = document.querySelector('.card-scrollbar');
+        return getComputedStyle(rail).opacity === '1' && rail.classList.contains('is-scrolling');
+      })()`, 2000),
+    );
     const minimapDrag = await evaluate(`(() => {
       const host = document.querySelector('.minimap');
       const view = document.querySelector('.minimap-view');
