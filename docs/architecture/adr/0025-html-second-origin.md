@@ -1,9 +1,7 @@
 # 未信任 HTML：第二 origin 静态镜像
 
-**Status**: accepted（2026-11-06）。取代 [ADR 0015](0015-html-file-preview-and-sandbox.md)
-里“未信任根 = mdview 外壳 + sandbox iframe”的默认路径；trusted 根的原文直出与
-`--safe` 规则不变。裸 HTML 的 Trust/CSP 仍由
-[ADR 0006](0006-html-trust-and-csp.md) 约束。
+- Status: accepted；取代 [ADR 0015](0015-html-file-preview-and-sandbox.md) 里“未信任根 = mdview 外壳 + sandbox iframe”的默认路径；trusted 根的原文直出与 `--safe` 规则不变。裸 HTML 的 Trust/CSP 仍由 [ADR 0006](0006-html-trust-and-csp.md) 约束。
+- Date: 2026-11-06
 
 ## 背景
 

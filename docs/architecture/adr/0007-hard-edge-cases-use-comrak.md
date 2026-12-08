@@ -1,6 +1,8 @@
 # 硬边角采用 comrak 行为：Linkify、引用定义、front matter、长尾
 
-**Status**: accepted（2026-10-19）
+- Status: superseded by [0040](0040-comrak-as-baseline.md)
+- Date: 2026-10-19
+
 **Partially supersedes**: [ADR 0005](0005-vscode-1.142-as-oracle.md) 的
 linkify / reference definition / front matter / URL normalization / image alt 条目
 
@@ -63,7 +65,7 @@ P0 差分发现 28 条 comrak 与 markdown-it/VS Code 的不一致。其中 23 �
   以及 2 条 `vscode:` 链接服务器偏差。
 - P2 去掉 linkify pass、reference 预扫描、front matter 表格、alt 提取；
   保留：协议校验、URL 重写、表格对齐 `style="text-align:…"`、`<s>`、代码块 class、
-  raw HTML、任务列表/标题 id 关闭。P2 由 8–12 天下调到 **4–6 天**。
+  raw HTML、标题 id 关闭；任务列表渲染只读 checkbox。P2 由 8–12 天下调到 **4–6 天**。
 - 整体执行计划由 5–7 周下调到 **4–5 周**。
 - P4 移植旧测试时，这 25 条 accepted 差异的期望改为 comrak/服务器行为；
   golden 把它们标为 accepted，不再追求 markdown-it 逐字节一致。

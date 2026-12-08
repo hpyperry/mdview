@@ -1,5 +1,5 @@
 import type { IslandDefinition } from './types';
-import { mountTheme } from './islands/theme';
+import { mountAppearance } from './islands/appearance';
 import { mountNav } from './islands/nav';
 import { mountSearch } from './islands/search';
 import { mountMore } from './islands/more';
@@ -11,16 +11,18 @@ import { mountBackToTop } from './islands/totop';
 import { mountToc } from './islands/toc';
 import { mountLineTarget } from './islands/linetarget';
 import { mountMarkdownCode } from './islands/code';
-import { mountZoom } from './islands/zoom';
+import { mountMedia } from './islands/media';
 import { mountSource } from './islands/source';
+import { mountMinimap } from './islands/minimap';
+import { mountCardScrollbar } from './islands/cardscroll';
 import { mountExport } from './islands/export';
 
 export const islands: Record<string, IslandDefinition> = {
-  theme: {
-    name: 'theme',
+  appearance: {
+    name: 'appearance',
     when: 'immediate',
-    root: () => document.getElementById('theme-toggle'),
-    mount: mountTheme,
+    root: () => document.getElementById('appearance-toggle'),
+    mount: mountAppearance,
   },
   nav: {
     name: 'nav',
@@ -78,7 +80,7 @@ export const islands: Record<string, IslandDefinition> = {
   },
   linetarget: {
     name: 'linetarget',
-    when: 'immediate',
+    when: 'idle',
     root: () => document.querySelector('.markdown-body'),
     mount: mountLineTarget,
   },
@@ -88,11 +90,11 @@ export const islands: Record<string, IslandDefinition> = {
     root: () => document.querySelector('.markdown-body'),
     mount: mountMarkdownCode,
   },
-  zoom: {
-    name: 'zoom',
+  media: {
+    name: 'media',
     when: 'idle',
-    root: () => document.querySelector('.markdown-body'),
-    mount: mountZoom,
+    root: () => document.querySelector('.markdown-body') ?? document.querySelector('.dir-row[data-media]'),
+    mount: mountMedia,
   },
   source: {
     name: 'source',
@@ -100,10 +102,22 @@ export const islands: Record<string, IslandDefinition> = {
     root: () => document.querySelector('.source-wrap'),
     mount: mountSource,
   },
+  minimap: {
+    name: 'minimap',
+    when: 'idle',
+    root: () => document.querySelector('.source-wrap'),
+    mount: mountMinimap,
+  },
+  scrollbar: {
+    name: 'scrollbar',
+    when: 'idle',
+    root: () => document.querySelector('.content-card'),
+    mount: mountCardScrollbar,
+  },
   export: {
     name: 'export',
     when: 'idle',
-    root: () => document.getElementById('export-png'),
+    root: () => document.getElementById('export-png') ?? document.getElementById('export-html'),
     mount: mountExport,
   },
 };

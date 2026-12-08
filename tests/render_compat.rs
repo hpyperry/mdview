@@ -269,19 +269,25 @@ fn reference_link() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn headings_have_no_ids() {
-    assert_eq!(r("# 标题"), "<h1>标题</h1>\n");
-    assert_eq!(r("### 三级"), "<h3>三级</h3>\n");
+fn headings_get_ids_and_anchor_links() {
+    let out = r("# 标题");
+    assert!(out.contains("<h1 id=\"标题\""), "{out}");
+    assert!(out.contains("href=\"#标题\""), "{out}");
+    assert!(out.contains("class=\"anchor\""), "{out}");
+    let out = r("### 三级");
+    assert!(out.contains("<h3 id=\"三级\""), "{out}");
     let out = r("## 重复\n\n## 重复");
-    assert!(!out.contains("id="), "{out}");
-    assert_eq!(out.matches("<h2>重复</h2>").count(), 2);
+    assert!(out.contains("id=\"重复\""), "{out}");
+    assert!(out.contains("id=\"重复-1\""), "{out}");
 }
 
 #[test]
-fn setext_follows_commonmark() {
-    assert_eq!(r("一级\n==="), "<h1>一级</h1>\n");
-    // VS Code/comrak treat `文字\n---` as a Setext heading, not a rule.
-    assert_eq!(r("二级\n---"), "<h2>二级</h2>\n");
+fn setext_headings() {
+    let out = r("一级\n===");
+    assert!(out.contains("<h1 id=\"一级\""), "{out}");
+    // comrak treats `文字\n---` as a Setext heading, not a rule.
+    let out = r("二级\n---");
+    assert!(out.contains("<h2 id=\"二级\""), "{out}");
 }
 
 #[test]
@@ -316,11 +322,15 @@ fn nested_lists() {
 }
 
 #[test]
-fn task_list_is_literal() {
+fn task_list_renders_disabled_checkboxes() {
     let out = r("- [ ] 待办\n- [x] 完成");
-    assert!(!out.contains("<input"));
-    assert!(out.contains("[ ] 待办"));
-    assert!(out.contains("[x] 完成"));
+    assert!(out.contains("class=\"contains-task-list\""), "{out}");
+    assert!(out.contains("class=\"task-list-item\""), "{out}");
+    assert_eq!(out.matches("<input type=\"checkbox\"").count(), 2, "{out}");
+    assert_eq!(out.matches("disabled=\"\"").count(), 2, "{out}");
+    assert_eq!(out.matches("checked=\"\"").count(), 1, "{out}");
+    assert!(out.contains("待办"));
+    assert!(out.contains("完成"));
 }
 
 #[test]
@@ -374,7 +384,7 @@ fn table_after_rule() {
 fn front_matter_is_consumed() {
     let out = r("---\ntitle: x\n---\n\n# Hi");
     assert!(!out.contains("title: x"), "{out}");
-    assert!(out.contains("<h1>Hi</h1>"));
+    assert!(out.contains("<h1 id=\"hi\""), "{out}");
 }
 
 #[test]
@@ -1361,10 +1371,24 @@ fn code_span_has_no_placeholder_leak() {
 }
 
 #[test]
-fn heading_ids_are_never_generated() {
-    for src in ["## a\n## a-1\n## a", "## 重复\n\n## 重复", "# a\n# a\n# a"] {
+fn heading_ids_are_unique_per_document() {
+    let cases = [
+        ("## a\n## a-1\n## a", "a-2"),
+        ("## 重复\n\n## 重复", "重复-1"),
+        ("# a\n# a\n# a", "a-2"),
+    ];
+    for (src, expected_dup) in cases {
         let out = render_markdown(src, "docs/a.md");
-        assert!(!out.contains("id="), "{out}");
+        assert!(out.contains(&format!("id=\"{expected_dup}\"")), "{out}");
+        let mut ids: Vec<&str> = out
+            .split(" id=\"")
+            .skip(1)
+            .map(|rest| rest.split('"').next().unwrap())
+            .collect();
+        let count = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), count, "duplicate ids: {out}");
     }
 }
 
@@ -1399,10 +1423,11 @@ fn reference_definitions_inside_fences_are_ignored() {
 
 #[test]
 fn bare_dashes_are_setext_not_a_table() {
-    // ADR 0007: comrak/VS Code parse `文字 | 文字\n---` as a Setext heading.
+    // comrak parses `文字 | 文字\n---` as a Setext heading.
     let out = r("文字 | 文字\n---\n");
     assert!(!out.contains("<table>"), "{out}");
-    assert!(out.contains("<h2>文字 | 文字</h2>"), "{out}");
+    assert!(out.contains("<h2 id=\"文字--文字\""), "{out}");
+    assert!(out.contains(">文字 | 文字"), "{out}");
 }
 
 #[test]

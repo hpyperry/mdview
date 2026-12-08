@@ -24,6 +24,20 @@ function highlightLarge(code: HTMLElement): void {
   });
 }
 
+/**
+ * Markdown 的 `_` 会让 highlight.js 把强调配到很远的位置，单个 span 跨几十行，
+ * 后面的 `**加粗**` 也会被吞掉。Markdown 源码按行着色，强调不会跨行。
+ */
+function highlightMarkdownLines(code: HTMLElement): boolean {
+  if (!window.hljs) return false;
+  const lines = (code.textContent || '').split('\n');
+  code.innerHTML = lines
+    .map((line) => window.hljs!.highlight(line, { language: 'markdown', ignoreIllegals: true }).value)
+    .join('\n');
+  code.classList.add('hljs');
+  return true;
+}
+
 function highlightSmallSource(source: HTMLElement): void {
   const code = source.querySelector<HTMLElement>('.source .code code');
   if (!code || !hasExplicitLanguage(code)) return;
@@ -32,6 +46,7 @@ function highlightSmallSource(source: HTMLElement): void {
     return;
   }
   if (!window.hljs) return;
+  if (languageOf(code) === 'markdown' && highlightMarkdownLines(code)) return;
   try {
     window.hljs.highlightElement(code);
   } catch {
@@ -104,6 +119,7 @@ export function mountSource(): void {
       return;
     }
     if (!window.hljs) return;
+    if (languageOf(code) === 'markdown' && highlightMarkdownLines(code)) return;
     try {
       window.hljs.highlightElement(code);
     } catch {

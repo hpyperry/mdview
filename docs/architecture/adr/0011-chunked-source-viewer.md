@@ -1,7 +1,7 @@
 # 大文本源码页：全文分块 + content-visibility
 
-**Status**: accepted（2026-10-19；2026-10-20 修订，取代“服务端前 1000 行回退 +
-客户端虚拟列表”的首版方案）
+- Status: accepted；2026-10-20 修订，取代“服务端前 1000 行回退 + 客户端虚拟列表”的首版方案
+- Date: 2026-10-19
 
 打开非 Markdown 文本时，服务端 TTFB 只有 9–60 ms，但浏览器完整加载 1 MB `.txt`
 要 **42.5 秒**；跳过 highlight.js 后同页只要 **268 ms**。根因是 highlight.js 对

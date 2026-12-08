@@ -1,9 +1,8 @@
-//! Markdown rendering: comrak core + the VS Code/comrak conformance layer.
+//! Markdown rendering: comrak core plus the security/URL layer.
 //!
-//! Per ADR 0005/0007:
-//! - core semantics follow VS Code/markdown-it;
-//! - linkify, reference definitions, front matter, URL normalization and image
-//!   alt use comrak behavior;
+//! Per ADR 0040:
+//! - parsing and output semantics follow comrak;
+//! - extensions (tables, footnotes, alerts, task lists, …) are enabled together;
 //! - protocol validation and root-relative URL rewriting stay custom.
 
 use std::fmt::Write as _;
@@ -62,8 +61,24 @@ fn render_markdown_inner(input: &str, doc_rel: &str, sourcepos: bool) -> String 
     options.extension.table = true;
     options.extension.strikethrough = true;
     options.extension.autolink = true;
+    options.extension.tasklist = true;
+    options.extension.superscript = true;
+    options.extension.subscript = true;
+    options.extension.footnotes = true;
+    options.extension.inline_footnotes = true;
+    options.extension.description_lists = true;
+    options.extension.alerts = true;
+    options.extension.shortcodes = true;
+    options.extension.highlight = true;
+    options.extension.insert = true;
+    options.extension.spoiler = true;
+    options.extension.math_dollars = true;
+    options.extension.math_latex = true;
+    // 空前缀只打开标题 id 与锚点，不加命名空间。
+    options.extension.header_id_prefix = Some(String::new());
     options.extension.front_matter_delimiter = Some("---".to_string());
     options.render.r#unsafe = true;
+    options.render.tasklist_classes = true;
     options.render.sourcepos = sourcepos;
 
     let root = parse_document(&arena, input, &options);
@@ -387,7 +402,7 @@ mod tests {
     #[test]
     fn renders_core_markdown() {
         let html = render_markdown("# 标题\n\n**粗** 与 ~~删~~\n", "docs/a.md");
-        assert!(html.contains("<h1>标题</h1>"));
+        assert!(html.contains("<h1 id=\"标题\""), "{html}");
         assert!(html.contains("<strong>粗</strong>"));
         assert!(html.contains("<s>删</s>"));
         assert!(!html.contains("<del>"));
@@ -399,7 +414,10 @@ mod tests {
         let plain = render_markdown(input, "docs/a.md");
         assert!(!plain.contains("data-sourcepos"));
         let located = render_markdown_with_sourcepos(input, "docs/a.md");
-        assert!(located.contains("<h1 data-sourcepos=\"1:1-1:"), "{located}");
+        assert!(
+            located.contains("<h1 id=\"标题\" data-sourcepos=\"1:1-1:"),
+            "{located}"
+        );
         assert!(located.contains("<p data-sourcepos=\"3:1-3:"), "{located}");
     }
 
@@ -454,7 +472,7 @@ mod tests {
     fn front_matter_is_consumed_and_raw_html_passes() {
         let html = render_markdown("---\ntitle: x\n---\n\n# Hi", "docs/a.md");
         assert!(!html.contains("title: x"));
-        assert!(html.contains("<h1>Hi</h1>"));
+        assert!(html.contains("<h1 id=\"hi\""), "{html}");
         let html = render_markdown("<div>raw</div>", "docs/a.md");
         assert!(html.contains("<div>raw</div>"));
     }
@@ -470,20 +488,30 @@ mod tests {
     }
 
     #[test]
-    fn no_task_checkboxes_or_heading_ids() {
+    fn task_checkboxes_are_readonly_and_headings_have_ids() {
         let html = render_markdown("- [x] done\n\n# Title", "docs/a.md");
-        assert!(!html.contains("<input"));
-        assert!(html.contains("[x] done"));
-        assert!(!html.contains("<h1 id="));
+        assert!(html.contains("class=\"task-list-item\""));
+        assert!(html.contains("<input type=\"checkbox\""));
+        assert!(html.contains("checked=\"\""));
+        assert!(html.contains("disabled=\"\""));
+        assert!(!html.contains("[x] done"));
+        assert!(html.contains("<h1 id=\"title\""), "{html}");
+        assert!(html.contains("href=\"#title\""), "{html}");
     }
 
     #[test]
     fn golden_outputs_are_frozen() {
         let cases = [
-            ("# Hi\n", "<h1>Hi</h1>\n"),
+            (
+                "# Hi\n",
+                "<h1 id=\"hi\">Hi<a href=\"#hi\" aria-label=\"Link to heading 'Hi'\" data-heading-content=\"Hi\" class=\"anchor\"></a></h1>\n",
+            ),
             ("**粗**\n", "<p><strong>粗</strong></p>\n"),
             ("~~删~~\n", "<p><s>删</s></p>\n"),
-            ("- [x] done\n", "<ul>\n<li>[x] done</li>\n</ul>\n"),
+            (
+                "- [x] done\n",
+                "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" class=\"task-list-item-checkbox\" checked=\"\" disabled=\"\" /> done</li>\n</ul>\n",
+            ),
             (
                 "![x](p.png)\n",
                 "<p><a class=\"zoom\" href=\"/docs/p.png\"><img src=\"/docs/p.png\" alt=\"x\" /></a></p>\n",
@@ -498,9 +526,15 @@ mod tests {
                 "[x](img/a.png)\n",
                 "<p><a href=\"/docs/img/a.png\">x</a></p>\n",
             ),
-            ("---\ntitle: x\n---\n\n# Hi\n", "<h1>Hi</h1>\n"),
+            (
+                "---\ntitle: x\n---\n\n# Hi\n",
+                "<h1 id=\"hi\">Hi<a href=\"#hi\" aria-label=\"Link to heading 'Hi'\" data-heading-content=\"Hi\" class=\"anchor\"></a></h1>\n",
+            ),
             ("<div>raw</div>\n", "<div>raw</div>\n"),
-            ("文字\n---\n", "<h2>文字</h2>\n"),
+            (
+                "文字\n---\n",
+                "<h2 id=\"文字\">文字<a href=\"#文字\" aria-label=\"Link to heading '文字'\" data-heading-content=\"文字\" class=\"anchor\"></a></h2>\n",
+            ),
             ("中文*强调*中文\n", "<p>中文<em>强调</em>中文</p>\n"),
             ("2*3*4\n", "<p>2<em>3</em>4</p>\n"),
         ];

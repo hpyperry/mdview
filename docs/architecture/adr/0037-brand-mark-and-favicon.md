@@ -1,4 +1,4 @@
-# ADR 0037：品牌标记与 favicon
+品牌标记与 favicon
 
 - Status: accepted
 - Date: 2026-11-11

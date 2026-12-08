@@ -1,7 +1,7 @@
 # 功能矩阵
 
-**适用版本**：mdview 2.6.0
-**最后核对**：2026-11-11
+**适用版本**：mdview 3.0.0
+**最后核对**：2026-12-08
 **用途**：后续需求、回归测试和 agent 验收都从这里取编号；新增功能追加编号，不重排旧编号。
 
 状态说明：
@@ -42,14 +42,14 @@
 
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
-| F-17 | CommonMark + GFM | 标题、段落、列表、引用、代码、表格、删除线、自动链接 | `render_compat`、`golden` | ✅ 自动 |
+| F-17 | comrak 语义 | 标题、段落、列表、引用、代码、表格、删除线、自动链接；语义以 comrak 为准，不再逐字节对齐 VS Code | `render_compat`、`golden`、ADR 0040 | ✅ 自动 |
 | F-18 | VS Code 语义基准 | 核心语义与代码结构与 VS Code 1.142 对齐；accepted deviations 有记录 | `render_compat`、`golden`、ADR 0005/0007 | ✅ 自动 |
 | F-19 | 裸 HTML 透传 | 不转义；由 Trust + CSP 约束 | `render_compat`、CSP/浏览器检查 | ✅ 自动 |
 | F-20 | 相对目标重写 | 切 `?`/`#` → 解码两次 → 相对解析 → 编码一次 | `render_compat` URL 用例 | ✅ 自动 |
 | F-21 | 协议白名单 | 拒绝 `javascript:`/`vbscript:`/`file:`/非法 `data:`/`vscode:`；`data:image/*;…` 放行 | `render_compat` 安全用例 | ✅ 自动 |
-| F-22 | comrak 硬边角 | linkify、引用定义、front matter、URL/alt 的 accepted deviations | `render_compat`、golden、ADR 0007 | ✅ 自动 |
-| F-23 | 表格对齐 | 输出 `style="text-align:…"`，不使用 `align=` | `render_compat` | ✅ 自动 |
-| F-24 | 标题与任务列表 | 不生成标题 `id`；任务列表按字面量显示 | `render_compat`、golden | ✅ 自动 |
+| F-22 | comrak 扩展集 | footnotes、alerts、description lists、shortcodes、highlight/insert/spoiler、上下标；输出结构由 comrak 决定 | `render_compat`、golden、浏览器探针 | ✅ 自动 |
+| F-23 | 表格对齐与描边 | 输出 `style="text-align:…"`，不使用 `align=`；单元格四边 `1px solid var(--border)`，表头浅底、下边框加深 | `render_compat`、浏览器探针 | ✅ 自动 |
+| F-24 | 标题与任务列表 | 标题生成 `id` 与锚点（`[x](#标题)` 可跳转），TOC 复用标题 id；任务列表渲染只读 checkbox（`disabled`，保留 `checked`），条目去掉项目符号 | `render_compat`、golden、浏览器探针 | ✅ 自动 |
 | F-25 | 图片放大包裹 | 非链接图片包 `<a class="zoom">`；徽章不嵌套；`<dialog>.showModal` 不可用时放行图片链接、直接打开原图 | `render_compat`、浏览器探针；[视觉验收](../testing/reports/browser-report-2026-11-11-capability-fallbacks.md) | ✅ 自动 |
 | F-26 | 渲染缓存 | 以 `(path, mtime, size)` 失效 | 服务端单测 | ✅ 自动 |
 | F-27 | 渲染行定位数据 | 服务端按需输出 `data-sourcepos`；默认渲染不带 | render 单测、浏览器行定位 | ✅ 自动 |
@@ -67,6 +67,12 @@
 | F-34 | 源码行定位 | 分块源码跳到目标行并高亮；小源码只跳到锚点，没有目标行高亮 | 黑盒、浏览器探针、视觉 | ◐ 部分 |
 | F-101 | 大源码高亮调度 | 大源码仍按 500 行分块、可见块懒高亮；每轮 `requestIdleCallback` 只高亮一个块，快速滚过时跳过已离开视口的排队块；单块 >256KB 关闭高亮；滚动阶段不产生多块叠加的长任务 | 浏览器探针、CDP 长任务对比；[复测文档](../../tests/fixtures/large-source-highlight/README.md) · [测试报告](../testing/reports/test-report-2026-11-07-large-source-highlight.md) | ✅ 自动 |
 | F-102 | 资源按需加载与压缩 | 源码页/含代码文档才加载 highlight.js 与 highlight.css；文本响应 gzip/br、二进制不压缩并带 Vary；vendor CSS 构建时 minify；旧外壳 CSS 清理；meta description | 黑盒、浏览器探针、Lighthouse；[复测文档](../../tests/fixtures/performance/README.md) · [测试报告](../testing/reports/test-report-2026-11-11-performance.md) | ✅ 自动 |
+| F-106 | 非文档页无阴影与源码行号 | `source`/`dir`/`search`/`other` 的 `.content-card` 去掉投影只留描边；源码行号 12px、行高与代码统一 21px、等宽右对齐、无分隔线、`position: sticky; left: 0` 横向滚动时固定；行号是 `<pre>`，需显式 `border: 0` 抵消 `markdown.css` 的全局 `pre` 边框 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
+| F-107 | 源码页 minimap | 源码页右侧 120px canvas 缩略图（`--minimap-width` 默认 120px、`--minimap-gap` 默认 8px，从页头下方开始）：proportional 模式，2px/行、1px/字符、最多 120 列，按真实字符绘制并读取高亮后的语法色；只绘制可视窗口，长文件按 1024 行分块缓存；slider 高度=可视行数×2，悬停/滚动时显示，点击/拖动/滚轮定位；JS 挂载时隐藏原生滚动条，在正文区右侧（页头下方、缩略图右侧）绘制 10px 自定义滚动条，默认隐藏、悬停/滚动时显示，可拖动/滚轮；no-JS 保留原生滚动条；缩略图距主岛底边 8px 且不越过圆角；主题与外观风格切换重绘；页内查找框与回顶按钮在缩略图左侧留 14px；<900px 隐藏；只在源码页挂 `minimap` 岛 | 浏览器探针；[复测文档](../../tests/fixtures/source-minimap/README.md) · [源码页夹具](../../tests/fixtures/source-page-style/README.md) · [视觉验收](../testing/reports/browser-report-2026-12-08-source-minimap-vscode.md) | ✅ 自动 |
+| F-108 | 页内查找开关与保留 | 工具栏放大镜按钮切换：第一次点开、再次点收起；查询文本、结果次数在当前文件未切换时保留，重开按原查询重新高亮；Esc 与关闭按钮同样收起；切换文件后随页面重置 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
+| F-109 | Markdown 源码高亮与长行边界 | Markdown 源码按行调用 highlight.js，强调不会跨行配对；`**加粗**` 按行识别；源码内容区在缩略图左侧结束（留 8px），超长行在源码区内部横向滚动，不画到缩略图下面 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
+| F-110 | 单列正文宽度与宽表格 | <1280px 单列时正文铺满主岛，左右留白对称；宽表格在正文列内横向滚动，窄屏不被主岛裁切；≥1280px 仍居中并限制最大 1200px 阅读行 | 浏览器探针；[复测文档](../../tests/fixtures/doc-width-table/README.md) | ✅ 自动 |
+| F-111 | 主岛自定义滚动条 | JS 挂载时隐藏原生滚动条，在 `.content-card` 右边缘绘制 10px 轨道；文档页从 sticky 页头下方开始，目录/搜索页从主岛顶部内侧 8px 开始（避开圆角）；默认隐藏，悬停/滚动时显示，支持拖动与滚轮；源码页由 minimap 岛管理同款轨道；no-JS 回退原生滚动条；≤900px 不显示 | 浏览器探针；[复测文档](../../tests/fixtures/card-scrollbar/README.md) · [视觉验收](../testing/reports/browser-report-2026-12-08-card-scrollbar.md) | ✅ 自动 |
 | F-35 | 源码页操作 | 预览收在顶栏点状菜单；回到顶部、面包屑；不提供下载按钮 | 浏览器探针、视觉 | ✅ 自动 |
 
 ## E. 搜索
@@ -77,7 +83,7 @@
 | F-37 | 内容搜索 | 按检测编码解码后只扫 Markdown 文档（`.md`/`.markdown`）与文本文件；大小写不敏感 | 黑盒搜索 | ✅ 自动 |
 | F-38 | 结果分组与文案 | 按文件分组；显示“条结果”，不出现“命中/实时扫描” | 黑盒、浏览器探针 | ✅ 自动 |
 | F-39 | 文件标题行跳转 | 文件标题整行链接到文件开头；无独立“文件名命中”行 | 黑盒、浏览器探针 | ✅ 自动 |
-| F-40 | Markdown 行定位 | 内容结果跳到渲染页包含该行的最小块并高亮 | 服务端单测、`linetarget` 岛、浏览器 | ✅ 自动 |
+| F-40 | Markdown 行定位 | 内容结果跳到渲染页包含该行的最小块并高亮；目标块顶部停在 sticky 页头下方 8px；代码块语言条注入后再定位，避免页面上方增高导致偏移 | 服务端单测、`linetarget` 岛、浏览器；[复测文档](../../tests/fixtures/search-jump/README.md) · [视觉验收](../testing/reports/browser-report-2026-12-08-search-jump.md) | ✅ 自动 |
 | F-41 | 文本行定位 | 文本内容结果跳到源码页对应行 | 黑盒、浏览器探针 | ✅ 自动 |
 | F-42 | 搜索弹层与快捷键 | `/` 打开、Enter 提交、Esc 关闭、统一键帽提示 | 浏览器探针 | ✅ 自动 |
 | F-43 | 空结果/截断 | 空结果与结果过多提示使用用户语言 | 服务端单测、黑盒 | ✅ 自动 |
@@ -97,9 +103,11 @@
 | F-51 | TOC 文字大纲 | 常驻岛直接列出标题文字；1100–1279px 细轨悬停/聚焦只显示当前刻度标题浮层，完整大纲点击顶部按钮展开，不因悬停自动展开；不挤压正文 | 浏览器探针、视觉；[视觉验收](../testing/reports/browser-report-2026-11-06-shell-layout.md) | ✅ 自动 |
 | F-52 | 窄屏内联 TOC | <1100px 回到正文顶部可折叠块 | 浏览器探针 | ✅ 自动 |
 | F-53 | 代码工具条 | 语言条、复制/已复制/复制失败；`clipboard.writeText` 被拒时回退 `execCommand`；无语言不自动高亮 | 浏览器探针 | ✅ 自动 |
-| F-54 | 主题三态 | 跟随系统/浅色/深色；持久化；状态提示；写入失败仍能切换 | 浏览器探针、视觉 | ✅ 自动 |
+| F-54 | 明暗三态 | 跟随系统/浅色/深色；在「外观」浮层里三选一；持久化；状态提示；写入失败仍能切换 | 浏览器探针、视觉 | ✅ 自动 |
 | F-55 | 回到顶部 | 目录/文档/源码页有回顶按钮；常驻目录岛内回顶，细轨模式右移 46px；即时滚动，不依赖 smooth | 浏览器探针 | ✅ 自动 |
 | F-56 | 响应式布局 | 1440/1200/901–1359/≤900/390 无横向溢出；390 目录长文件名换行可读性待优化 | 浏览器探针、视觉 | ◐ 部分 |
+| F-103 | 外观预设（Xcode / 经典） | `<html data-style>` 承载风格：`xcode`（默认）与 `classic`；预设只换色板，保留主岛卡片、边框与阴影；顶栏「外观」浮层同时选风格与明暗，Esc/点击外部关闭，单选态互斥，偏好存 `mdview-style` 与 `mdview-theme`；风格作用于整站（顶栏/目录/正文/源码/搜索），每套预设写浅色 + 两份深色，`check-css-baseline.mjs` 逐项比对；深色只在 `@media screen` 生效，打印与导出取当前预设浅色；只用系统字体；代码高亮沿用 VS Code；行宽上限仍 1200px；无 JS 默认 Xcode 并隐藏按钮 | 服务端单测、浏览器探针、CSS lint；[复测文档](../../tests/fixtures/appearance-presets/README.md) · [视觉验收](../testing/reports/browser-report-2026-12-07-appearance-presets.md) | ✅ 自动 |
+| F-105 | 媒体预览岛 | 目录里的图片/视频/音频行带 `data-media`，点击弹出模态预览岛：默认是居中、圆角、半透明面板（不铺满视口，`--media-bg` 浅色约 18% / 深色约 30% 不透明度 + 10px 背景模糊，工具条透明、舞台透明，顶部 110px 渐变从工具条淡入主体），背景页面可透出；配色跟随浅色/深色主题；入场 220ms 上浮缩放（10px + `.985` 缩放，`cubic-bezier(.2,.8,.3,1)`），内容层 180ms 淡入（位移在 dialog、透明度在内容层，避免 backdrop-filter 被父级 opacity 中断），关闭 140ms 缩小淡出，遮罩 180ms 淡入；`prefers-reduced-motion` 下关闭动画；网页全屏与系统全屏瞬时切换；图片支持缩放、适应窗口、1:1、旋转、拖动、快捷键与双击切换；视频/音频用原生控件；工具条提供「网页全屏」（铺满视口）与「全屏」（Fullscreen API）两种模式，视频/音频只留这两个与关闭；Esc/键盘取消关闭把焦点还给触发行，鼠标点关闭按钮/遮罩关闭则不留下焦点框；Ctrl/Cmd/中键与下载链接仍走原字节；无 JS 时链接照常打开原文件；媒体 URL 始终返回原字节 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/media-preview/README.md) | ✅ 自动 |
 | F-57 | 打印样式 | 打印时隐藏顶栏/页头/导航/TOC/浮层/操作按钮；强制浅色、A4 页边距、代码块/表格/图片不跨页 | 浏览器探针打印媒体断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
 
 ## G. 安全与 Trust
@@ -190,9 +198,10 @@
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
 | F-94 | 引用块留白 | 底色引用块上下内边距对称（8px）；块内首/末子元素的外边距收口，列表末项也不残留空带；块后间距 16px、多段引用段间距 16px；嵌套引用同样对称 | 浏览器探针；[复测文档](../../tests/fixtures/blockquote-spacing/README.md) | ✅ 自动 |
-| F-100 | 干净顶栏与页头岛 | 顶栏最左是首页 logo 与导航、右侧搜索/主题；logo 24×24 链接 `/`；SVG/PNG favicon 走 `/_assets/favicon.*?__mdview=asset`；页面身份与操作回到内容区 sticky 页头岛；长面包屑在页头内换行；顶栏/主岛/TOC 间距 24px；源码/目录/搜索页头结构一致 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/logo-favicon/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-11-logo-favicon.md) | ✅ 自动 |
+| F-100 | 干净顶栏与页头岛 | 顶栏最左是首页 logo 与导航、右侧搜索/主题；logo 24×24 链接 `/`；SVG/PNG favicon 走 `/_assets/favicon.*?__mdview=asset`；页面身份与操作回到内容区 sticky 页头岛；长面包屑在页头内换行；顶栏/主岛/TOC 间距 24px；源码/目录/搜索页头结构一致；顶栏按钮提示浮层贴按钮右侧，窄屏不伸出视口、不撑宽页面 | 服务端单测、浏览器探针；[视觉验收](../testing/reports/browser-report-2026-11-11-logo-favicon.md) · [窄屏提示复测](../../tests/fixtures/mobile-topbar-tooltip/README.md) · [本轮报告](../testing/reports/browser-report-2026-12-08-audit-mobile-and-doc-width.md) | ✅ 自动 |
 | F-98 | 固定主岛与岛内滚动 | ≥901px 桌面端顶栏、主岛与 TOC 岛固定；`.content-card` 是唯一滚动容器，body 不滚动；纵向关闭弹性回弹（`overscroll-behavior-y: none`），横向保持 `auto` 以放行浏览器后退/前进手势；正文、目录、源码与搜索结果在岛内滚动；≤900px 保留普通文档滚动；回顶、TOC 跳转与 scroll-spy、大源码懒加载都感知滚动容器 | 浏览器探针；[复测文档](../../tests/fixtures/overscroll/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-11-overscroll.md) | ✅ 自动 |
-| F-95 | 导出图片 / PDF | 文档页导出 PNG 长图（白底、2x、超长自动降级并提示）与浏览器打印 PDF；打印样式隐藏外壳、强制浅色、分页；深色主题导出仍为浅色；下载/导出图片完成后图标变绿色对勾并禁用约 500ms 防止重复点击，随后恢复；导出过程与成功都不显示右侧状态文案；无 JS 隐藏按钮 | 浏览器探针、Rust 服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
+| F-95 | 导出图片 / PDF | 文档页导出 PNG 长图（白底、2x、超长自动降级并提示）；PDF 走浏览器打印，打印样式隐藏顶栏、岛页头、面包屑、TOC、代码条与卡片外框，只留正文；导出图片时底部显示进度条（阶段 + 百分比），完成后收起；下载/导出完成后图标变绿色对勾并禁用约 500ms，随后恢复；导出过程与成功都不显示状态文案；无 JS 隐藏按钮 | 浏览器探针、Rust 服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
+| F-104 | 单文件 HTML 导出 | 导出正文、样式、已高亮代码与图片（data URI）为单个自包含 `.html`；不依赖服务器与网络；主题跟随当前外观；只含正文，不含文件名、路径、TOC、文件信息与操作按钮；导出前剥离 `script`/`iframe`/事件属性与非图片 `data:`/`javascript:` 目标；文件内相对链接改写为绝对 URL；覆盖整站 `height:100%; overflow:hidden`，打开后可直接滚动 | 浏览器探针、服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
 
 ## 变更规则
 

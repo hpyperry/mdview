@@ -1,7 +1,7 @@
 # 新版 mdview：Rust 单文件可执行 Markdown 预览服务器
 
 **Status**: agreed（2026-10-19）
-**Branch**: `refactor/new-md-view-server`
+**Branch**: `main`（重写阶段为 `refactor/new-md-view-server`）
 **Supersedes**: 旧 Python 单文件实现（`mdview.py` / `dist/mdview.min.py`）
 
 > 2026-10-19 补充：页面外壳与阅读排版由 [ADR 0008](adr/0008-docs-shell-and-reading-typography.md)
@@ -19,8 +19,9 @@
    前端 CSS/JS 全部嵌进二进制。
 2. **静态文件服务器**：非二进制文件有预览页，所有类型都能下载；保留旧版的
    目录索引、全文搜索、源码视图、`--safe`、`--max-preview`、端口回退与 URL 契约。
-3. **Markdown 语义与代码高亮与 VS Code 一致**：以本机 VS Code 1.142.0 的预览为基准；
-   页面外壳与正文阅读排版按 ADR 0008 采用文档站风格。
+3. **Markdown 语义以 comrak 为准**（[ADR 0040](adr/0040-comrak-as-baseline.md)），
+   不再逐字节对齐 VS Code；正文视觉沿用 VS Code 的 markdown.css，页面外壳按
+   ADR 0008 采用文档站风格。
 
 ## 2. 已定决策
 
@@ -30,10 +31,10 @@
 | 依赖边界 | 允许成熟 crate；Cargo.lock 入库；运行时仍完全离线 | ADR 0004 |
 | 平台 | macOS arm64、Linux x86_64/arm64（musl 静态）、Windows x86_64（静态 CRT） | ADR 0004 |
 | 服务器契约 | 保留旧 URL/CLI；新增 Trust 与安全级别参数 | ADR 0004 / 0006 |
-| Markdown 解析器 | comrak 0.56 + 必要的安全/视觉自定义层 | [ADR 0005](adr/0005-vscode-1.142-as-oracle.md) / [ADR 0007](adr/0007-hard-edge-cases-use-comrak.md) |
-| 语义基准 | **VS Code 核心语义与代码高亮**；linkify、reference definition、front matter、URL normalization、image alt 的硬边角采用 comrak 行为；`data:image/*` 按 VS Code、`vscode:` 链接拒绝（23 条 comrak + 2 条服务器偏差 = 25 条 accepted） | ADR 0005 / 0007 |
-| 视觉基准 | 文档站外壳 + 780/16/1.7 阅读排版；代码高亮继续用 VS Code CSS/配色，主题三态 | ADR 0008 |
-| 代码高亮 | 内嵌完整 highlight.js，浏览器端；与 VS Code 预览同一套 CSS | ADR 0005 |
+| Markdown 解析器 | comrak 0.56 + 必要的安全/视觉自定义层 | [ADR 0040](adr/0040-comrak-as-baseline.md) |
+| 语义基准 | **comrak 行为**；扩展集含表格、任务列表、脚注、提示块、定义列表、emoji、上下标、高亮/插入/剧透、数学标记与标题 id；`data:image/*` 放行、`vscode:` 链接拒绝 | ADR 0040 |
+| 视觉基准 | 文档站外壳 + 最多 1200px 阅读行、16px、1.7 行高；两套外观预设（Xcode / 经典）× 三态明暗；代码高亮继续用 VS Code CSS/配色 | ADR 0008 / [0028](adr/0028-full-width-shell-and-toc-split.md) / [0039](adr/0039-appearance-presets.md) |
+| 代码高亮 | 内嵌完整 highlight.js，浏览器端；沿用 VS Code 的 highlight.css | ADR 0038 |
 | 裸 HTML | 始终透传；靠 Trust + CSP 约束 | [ADR 0006](adr/0006-html-trust-and-csp.md) |
 | Trust | 启动时按根目录询问；存用户配置目录；未信任时每次打开 `.md` 都拦 | ADR 0006 |
 | 安全级别 | 完整复刻 VS Code 4 档（0/3/1/2），默认 Strict | ADR 0006 |
@@ -50,7 +51,7 @@ mdview --root docs --host 127.0.0.1
 - 一个可执行文件，内部嵌入 Markdown 渲染器、CSS、highlight.js、页面脚本。
 - 默认 `127.0.0.1:8000`（只监听本机）、根为当前目录；局域网访问需显式 `--host 0.0.0.0`。
 - 运行时零网络请求：页面只请求本站 `/_assets/…?__mdview=asset`，不访问 CDN。
-- `--version` 输出 `mdview 2.6.0`。
+- `--version` 输出 `mdview 3.0.0`。
 
 ## 4. 技术栈
 
@@ -58,8 +59,8 @@ mdview --root docs --host 127.0.0.1
 |---|---|
 | HTTP | axum 0.8 + tokio 1 |
 | CLI | clap 4 |
-| Markdown | comrak 0.56（关闭 syntect/tasklist 等不需要的扩展） |
-| front matter | comrak 扩展消费/省略（ADR 0007），不渲染 YAML 表格 |
+| Markdown | comrak 0.56（无 syntect；扩展集见 [ADR 0040](adr/0040-comrak-as-baseline.md)） |
+| front matter | comrak 扩展消费/省略（ADR 0040），不渲染 YAML 表格 |
 | 配置/Trust | `directories` + serde + TOML |
 | 文件遍历/搜索 | `walkdir` + 标准库；搜索行为与旧版一致 |
 | 前端高亮 | 完整 highlight.js 浏览器 bundle（构建期生成并入库） |
@@ -115,28 +116,20 @@ CLI：
 
 ## 6. Markdown 渲染
 
-### 6.1 语义基准：VS Code 核心 + comrak 硬边角
+### 6.1 语义基准：comrak
 
-以 VS Code 1.142.0 内置的 markdown-it 14.3.2 作为核心语义的对照基准，已实测：
+以 comrak 0.56 的解析与输出为准（[ADR 0040](adr/0040-comrak-as-baseline.md)），
+不再逐字节对照 VS Code 的 markdown-it：
 
-- `中文*强调*中文` → `<em>`（CJK 强调本来就能生效，旧 README 的解释有误）。
-- `2*3*4` → `2<em>3</em>4`；`a*b*c` → `a<em>b</em>c`。
-- `文字` + `---` → `<h2>`（Setext），不再只当分隔线。
-- 裸 URL 后的全角 `。，、；：！？` 与 U+3000 空格**属于句子**，不再吞进链接；
-  URL 路径里的汉字（`/wiki/中文条目`）仍然保留。
-- 任务列表 `- [x]` **不渲染勾选框**，按字面文本。
-- 标题**不自动生成 `id`**；`[x](#标题)` 不会滚动到标题。
-- 脚注、定义列表、数学、Mermaid、emoji shortcode 不支持。
+- 强调、Setext、引用定义、front matter、URL 与 alt 全部采用 comrak 行为。
+- 裸 URL 自动链接；`www.` 会链接，全角标点与实体边界跟随 comrak。
+- 任务列表渲染只读复选框；标题生成 `id` 与锚点，`[x](#标题)` 可跳转。
+- 脚注、提示块、定义列表、emoji shortcode、上下标、高亮/插入/剧透可用；
+  数学只输出标记，不做公式排版。
 - 裸 HTML 透传（安全模型见 §7）。
 
-**硬边角采用 comrak 行为**（[ADR 0007](adr/0007-hard-edge-cases-use-comrak.md)）：
-
-- Linkify：comrak autolink；`www.` 会链接，实体/冒号/邮箱边界跟随 comrak。
-- Reference definition：comrak 解析；被拒协议定义移除；尖括号定义仅在文件末尾无换行时可能留下字面 HTML。
-- Front matter：comrak 扩展消费/省略；不渲染 VS Code 的 `frontmatter` 表格。
-- URL normalization、图像 alt：comrak 默认（`escape_href` / Plain alt）。
-- 这些是 **23 条 comrak accepted deviations**；另有 2 条 `vscode:` 链接服务器偏差，
-  合计 25 条 accepted，不追求与 markdown-it 逐字节一致。
+URL 重写与协议白名单仍是本站自己的契约，不受语义基准影响：
+双次解码、根相对输出、`data:image/*` 放行、`vscode:` 拒绝。
 
 ### 6.2 目标与协议
 
@@ -154,13 +147,12 @@ CLI：
     处理器，是服务器偏差）；
   - 裸 HTML 不经过这条校验，由 CSP 约束。
 - 裸 URL 自动链接采用 comrak autolink：`https://…` 与裸邮箱会链接；
-  `www.example.com` **会**链接（与 VS Code 不同，accepted）；
-  实体/冒号/病态邮箱边界跟随 comrak（ADR 0007）。
+  `www.example.com` **会**链接；实体/冒号/病态邮箱边界跟随 comrak（ADR 0040）。
 
-### 6.3 comrak 需要补齐的地方
+### 6.3 comrak 之外的自定义层
 
-P0 差分（[报告](../research/comrak-vs-markdown-it.md)）确认 comrak 的核心解析可用。
-按 [ADR 0007](adr/0007-hard-edge-cases-use-comrak.md)，以下工作保留为自定义层：
+语义与扩展由 comrak 决定（[ADR 0040](adr/0040-comrak-as-baseline.md)），
+以下仍是本站自己实现的部分：
 
 1. **Link/image 协议校验**：自定义 `validateLink`（§6.2）：拒 `javascript:`/
    `vbscript:`/`file:`/非法 `data:`；放行任意 `data:image/*;…`（链接与图片位置）；
@@ -172,16 +164,16 @@ P0 差分（[报告](../research/comrak-vs-markdown-it.md)）确认 comrak 的�
 3. **表格对齐**：单元格输出 `style="text-align:…"`，不是 `align="…"`。
 4. **代码块**：输出 `<pre><code class="language-…">`，不在服务端高亮；
    `~~x~~` 输出 `<s>`（不是 `<del>`）。
-5. **任务列表/标题 id**：tasklist 扩展关闭；标题不生成 `id`。
+5. **任务列表/标题 id**：tasklist 扩展开启，输出只读复选框；标题由
+   `header_id_prefix` 生成 `id` 与锚点。
 6. **Raw HTML**：`render.unsafe = true`，由 Trust/CSP 约束。
 7. **Front matter**：启用 comrak 的 `front_matter_delimiter = Some("---")`，
    消费/省略该块；不渲染 VS Code 表格。
 8. **Linkify / reference definition / URL normalization / image alt**：直接使用
-   comrak 行为；23 条 comrak accepted deviations 见 ADR 0007。
+   comrak 行为，不再单列 deviation。
 
-P0 的 28 条差异中：**25 条 accepted**（linkify 6、reference 6、front matter 10、
-alt 1、vscode 链接 2），**3 条表格对齐仍需自定义**；`<s>` 与协议校验已在探针/设计中处理。
-P2 的 golden 仍要覆盖这 28 条，但期望值按 comrak/服务器行为固定为 accepted。
+历史 P0 差分（[报告](../research/comrak-vs-markdown-it.md)）保留作证据；
+当前验收以 `tests/golden/` 的 comrak 快照与 `render_compat` 的行为断言为准。
 
 ### 6.4 视觉
 
@@ -190,7 +182,7 @@ P2 的 golden 仍要覆盖这 28 条，但期望值按 comrak/服务器行为固
 - `prefers-color-scheme` 自动切换；无 JS 时默认亮色，内容仍可读。
 - 页面内容包在 `.markdown-body` 中；服务端 chrome（面包屑、下载、回到顶部）
   用独立 class，不复用 Markdown 内容选择器。
-- 代码块使用 VS Code 的复制按钮外观；不再保留旧版的“语言条 + 代码区”两段式。
+- 代码块由服务端输出 `<pre><code class="language-…">`，不在服务端着色；语言条与复制按钮由前端岛生成，外观沿用 VS Code。
 - 图片放大、回到顶部、下载按钮是本服务器的附加功能，不属于 VS Code 预览；
   它们不改变 Markdown 内容语义，但会改变图片外层的 DOM（`<a class="zoom">`）。
 
@@ -286,12 +278,11 @@ security_level = 0
 
 1. **Rust 单元/集成测试**：URL 重写、协议校验、表格对齐、源码页、
    trust/CSP、路径夹紧、MIME 判定。
-2. **Golden 差分**：Node 22 + `markdown-it@14.3.2` + VS Code 的 `validateLink`
-   覆盖逻辑生成对照 HTML；Rust 渲染器对比。ADR 0007 的 23 条 comrak accepted
-   deviations + 2 条 vscode 链接服务器偏差固定为期望值；3 条表格对齐按 VS Code
-   行为修。允许忽略纯空白与 VS Code 私有属性；accepted deviations 必须有夹具，
-   不能沉默。golden 入库。
-3. **移植旧测试**：217 项渲染断言逐条审阅，冲突处按 ADR 0005/0007 改期望；
+2. **Golden 快照**：`tests/golden/` 把固定语料的 comrak 输出冻结成期望文件，
+   扩展或升级 comrak 后整组重生；差异即变更内容，必须随 ADR 一起评审。
+   P0 阶段的 markdown-it 对照探针（`tools/spike/`）保留作历史证据，不再是验收基准。
+3. **行为套件**：`tests/render_compat.rs` 保留安全、URL 重写、图片包裹、表格对齐
+   与自动链接边界等契约，不再承担“与 VS Code 逐字节一致”的职责；
    345 项 HTTP 断言改为跑新二进制，并补 Trust/CSP/源码页/资产断言。
 4. **安全测试**：`javascript:`/`vbscript:`/`file:`/非法 `data:` 拒绝；
    任意 `data:image/*;` 在链接与图片位置放行；`vscode:`/`vscode-insiders:` 拒绝；
@@ -317,17 +308,16 @@ security_level = 0
 
 - `desk%2520top.jpg` 这类相对链接不可达。
 - `2*3*4` 会被强调；`文字` + `---` 会变成二级标题。
-- 任务列表没有勾选框；标题没有自动 `id`，页内锚点失效。
+- 任务列表渲染只读复选框；标题自动生成 `id`，`[x](#标题)` 可以跳转。
 - 裸 HTML 会渲染；安全性由 Trust/CSP 承担，级别 2 可执行文档脚本。
 - 非 md 文本的普通 URL 从 `text/plain` 变成 HTML 查看页；原文用 `?download=1`。
 - 二进制体积显著大于 Python 单文件；构建需要 crates.io。
 - 旧的“零第三方依赖”身份结束；运行时离线与单文件交付保持不变。
-- **Linkify 用 comrak**：`www.example.com` 会被链接；实体分号、尾部冒号、
-  病态邮箱边界的文本范围与 VS Code 不同（accepted，ADR 0007）。
+- **Linkify 用 comrak**：`www.example.com` 会被 链接；实体分号、尾部冒号、
+  病态邮箱边界由 comrak 决定（ADR 0040）。
 - **Reference definition 用 comrak**：被拒协议的整条定义会被移除；尖括号目标
-  （`[r]: <a b.md>`）可能以字面/畸形 raw HTML 留下（accepted）。
-- **Front matter 用 comrak 扩展**：合法块被消费/省略，不显示 VS Code 表格；
-  空 `---\n---` 不被消费（accepted）。
+  （`[r]: <a b.md>`）可能以字面/畸形 raw HTML 留下。
+- **Front matter 用 comrak 扩展**：合法块被消费/省略；空 `---\n---` 不被消费。
 - **URL normalization / 图像 alt 用 comrak**：`href` 的 percent/Unicode 边角与
   markdown-it 可能不同；alt 保留解码后的实体字符（accepted）。
 - **安全例外**：行内链接/图片的 `validateLink` 仍是自定义层，不能交给

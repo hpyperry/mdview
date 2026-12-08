@@ -1,6 +1,8 @@
 # 顶栏文件名、缝隙面包屑与主岛功能区
 
-**Status**: accepted（2026-11-07）
+- Status: accepted
+- Date: 2026-11-07
+
 **Supersedes**: [0033](0033-clean-topbar-page-head.md) 的布局部分
 
 ## 背景

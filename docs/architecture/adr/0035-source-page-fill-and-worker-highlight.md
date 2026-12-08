@@ -1,6 +1,7 @@
 # 源码页铺满主岛与大块高亮 Worker
 
-**Status**: accepted（2026-11-07）
+- Status: accepted
+- Date: 2026-11-07
 
 ## 背景
 

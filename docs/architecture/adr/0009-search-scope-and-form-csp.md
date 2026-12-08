@@ -1,9 +1,7 @@
 # 搜索：放行同源表单、覆盖文本文件、文档优先
 
-**Status**: accepted（2026-10-19）；CSP `connect-src` 由
-[ADR 0013](0013-full-site-navigation-island.md) 为 `/_nav` 恢复为 `'self'`；
-搜索结果条目于 2026-10-20 改为整行链接，Markdown 行定位见
-[ADR 0014](0014-markdown-line-target.md)
+- Status: accepted；CSP `connect-src` 由 [ADR 0013](0013-full-site-navigation-island.md) 为 `/_nav` 恢复为 `'self'`；搜索结果条目于 2026-10-20 改为整行链接，Markdown 行定位见 [ADR 0014](0014-markdown-line-target.md)
+- Date: 2026-10-19
 
 用户反馈页面里的搜索“无法使用”。复现结果是服务端搜索正常，但 CSP 的
 `form-action 'none'` 让浏览器拒绝提交搜索表单；同时搜索只扫 `.md`，结果一律跳到

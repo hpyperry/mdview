@@ -222,7 +222,7 @@ chk "源码页文件信息" "$SRC" 'class="island-meta"'
 chk "源码页行锚点" "$SRC" 'id="L1"'
 chk "源码页内容" "$SRC" "hello"
 chk "源码页有下载入口" "$SRC" "?download=1"
-chk "源码页岛清单" "$SRC" 'data-islands="theme nav search islandhead more totop filetools source"' 
+chk "源码页岛清单" "$SRC" 'data-islands="appearance nav search islandhead more totop filetools source minimap"' 
 nchk "源码页不挂 TOC 岛" "$SRC" ' totop toc'
 
 BIG="$(curl -s "$BASE/big.txt")"
@@ -236,17 +236,18 @@ nchk "大源码不截断" "$BIG" '前 1000 行'
 nchk "大源码无 text 通道" "$BIG" '?text=1'
 
 RENDER="$(curl -s "$BASE/a.md")"
-chk "文档岛清单" "$RENDER" 'data-islands="theme nav search islandhead more totop filetools toc linetarget code zoom export"' 
+chk "文档岛清单" "$RENDER" 'data-islands="appearance nav search islandhead more totop scrollbar filetools toc code linetarget media export"' 
 nchk "文档不挂 source 岛" "$RENDER" ' source"'
 chk "渲染页行定位数据" "$RENDER" 'data-sourcepos='
-chk "Markdown 标题" "$RENDER" ">Hello</h1>"
+chk "Markdown 标题" "$RENDER" '<h1 id="hello"'
 chk "Markdown 粗体" "$RENDER" ">bold</strong>"
 chk "Markdown 删除线" "$RENDER" "<s>del</s>"
-chk "任务列表字面量" "$RENDER" "[x] task"
+chk "任务列表复选框" "$RENDER" 'class="task-list-item-checkbox" checked=""'
+chk "任务列表文本不带标记" "$RENDER" "> task"
 chk "裸 HTML 透传" "$RENDER" '<div id="raw">raw</div>'
 chk "表格 style 对齐" "$RENDER" 'style="text-align:left"'
 nchk "没有 align 属性" "$RENDER" ' align="left"'
-nchk "标题没有 id" "$RENDER" '<h1 id='
+chk "标题带 id 与锚点" "$RENDER" 'class="anchor"'
 
 RAW="$(curl -s "$BASE/a.md?raw=1")"
 chk "raw 原文" "$RAW" "# Hello"
@@ -270,7 +271,7 @@ chk "下载原始字节" "$(cat "$TMP/dl.md")" "# Hello"
 chk "文本下载" "$(curl -s "$BASE/b.txt?download=1")" "hello"
 
 SEARCH="$(curl -s --get --data-urlencode 'q=needle' "$BASE/search?__mdview=search")"
-chk "搜索页岛清单" "$SEARCH" 'data-islands="theme nav search totop"'
+chk "搜索页岛清单" "$SEARCH" 'data-islands="appearance nav search totop scrollbar"'
 NAVJSON="$(curl -s "$BASE/_nav?__mdview=nav")"
 chk "导航 JSON" "$NAVJSON" '"type":"dir"'
 chk "导航含文件" "$NAVJSON" '"name":"a.md"'
@@ -388,7 +389,7 @@ chk "懒加载目录名解码" "$(curl -s "$BASE/_nav?__mdview=nav&dir=my%20dir"
 
 # Markdown extension scope: .md/.markdown render; .mdx stays source.
 chk ".markdown 渲染" "$(curl -s "$BASE/a.markdown")" 'class="markdown-body"'
-chk ".markdown 内容" "$(curl -s "$BASE/a.markdown")" ">Markdown Ext</h1>"
+chk ".markdown 内容" "$(curl -s "$BASE/a.markdown")" '<h1 id="markdown-ext"'
 chk ".mdx 源码页" "$(curl -s "$BASE/a.mdx")" 'class="source-wrap"'
 chk ".mdx 标签" "$(curl -s "$BASE/a.mdx")" ">MDX<"
 chk ".markdown 搜索内容" "$(curl -s "$BASE/search?__mdview=search&q=markdownneedle")" 'href="/a.markdown#L3"'
@@ -506,7 +507,7 @@ chk "--no-search 关闭路由" "$(code "$NOS/search?__mdview=search&q=x")" "404"
 chk "--no-search 同名文件仍可取" "$(code "$NOS/search")" "200"
 NOS_HTML="$(curl -s "$NOS/")"
 nchk "--no-search 无搜索入口" "$NOS_HTML" 'id="search-open"'
-chk "--no-search 岛清单省略 search" "$NOS_HTML" 'data-islands="theme nav dirrows dirzip more totop"' 
+chk "--no-search 岛清单省略 search" "$NOS_HTML" 'data-islands="appearance nav dirrows dirzip media more totop scrollbar"' 
 
 echo "== max-preview server =="
 MP="$TMP/maxprev"
@@ -552,7 +553,7 @@ chk "Trust 页面文案" "$PAGE" "此目录尚未受信任"
 TOKEN="$(printf '%s' "$PAGE" | grep -oE 'open=[a-f0-9]+' | head -1 | cut -d= -f2)"
 [ -n "$TOKEN" ] || { echo "no token"; exit 2; }
 OPENED="$(curl -s "$UNTRUST/a.md?open=$TOKEN")"
-chk "一次性令牌打开" "$OPENED" ">Hello</h1>"
+chk "一次性令牌打开" "$OPENED" '<h1 id="hello"'
 REUSED="$(curl -s "$UNTRUST/a.md?open=$TOKEN")"
 chk "令牌复用再次拦截" "$REUSED" "仍要打开"
 chk "raw 绕过拦截" "$(curl -s "$UNTRUST/a.md?raw=1")" "<h1>a.md</h1>"

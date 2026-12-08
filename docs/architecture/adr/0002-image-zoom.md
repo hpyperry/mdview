@@ -1,6 +1,7 @@
 # 图片放大：手写遮罩，不引入 lightbox
 
-**Status**: accepted
+- Status: accepted
+- Date: 2026-10-20
 
 正文图片一律由服务端包一层**包裹链接** `<a class="zoom" href="原图">`：没有 JS 时
 点它直接打开原图，有 JS 时那段内联脚本接管点击，弹出运行时创建的单例 `<dialog>`

@@ -1,7 +1,7 @@
 # 开发构建体积：debug = 1 与清理纪律
 
-**Status**: accepted（2026-10-31）。约束 dev profile 与本地构建卫生；操作细节见
-[构建产物与磁盘占用](../../guides/build-hygiene.md)。
+- Status: accepted；约束 dev profile 与本地构建卫生；操作细节见 [构建产物与磁盘占用](../../guides/build-hygiene.md)。
+- Date: 2026-10-31
 
 ## 背景
 

@@ -1,6 +1,7 @@
 # 内部 URL 用查询参数消歧，真实文件优先
 
-**Status**: accepted（2026-10-21）
+- Status: accepted
+- Date: 2026-10-21
 
 `/search`、`/_nav`、`/_assets/*` 既是 mdview 的内部页面/接口/资产地址，也可能是
 服务根里的真实文件或目录。保留路径会让同名文件永远无法通过自然 URL 打开；

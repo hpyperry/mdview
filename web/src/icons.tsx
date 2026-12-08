@@ -13,7 +13,12 @@ type IconName =
   | 'file'
   | 'file-text'
   | 'image'
-  | 'rotate-cw';
+  | 'rotate-cw'
+  | 'plus'
+  | 'minus'
+  | 'fit'
+  | 'expand'
+  | 'audio';
 
 const paths: Record<IconName, JSX.Element> = {
   list: (
@@ -74,6 +79,26 @@ const paths: Record<IconName, JSX.Element> = {
     <>
       <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
       <path d="M21 3v5h-5" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  fit: (
+    <>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    </>
+  ),
+  expand: (
+    <>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      <path d="M9 9 4 4M15 9l5-5M9 15l-5 5M15 15l5 5" />
+    </>
+  ),
+  audio: (
+    <>
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
     </>
   ),
 };

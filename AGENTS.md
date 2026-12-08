@@ -30,8 +30,8 @@ bash tests/run-all.sh
 [`docs/guides/build-hygiene.md`](docs/guides/build-hygiene.md)，取舍见
 [ADR 0023](docs/architecture/adr/0023-dev-build-artifact-size.md)。
 
-必须全绿：`cargo test`（101 单元 + 137 渲染兼容 + 27 golden）、309 项黑盒 HTTP、
-9 项 pty 信任测试、367 项 headless Chrome 验收、4 项源码页性能预算。
+必须全绿：`cargo test`（101 单元 + 137 渲染兼容 + 32 golden）、310 项黑盒 HTTP、
+9 项 pty 信任测试、470 项 headless Chrome 验收、4 项源码页性能预算。
 
 ## 协作流程
 
@@ -81,7 +81,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 
 按优先级读：
 
-1. `docs/architecture/adr/0005-vscode-1.142-as-oracle.md`：Markdown 语义、代码高亮与渲染结构对齐 VS Code；
+1. `docs/architecture/adr/0040-comrak-as-baseline.md`：Markdown 语义以 comrak 为准，扩展集与标题 id 的口径；
 2. `docs/architecture/adr/0007-hard-edge-cases-use-comrak.md`：linkify / 引用定义 / front matter /
    URL 与 alt 的 accepted deviations；
 3. `docs/architecture/adr/0006-html-trust-and-csp.md`：裸 HTML 透传与 Trust/CSP；
@@ -98,8 +98,8 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
    `docs/archive/rust-rewrite/execution-plan.md`；
 5. `docs/research/comrak-vs-markdown-it.md`：P0 差分证据。
 
-**不要“顺手修”记录在案的取舍。** 典型：标题无 id、任务列表字面量、`www.` 链接化、
-字面 `%xx` 文件名不可达。它们都有 ADR/测试钉着。
+**不要“顺手修”记录在案的取舍。** 典型：`www.` 链接化、字面 `%xx` 文件名
+不可达。它们都有 ADR/测试钉着。
 
 ## 代码地图
 
@@ -139,7 +139,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
    `render_cache_invalidates_on_mtime_and_size` 仍绿。
 5. **服务端不生成高亮 HTML**：只输出 `language-…` 类名，highlight.js 在浏览器执行；
    语言条、复制按钮、TOC 由 `web/src/` 的 island 运行时生成，服务端 Markdown 输出
-   不得添加标题 id。
+   不得为了排版自行改写标题内容；标题 id 与锚点由 comrak 生成。
 
    外壳布局约束：`.app` 不设最大宽度、只保留 16px 外边距，顶栏与主岛铺满视口；
    顶栏 sticky `top:12`；正文始终是主网格。**≥1280px** 的 Markdown 页：主岛左边缘
@@ -179,7 +179,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
    里（长属性 95/98 才支持，86–97 要回退全量渲染）；`replaceChildren` 要有
    `textContent` + `appendChild` 回退。不要恢复服务端截断、`?text=1`
    文本通道、`connect-src` 或 highlightAuto；无 JS 必须仍能读全文。
-9. **岛屿边界**：10 个岛（theme/nav/search/totop/toc/linetarget/code/zoom/source/export）
+9. **岛屿边界**：12 个岛（appearance/nav/search/totop/scrollbar/toc/linetarget/code/media/source/minimap/export）
    由 `body[data-islands]` 清单控制；岛只接管自己的控制区，服务端 HTML 是权威。
    新增交互先判断是否能归入现有岛，不要回到一个全局 DOMContentLoaded 初始化器。
 10. **全站导航（分层预载）**：`/_nav?__mdview=nav` 只预载根 + 三层目录；第 3 层目录是
@@ -249,8 +249,9 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 23. **CSS 基线是 Chromium 88**：`web/src/styles/` 与 `assets/*.css` 不得使用
     `light-dark()`、`color-mix()`、现代颜色函数、`:has`、`@container`、CSS 嵌套、
     `dvh` 等基线外语法（`inset`/`aspect-ratio`/`:is`/`:where` 在 88 上可用）。
-    色板是静态双色板（`:root` 浅色 + `prefers-color-scheme` 与 `[data-theme="dark"]`
-    两份深色，必须逐项一致），半透明层次用
+    色板按风格预设各写一套（`:root` Xcode 浅色 + `[data-style="classic"]` 经典浅色），
+    每套另有 `prefers-color-scheme` 与 `[data-theme="dark"]` 两份深色，必须逐项一致；
+    深色只在 `@media screen` 生效，半透明层次用
     `--topbar-bg`/`--surface-translucent`/`--accent-wash`/`--hover`。
     改样式后跑 `node tests/check-css-baseline.mjs`（已接入 `run-all.sh`）；详见
     [ADR 0024](docs/architecture/adr/0024-browser-baseline-chromium-88.md)。旧内核
@@ -273,15 +274,17 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | 搜索范围/结果/分批 | `search_files`（cursor 批次）/ `render_search` / `search.ts` 追加；正文按检测编码解码后只扫文本文件 |
 | 目录行列对齐 | `list_dir` 的五列模板 + `web/src/styles/app.css` 的 `.dir-row` grid |
 | 搜索结果行定位 | `render_markdown_with_sourcepos` + `web/src/islands/linetarget.ts` |
+| 外观预设 / 明暗浮层 | `web/src/islands/appearance.ts` + `app.css` 的 `[data-style]` 色板 + `html_page` 的 `data-style` 与浮层标记 |
 | 顶栏文件名 / 缝隙面包屑 / 主岛功能区 | `html_page`、`PageHead`、`island_head_html` + `app.css` 的 `.topbar-title`/`.gap-crumb`/`.island-head` |
 | 搜索页页头 / 错误页 | `PageHead`/`PageMeta`/`PageAction` + `app.css` 的 `.page-head` |
 | 文件查找 / 复制 | `web/src/islands/filetools.ts` + `.find-panel` |
+| 主岛自定义滚动条 | `web/src/islands/cardscroll.ts`；源码页在 `minimap.ts` 内管理同款轨道 |
 | 大块语法高亮 Worker | `web/build.mjs` 生成 `hlworker.js` + `web/src/worker-highlight.ts` |
 | 文件夹打包下载 | `src/server.rs` 的 `directory_zip`/`build_dir_zip` + `web/src/islands/dirzip.ts` |
 | 顶部栏/导航/页面 chrome/内容面 | `html_page`、`crumbs_html`、`nav.tsx` |
 | TOC 常驻岛/细轨/返回顶部 | `web/src/islands/toc.tsx` + `app.css` 的 `.toc-island`/`.toc-tip`/`.totop` 媒体查询 |
-| TOC/行定位/代码条/主题/导航/大源码分块 | `web/src/islands/*` |
-| 导出图片 / 打印 PDF | `web/src/islands/export.ts` + `web/src/styles/app.css` 的 `@media print` + 文档页工具栏 |
+| TOC/行定位/代码条/主题/导航/大源码分块/媒体预览 | `web/src/islands/*` |
+| 导出图片 / PDF / HTML | `web/src/islands/export.ts` + `web/src/styles/app.css` 的 `@media print` + 文档页工具栏；PDF 走浏览器打印 |
 | 岛屿清单/水合策略 | `src/server.rs` 的 `data-islands` + `web/src/app.ts` |
 | 全站导航树/接口 | `src/server.rs` 的 `/_nav?__mdview=nav`、`nav_payload`/`nav_dir_payload` + `web/src/islands/nav.tsx` |
 | 内部 URL/搜索/资产路由 | `internal_marker` + `search`/`nav`/`asset_or_file`；表单用隐藏 `__mdview` 字段 |
@@ -335,7 +338,8 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 - **客户端代码在 `web/src/`**：不要再改/恢复 `assets/mdview.js`；改完先
   `npm --prefix web run typecheck`，`cargo build` 会自动重跑 esbuild。
 - **岛清单**：`body[data-islands]` 与页面实际控制区必须一致；源码页不要挂 `toc`，
-  非文档页不要挂 `toc`/`linetarget`/`code`/`zoom`，否则会出现空岛或错误初始化。
+  非文档页不要挂 `toc`/`linetarget`/`code`，否则会出现空岛或错误初始化；目录页挂 `media` 仅供媒体行弹层。
+  `minimap` 只挂源码页，`<900px` 自动隐藏。
 - **主岛与滚动**：文档页主岛的左边缘贴外壳左侧，右边缘 = 外壳右侧 -（TOC 宽度 +
   32px），不要让主岛 + TOC 整体居中，也不要把 TOC 绝对定位到主岛表面；无标题文档
   （`.no-toc`）恢复单列。源码/目录/搜索页的卡片铺满 `.app`。
@@ -369,6 +373,11 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 - **源码页头**：H1 是文件名，不是“源码”；下方类型/大小/行数/修改时间用标签展示；
   操作只保留“预览”（HTML 源码页用“预览/源码”分段）；源码页不再提供下载按钮。
   不要恢复 `查看渲染页` 或把参数重新堆成一行纯文本。
+- **源码行号边框**：行号是 `<pre>`，`assets/markdown.css` 有全局 `pre { border: 1px }`；
+  去掉分隔线或改行号样式时必须显式 `border: 0`，否则会残留 1px 边框。
+- **Markdown 源码高亮**：`assets/highlight.min.js` 的 markdown 语法会把 `_kind` 这类
+  代码里的下划线跨几十行配成 `hljs-emphasis`，吞掉后面的 `**加粗**`。源码页对
+  Markdown 必须按行高亮（主线程与 Worker 都是），不要退回整篇 `highlightElement`。
 - **大源码回退**：`content-visibility: auto` 必须和 `contain-intrinsic-*` 一起放在
   `@supports` 里；单独使用会让 86–97 的离屏分块按 0 高度布局，滚动条与 `#L<n>` 跳。
   `source.ts` 的 `replaceChildren` 要保留回退，否则 <86 直接丢行号。

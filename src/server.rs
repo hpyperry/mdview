@@ -1662,6 +1662,17 @@ fn fetch_kind(headers: &HeaderMap, path: &Path) -> FetchKind {
     FetchKind::Navigation
 }
 
+/// 目录行里可以弹出预览岛的媒体类型。文件本身仍按原字节服务。
+fn media_kind(path: &Path) -> Option<&'static str> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    match ext.as_str() {
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "bmp" | "ico" | "svg" => Some("image"),
+        "mp4" | "m4v" | "webm" | "ogv" | "mov" => Some("video"),
+        "mp3" | "wav" | "ogg" | "oga" | "flac" | "m4a" | "aac" | "opus" => Some("audio"),
+        _ => None,
+    }
+}
+
 fn is_html_path(path: &Path) -> bool {
     path.extension()
         .and_then(OsStr::to_str)
@@ -1829,8 +1840,19 @@ async fn list_dir_with(
             } else {
                 String::new()
             };
+            let media = media_kind(Path::new(name));
+            let media_attrs = media
+                .map(|kind| {
+                    format!(
+                        " data-media=\"{kind}\" data-media-src=\"{src}\" data-media-name=\"{label}\"",
+                        kind = kind,
+                        src = escape_html(&href),
+                        label = escape_html(name),
+                    )
+                })
+                .unwrap_or_default();
             file_rows.push_str(&format!(
-                "<div class=\"dir-row\" data-file=\"{file}\"><span class=\"file-icon\">{icon}</span>\
+                "<div class=\"dir-row\" data-file=\"{file}\"{media_attrs}><span class=\"file-icon\">{icon}</span>\
                  <a class=\"nm\" href=\"{href}\">{name}</a>\
                  <span class=\"meta-size\">{size}</span>\
                  <span class=\"meta-time\">{time}</span>\
@@ -1842,8 +1864,11 @@ async fn list_dir_with(
                  <div class=\"more-panel\" hidden><div class=\"page-actions\"></div></div></span>\
                  </span></div>",
                 file = escape_html(name),
+                media_attrs = media_attrs,
                 icon = if html {
                     icon("file-code")
+                } else if media == Some("image") {
+                    icon("image")
                 } else {
                     icon("file")
                 },
@@ -2977,6 +3002,11 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
                 .class("export-action")
                 .aria("导出 PDF"),
         )
+        .action(
+            PageAction::button("export-html", "导出 HTML", "file-code")
+                .class("export-action")
+                .aria("导出 HTML"),
+        )
         .topbar_title()
         .island()
         .file_tools();
@@ -3301,6 +3331,9 @@ fn icon(name: &str) -> &'static str {
         }
         "panel" => {
             r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>"#
+        }
+        "palette" => {
+            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="9.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="9.5" r="1.2" fill="currentColor" stroke="none"/><path d="M12 21a3 3 0 0 1 0-6h1.5a2 2 0 0 0 0-4H13"/></svg>"#
         }
         "sun" => {
             r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>"#
@@ -3810,7 +3843,7 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
     } else {
         "app"
     };
-    let mut islands = vec!["theme", "nav"];
+    let mut islands = vec!["appearance", "nav"];
     if !state.no_search {
         islands.push("search");
     }
@@ -3818,20 +3851,24 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         islands.extend(["islandhead", "more"]);
     }
     if page.kind == PageKind::Dir {
-        islands.extend(["dirrows", "dirzip"]);
+        islands.extend(["dirrows", "dirzip", "media"]);
         if !has_island_head {
             islands.push("more");
         }
     }
     islands.push("totop");
+    if page.kind != PageKind::Source {
+        islands.push("scrollbar");
+    }
     if is_doc || page.kind == PageKind::Source {
         islands.push("filetools");
     }
     if is_doc {
-        islands.extend(["toc", "linetarget", "code", "zoom", "export"]);
+        islands.extend(["toc", "code", "linetarget", "media", "export"]);
     }
     if page.kind == PageKind::Source {
         islands.push("source");
+        islands.push("minimap");
     }
     let islands = islands.join(" ");
     let root = escape_html(&root_name(state));
@@ -3860,13 +3897,16 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         String::new()
     };
     let html = format!(
-        "<!doctype html><html lang=\"zh-CN\" class=\"no-js\"><head><meta charset=\"utf-8\">\
+        "<!doctype html><html lang=\"zh-CN\" class=\"no-js\" data-style=\"xcode\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
          <meta name=\"description\" content=\"mdview：单文件、零外部请求的离线 Markdown 预览服务器\">\
          <title>{title} · mdview</title>\
-         <script nonce=\"{nonce}\">(function(){{try{{var t=localStorage.getItem('mdview-theme');\
-         if(t==='light'||t==='dark'){{document.documentElement.dataset.theme=t;document.documentElement.dataset.themeMode=t;}}\
-         else if(t==='system'){{document.documentElement.dataset.themeMode='system';}}\
+         <script nonce=\"{nonce}\">(function(){{try{{var d=document.documentElement;\
+         var s=localStorage.getItem('mdview-style');\
+         if(s==='classic'){{d.dataset.style='classic';}}\
+         var t=localStorage.getItem('mdview-theme');\
+         if(t==='light'||t==='dark'){{d.dataset.theme=t;d.dataset.themeMode=t;}}\
+         else if(t==='system'){{d.dataset.themeMode='system';}}\
          }}catch(e){{}}}})();</script>\
          <link rel=\"stylesheet\" href=\"/_assets/markdown.css?__mdview=asset&v={version}\">\
          {highlight_css}\
@@ -3883,11 +3923,29 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
          <button class=\"icon-btn nav-toggle\" id=\"nav-toggle\" type=\"button\" aria-label=\"打开全站导航\" \
          data-tip=\"全站导航\" aria-expanded=\"false\">{panel}</button>\
          {topbar_title}\
-         <div class=\"topbar-actions\">{search}<button class=\"icon-btn theme-toggle\" id=\"theme-toggle\" type=\"button\" aria-label=\"切换主题\" \
-         data-tip=\"主题：跟随系统\">\
-         <span class=\"theme-icon theme-system\">{monitor}</span>\
-         <span class=\"theme-icon theme-light\">{sun}</span>\
-         <span class=\"theme-icon theme-dark\">{moon}</span></button></div>\
+         <div class=\"topbar-actions\">{search}<div class=\"appearance-wrap\">\
+         <button class=\"icon-btn appearance-toggle\" id=\"appearance-toggle\" type=\"button\" \
+         aria-label=\"外观：Xcode，跟随系统\" aria-expanded=\"false\" aria-controls=\"appearance-pop\" \
+         data-tip=\"外观\">{palette}</button>\
+         <div class=\"appearance-pop\" id=\"appearance-pop\" hidden>\
+         <div class=\"appearance-group\">\
+         <div class=\"appearance-label\" id=\"appearance-style-label\">风格</div>\
+         <div class=\"appearance-options\" role=\"radiogroup\" aria-labelledby=\"appearance-style-label\">\
+         <button class=\"appearance-opt\" type=\"button\" role=\"radio\" aria-checked=\"true\" \
+         data-style-opt=\"xcode\">Xcode</button>\
+         <button class=\"appearance-opt\" type=\"button\" role=\"radio\" aria-checked=\"false\" \
+         data-style-opt=\"classic\">经典</button></div></div>\
+         <div class=\"appearance-group\">\
+         <div class=\"appearance-label\" id=\"appearance-theme-label\">明暗</div>\
+         <div class=\"appearance-options\" role=\"radiogroup\" aria-labelledby=\"appearance-theme-label\">\
+         <button class=\"appearance-opt\" type=\"button\" role=\"radio\" aria-checked=\"true\" \
+         data-theme-opt=\"system\">跟随系统</button>\
+         <button class=\"appearance-opt\" type=\"button\" role=\"radio\" aria-checked=\"false\" \
+         data-theme-opt=\"light\">浅色</button>\
+         <button class=\"appearance-opt\" type=\"button\" role=\"radio\" aria-checked=\"false\" \
+         data-theme-opt=\"dark\">深色</button></div></div>\
+         <span class=\"theme-status\" id=\"appearance-status\" role=\"status\" aria-live=\"polite\"></span>\
+         </div></div></div>\
          </header>\
          {gap_crumb}\
          <aside class=\"nav-panel\" id=\"nav-panel\" data-root=\"{root}\" aria-label=\"全站导航\" aria-hidden=\"true\"></aside>\
@@ -3921,9 +3979,7 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         search = search,
         shell_class = shell_class,
         toc_rail = toc_rail,
-        monitor = icon("monitor"),
-        sun = icon("sun"),
-        moon = icon("moon"),
+        palette = icon("palette"),
         body = page.body
     );
     let length = html.len();
@@ -4827,7 +4883,7 @@ mod tests {
         let (status, _, body) = call(app.clone(), Method::GET, "/a.md").await;
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains(">hi</h1>"));
+        assert!(html.contains("<h1 id=\"hi\""), "{html}");
         assert!(html.contains("class=\"markdown-body\""));
         assert!(html.contains("UTF-8"), "{html}");
         assert!(html.contains("data-sourcepos="), "{html}");
@@ -4835,11 +4891,19 @@ mod tests {
         assert!(html.contains("class=\"toc-rail\" id=\"toc-rail\""));
         assert!(html.contains("id=\"toc-slot\""));
         assert!(html.contains(
-            "data-islands=\"theme nav search islandhead more totop filetools toc linetarget code zoom export\""
+            "data-islands=\"appearance nav search islandhead more totop scrollbar filetools toc code linetarget media export\""
         ));
+        assert!(html.contains("<html lang=\"zh-CN\" class=\"no-js\" data-style=\"xcode\">"));
+        assert!(html.contains("id=\"appearance-toggle\""));
+        assert!(html.contains("id=\"appearance-pop\""));
+        assert!(html.contains("data-style-opt=\"classic\""));
+        assert!(html.contains("data-theme-opt=\"system\""));
+        assert!(html.contains("mdview-style"));
+        assert!(!html.contains("id=\"theme-toggle\""));
         assert!(html.contains("id=\"export-png\""));
         assert!(html.contains("data-export-name=\"a\""));
         assert!(html.contains("id=\"export-pdf\""));
+        assert!(html.contains("id=\"export-html\""));
         assert!(html.contains("id=\"nav-toggle\""));
         assert!(html.contains("id=\"nav-panel\""));
         assert!(!html.contains("sidebar-toggle"));
@@ -4854,11 +4918,9 @@ mod tests {
         assert!(!html.contains("<h1>源码</h1>"));
         assert!(html.contains("id=\"L1\""));
         assert!(!html.contains("id=\"export-png\""));
-        assert!(
-            !html.contains(
-                "data-islands=\"theme nav search totop toc linetarget code zoom export\""
-            )
-        );
+        assert!(!html.contains(
+            "data-islands=\"appearance nav search totop toc linetarget code media export\""
+        ));
     }
 
     #[tokio::test]
@@ -4876,7 +4938,7 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("class=\"markdown-body\""), "{html}");
-        assert!(html.contains(">Markdown Ext</h1>"), "{html}");
+        assert!(html.contains("<h1 id=\"markdown-ext\""), "{html}");
 
         let (status, _, body) = call(app.clone(), Method::GET, "/a.markdown?raw=1").await;
         assert_eq!(status, StatusCode::OK);
@@ -5082,7 +5144,7 @@ mod tests {
         let (status, _, body) = call(app.clone(), Method::GET, &uri).await;
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains(">hi</h1>"));
+        assert!(html.contains("<h1 id=\"hi\""), "{html}");
 
         let (_, _, body) = call(app.clone(), Method::GET, &uri).await;
         let html = String::from_utf8(body).unwrap();
@@ -6106,7 +6168,7 @@ mod tests {
         let (status, _, body) = call(app, Method::GET, "/alias.md").await;
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains(">hi</h1>"), "{html}");
+        assert!(html.contains("<h1 id=\"hi\""), "{html}");
     }
 
     #[cfg(unix)]
@@ -6620,15 +6682,15 @@ mod tests {
         let app = app(state(dir.path(), false, 0, 0));
         let (_, _, body) = call(app.clone(), Method::GET, "/a.md").await;
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains(">hi</h1>"));
+        assert!(html.contains("<h1 id=\"hi\""), "{html}");
 
         std::thread::sleep(Duration::from_millis(20));
         std::fs::write(dir.path().join("a.md"), "# changed\n").unwrap();
 
         let (_, _, body) = call(app, Method::GET, "/a.md").await;
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains(">changed</h1>"));
-        assert!(!html.contains(">hi</h1>"));
+        assert!(html.contains("<h1 id=\"changed\""), "{html}");
+        assert!(!html.contains("<h1 id=\"hi\""), "{html}");
     }
 
     #[tokio::test]

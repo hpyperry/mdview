@@ -152,10 +152,12 @@ function mountFind(): void {
   }
 
   openButton?.addEventListener('click', () => {
-    if (panel!.hidden) open();
-    else {
-      input!.focus();
-      input!.select();
+    // 同一个按钮切换：打开时保留输入框里的查询与次数，收起只是隐藏面板。
+    if (panel!.hidden) {
+      open();
+    } else {
+      close();
+      openButton.focus();
     }
   });
   panel.querySelector('.find-close')?.addEventListener('click', close);

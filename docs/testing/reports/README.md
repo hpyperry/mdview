@@ -31,3 +31,12 @@
 | 2026-11-11 | 能力降级兜底（复制/放大/默认监听） | [browser-report-2026-11-11-capability-fallbacks.md](browser-report-2026-11-11-capability-fallbacks.md) | [`../evidence/2026-11-11/`](../evidence/2026-11-11/) | F-25 / F-53 / F-74 / F-03 |
 | 2026-11-11 | 品牌标记与 favicon | [browser-report-2026-11-11-logo-favicon.md](browser-report-2026-11-11-logo-favicon.md) | [`../evidence/2026-11-11/`](../evidence/2026-11-11/) | F-100 |
 | 2026-11-11 | 资源按需加载与压缩 | [test-report-2026-11-11-performance.md](test-report-2026-11-11-performance.md) | [`../evidence/2026-11-11/`](../evidence/2026-11-11/) | F-102 |
+| 2026-12-07 | 外观预设（Xcode / 经典） | [browser-report-2026-12-07-appearance-presets.md](browser-report-2026-12-07-appearance-presets.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-54 / F-57 / F-103 |
+| 2026-12-07 | 导出 PDF 只含正文 / 单文件 HTML 导出 | [browser-report-2026-12-07-export-standalone.md](browser-report-2026-12-07-export-standalone.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-95 / F-104 |
+| 2026-12-07 | 媒体预览岛 | [browser-report-2026-12-07-media-viewer.md](browser-report-2026-12-07-media-viewer.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-105 |
+| 2026-12-07 | 非文档页无阴影与源码行号 | [browser-report-2026-12-07-source-page-style.md](browser-report-2026-12-07-source-page-style.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-106 |
+| 2026-12-08 | 窄屏顶栏提示、单列正文与宽表格 | [browser-report-2026-12-08-audit-mobile-and-doc-width.md](browser-report-2026-12-08-audit-mobile-and-doc-width.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-100 / F-110 |
+| 2026-12-08 | 代码与文档陈旧内容整理 | [test-report-2026-12-08-code-cleanup.md](test-report-2026-12-08-code-cleanup.md) | 无截图（计算样式快照对比） | F-100 / F-110 |
+| 2026-12-08 | 源码页 VS Code 式缩略图 | [browser-report-2026-12-08-source-minimap-vscode.md](browser-report-2026-12-08-source-minimap-vscode.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-107 |
+| 2026-12-08 | 主岛自定义滚动条（文档/目录/搜索） | [browser-report-2026-12-08-card-scrollbar.md](browser-report-2026-12-08-card-scrollbar.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-111 |
+| 2026-12-08 | 搜索结果跳转定位 | [browser-report-2026-12-08-search-jump.md](browser-report-2026-12-08-search-jump.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-40 |
