@@ -1791,8 +1791,9 @@ async function main() {
       return { before, after: card.scrollTop };
     })()`);
     check('滚动条拖动定位', railDrag.after < railDrag.before, JSON.stringify(railDrag));
-    await goto('/small.rs');
-    await waitFor('document.querySelectorAll(".source .code code.hljs span").length > 0', 3000);
+    await goto('/big.rs');
+    await waitFor('document.querySelectorAll(".source-chunk code.hljs").length > 0', 3000);
+    await waitFor('document.querySelector(".minimap")?.hidden === false', 3000);
     await sleep(350);
     const minimapColors = await evaluate(`(() => {
       const canvas = document.querySelector('.minimap canvas');
