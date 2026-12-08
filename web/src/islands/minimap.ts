@@ -2,6 +2,9 @@ const DEFAULT_WIDTH = 120;
 const DEFAULT_GAP = 8;
 const EDGE_GAP = 14;
 const BOTTOM_GAP = 8;
+const SCROLLBAR_WIDTH = 10;
+const SCROLLBAR_GAP = 8;
+const SCROLL_MIN = 24;
 const LINE_HEIGHT = 2;
 const MAX_COLUMNS = 120;
 const TILE_LINES = 1024;
@@ -127,6 +130,14 @@ export function mountMinimap(): void {
     host.remove();
     return;
   }
+  const scrollbar = document.createElement('div');
+  scrollbar.className = 'source-scrollbar';
+  scrollbar.setAttribute('aria-hidden', 'true');
+  const scrollThumb = document.createElement('div');
+  scrollThumb.className = 'source-scrollbar-thumb';
+  scrollbar.appendChild(scrollThumb);
+  main.appendChild(scrollbar);
+  document.body.classList.add('has-source-scrollbar');
   const findPanel = document.querySelector<HTMLElement>('.find-panel');
   const totop = document.querySelector<HTMLElement>('.totop');
   const root = document.documentElement;
@@ -137,8 +148,12 @@ export function mountMinimap(): void {
   let dpr = Math.max(1, window.devicePixelRatio || 1);
   let editorLineHeight = 21;
   let sliderHeight = 0;
+  let railHeight = 0;
+  let thumbHeight = 0;
   let dragging = false;
   let grab = 0;
+  let railDragging = false;
+  let railGrab = 0;
   let frame = 0;
   let colorTimer = 0;
   let scrollTimer = 0;
@@ -262,6 +277,16 @@ export function mountMinimap(): void {
     const ratio = scrollRatio();
     const contentHeight = model.total * LINE_HEIGHT;
     const canScroll = viewHeight > 0 && contentHeight > viewHeight;
+    const cardScrollable = card!.scrollHeight > card!.clientHeight;
+    if (railHeight > 0) {
+      thumbHeight = cardScrollable
+        ? clamp(Math.round((railHeight * card!.clientHeight) / Math.max(card!.scrollHeight, 1)), SCROLL_MIN, railHeight)
+        : 0;
+      scrollThumb.style.height = `${thumbHeight}px`;
+      scrollThumb.style.top = `${Math.round(ratio * Math.max(0, railHeight - thumbHeight))}px`;
+      scrollThumb.hidden = !cardScrollable;
+      scrollbar.style.pointerEvents = cardScrollable ? '' : 'none';
+    }
     if (editorLineHeight > 0 && viewHeight > 0) {
       sliderHeight = canScroll
         ? clamp(Math.round((viewHeight / editorLineHeight) * LINE_HEIGHT), MIN_SLIDER, viewHeight)
@@ -278,12 +303,14 @@ export function mountMinimap(): void {
   function layout(): void {
     if (window.matchMedia('(max-width: 900px)').matches) {
       host.style.display = 'none';
+      scrollbar.style.display = 'none';
       if (findPanel) findPanel.style.right = '';
       if (totop) totop.style.right = '';
       root.style.removeProperty('--minimap-reserve');
       return;
     }
     host.style.display = '';
+    scrollbar.style.display = '';
     const mainRect = main!.getBoundingClientRect();
     const cardRect = card!.getBoundingClientRect();
     const cardLeft = card!.offsetParent === main ? card!.offsetLeft : cardRect.left - mainRect.left;
@@ -293,20 +320,27 @@ export function mountMinimap(): void {
     width = cssLength('--minimap-width', DEFAULT_WIDTH);
     gap = cssLength('--minimap-gap', DEFAULT_GAP);
     const contentRight = cardLeft + card!.clientLeft + card!.clientWidth;
-    const hostLeft = Math.round(contentRight - width - gap);
+    const railLeft = Math.round(contentRight - SCROLLBAR_WIDTH);
+    const hostLeft = Math.round(railLeft - gap - width);
     dpr = Math.max(1, window.devicePixelRatio || 1);
     const codeElement = document.querySelector<HTMLElement>('.source .code code, .source-chunk .code code');
     const lineHeight = codeElement ? Number.parseFloat(getComputedStyle(codeElement).lineHeight) : 21;
     editorLineHeight = Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : 21;
+    const bodyTop = Math.round(cardTop + card!.clientTop + headHeight);
+    const bodyHeight = Math.round(Math.max(0, card!.clientHeight - headHeight - BOTTOM_GAP));
     host.style.width = `${width}px`;
-    host.style.top = `${Math.round(cardTop + card!.clientTop + headHeight)}px`;
+    host.style.top = `${bodyTop}px`;
     // Leave the rounded bottom edge of the island untouched.
-    host.style.height = `${Math.round(Math.max(0, card!.clientHeight - headHeight - BOTTOM_GAP))}px`;
+    host.style.height = `${bodyHeight}px`;
     host.style.left = `${hostLeft}px`;
     host.style.right = 'auto';
-    if (findPanel) findPanel.style.right = `${Math.round(width + gap + EDGE_GAP)}px`;
+    railHeight = bodyHeight;
+    scrollbar.style.left = `${railLeft}px`;
+    scrollbar.style.top = `${bodyTop}px`;
+    scrollbar.style.height = `${railHeight}px`;
+    if (findPanel) findPanel.style.right = `${Math.round(SCROLLBAR_WIDTH + gap + width + EDGE_GAP)}px`;
     if (totop) totop.style.right = `${Math.round(window.innerWidth - mainRect.left - hostLeft + EDGE_GAP)}px`;
-    root.style.setProperty('--minimap-reserve', `${Math.round(width + gap + 8)}px`);
+    root.style.setProperty('--minimap-reserve', `${Math.round(SCROLLBAR_WIDTH + gap + width + 8)}px`);
     const nextWidth = host.clientWidth;
     const nextHeight = host.clientHeight;
     if (nextWidth !== viewWidth || nextHeight !== viewHeight) {
@@ -359,6 +393,48 @@ export function mountMinimap(): void {
     card!.scrollTop = Math.round(ratio * max);
   }
 
+  function scrollToRail(clientY: number): void {
+    if (railHeight <= 0 || thumbHeight <= 0) return;
+    const rect = scrollbar.getBoundingClientRect();
+    const max = Math.max(0, card!.scrollHeight - card!.clientHeight);
+    const top = clamp(clientY - rect.top - railGrab, 0, rect.height - thumbHeight);
+    const ratio = top / Math.max(1, rect.height - thumbHeight);
+    card!.scrollTop = Math.round(ratio * max);
+  }
+
+  scrollbar.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    const thumbRect = scrollThumb.getBoundingClientRect();
+    const inside = event.clientY >= thumbRect.top && event.clientY <= thumbRect.bottom;
+    railGrab = inside ? event.clientY - thumbRect.top : thumbHeight / 2;
+    railDragging = true;
+    scrollbar.classList.add('is-dragging');
+    try {
+      scrollbar.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointers cannot be captured; dragging still works inside the rail.
+    }
+    scrollToRail(event.clientY);
+    event.preventDefault();
+  });
+  scrollbar.addEventListener('pointermove', (event) => {
+    if (railDragging) scrollToRail(event.clientY);
+  });
+  const stopRailDragging = (): void => {
+    railDragging = false;
+    scrollbar.classList.remove('is-dragging');
+  };
+  scrollbar.addEventListener('pointerup', stopRailDragging);
+  scrollbar.addEventListener('pointercancel', stopRailDragging);
+  scrollbar.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault();
+      card!.scrollTop += event.deltaY;
+    },
+    { passive: false },
+  );
+
   host.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
     const sliderRect = view.getBoundingClientRect();
@@ -398,8 +474,12 @@ export function mountMinimap(): void {
     'scroll',
     () => {
       host.classList.add('is-scrolling');
+      scrollbar.classList.add('is-scrolling');
       window.clearTimeout(scrollTimer);
-      scrollTimer = window.setTimeout(() => host.classList.remove('is-scrolling'), SCROLL_FADE_MS);
+      scrollTimer = window.setTimeout(() => {
+        host.classList.remove('is-scrolling');
+        scrollbar.classList.remove('is-scrolling');
+      }, SCROLL_FADE_MS);
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;

@@ -1562,13 +1562,35 @@ async function main() {
         viewHeight: parseFloat(view.style.height) || 0,
         lines: Number(host.dataset.lines),
         windowStart: Number(host.dataset.windowStart),
-        scrollbar: getComputedStyle(document.querySelector('.content-card')).scrollbarWidth,
+        nativeScrollbar: getComputedStyle(document.querySelector('.content-card')).scrollbarWidth,
+        rail: (() => {
+          const rail = document.querySelector('.source-scrollbar');
+          if (!rail) return null;
+          const rect = rail.getBoundingClientRect();
+          const card = document.querySelector('.content-card').getBoundingClientRect();
+          const head = document.querySelector('.island-head').getBoundingClientRect();
+          return {
+            top: Math.round(rect.top),
+            bottom: Math.round(rect.bottom),
+            headBottom: Math.round(head.bottom),
+            cardBottom: Math.round(card.bottom),
+            opacity: getComputedStyle(rail).opacity,
+          };
+        })(),
       } : null;
     })()`);
     check('minimap 有图形与视口框', minimap !== null && minimap.width === 120 && minimap.height > 100 && minimap.drawn && minimap.viewHeight > 0, JSON.stringify(minimap));
     check('minimap 按完整行数创建', minimap.lines === 15001, JSON.stringify(minimap));
     check('minimap 初始窗口在顶部', minimap.windowStart === 0, JSON.stringify(minimap));
-    check('源码页保留原生滚动条', minimap.scrollbar !== 'none', JSON.stringify(minimap));
+    check(
+      '滚动条在正文区内',
+      minimap.nativeScrollbar === 'none' &&
+        minimap.rail !== null &&
+        minimap.rail.top >= minimap.rail.headBottom - 1 &&
+        minimap.rail.bottom <= minimap.rail.cardBottom - 6,
+      JSON.stringify(minimap),
+    );
+    check('滚动条默认隐藏', minimap.rail?.opacity === '0', JSON.stringify(minimap));
     const minimapBounds = await evaluate(`(() => {
       const host = document.querySelector('.minimap').getBoundingClientRect();
       const head = document.querySelector('.island-head').getBoundingClientRect();
@@ -1630,6 +1652,11 @@ async function main() {
     await sleep(200);
     const shiftedStart = await evaluate('Number(document.querySelector(".minimap").dataset.windowStart)');
     check('minimap 只画比例窗口', shiftedStart > 0 && shiftedStart < 200 && windowShift.lines === 15001, JSON.stringify({ ...windowShift, shiftedStart }));
+    const railShown = await evaluate(`(() => {
+      const rail = document.querySelector('.source-scrollbar');
+      return { opacity: getComputedStyle(rail).opacity, scrolling: rail.classList.contains('is-scrolling') };
+    })()`);
+    check('滚动条滚动时显示', railShown.opacity === '1' && railShown.scrolling, JSON.stringify(railShown));
     const minimapDrag = await evaluate(`(() => {
       const host = document.querySelector('.minimap');
       const view = document.querySelector('.minimap-view');
@@ -1643,6 +1670,18 @@ async function main() {
       return { before, after: card.scrollTop };
     })()`);
     check('minimap 拖动定位', minimapDrag.after < minimapDrag.before, JSON.stringify(minimapDrag));
+    const railDrag = await evaluate(`(() => {
+      const rail = document.querySelector('.source-scrollbar');
+      const card = document.querySelector('.content-card');
+      const rect = rail.getBoundingClientRect();
+      card.scrollTop = (card.scrollHeight - card.clientHeight) * 0.8;
+      const before = card.scrollTop;
+      rail.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 3, clientX: rect.left + 5, clientY: rect.top + rect.height * 0.8 }));
+      rail.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 3, clientX: rect.left + 5, clientY: rect.top + rect.height * 0.3 }));
+      rail.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 3, clientX: rect.left + 5, clientY: rect.top + rect.height * 0.3 }));
+      return { before, after: card.scrollTop };
+    })()`);
+    check('滚动条拖动定位', railDrag.after < railDrag.before, JSON.stringify(railDrag));
     await goto('/small.rs');
     await waitFor('document.querySelectorAll(".source .code code.hljs span").length > 0', 3000);
     await sleep(350);
