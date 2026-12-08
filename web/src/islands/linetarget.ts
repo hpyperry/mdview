@@ -16,11 +16,53 @@ function parseRange(value: string | undefined): SourceRange | null {
   return { start, end };
 }
 
+function addCodeLineAnchors(article: HTMLElement): number {
+  let added = 0;
+  for (const pre of article.querySelectorAll<HTMLElement>('pre[data-sourcepos]')) {
+    const code = pre.querySelector<HTMLElement>('code');
+    if (!code || code.querySelector('.src-line')) continue;
+    const match = /^(\d+):(\d+)-/.exec(pre.dataset.sourcepos || '');
+    if (!match) continue;
+    const startLine = Number.parseInt(match[1], 10);
+    const startColumn = Number.parseInt(match[2], 10);
+    const firstLine = startLine + (startColumn < 5 ? 1 : 0);
+    const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    const breaks: Array<{ node: Text; offset: number }> = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      const text = node.nodeValue || '';
+      for (let index = 0; index < text.length; index += 1) {
+        if (text[index] === '\n') breaks.push({ node, offset: index });
+      }
+    }
+    const anchor = (line: number): HTMLSpanElement => {
+      const span = document.createElement('span');
+      span.className = 'src-line';
+      span.id = `L${line}`;
+      return span;
+    };
+    if (code.firstChild) {
+      code.insertBefore(anchor(firstLine), code.firstChild);
+      added += 1;
+    }
+    const range = document.createRange();
+    for (let index = breaks.length - 1; index >= 0; index -= 1) {
+      const item = breaks[index];
+      range.setStart(item.node, item.offset + 1);
+      range.collapse(true);
+      range.insertNode(anchor(firstLine + index + 1));
+      added += 1;
+    }
+  }
+  return added;
+}
+
 export function mountLineTarget(): void {
   const article = document.querySelector<HTMLElement>('.markdown-body');
   if (!article) return;
   const root = article;
   let highlightTimer = 0;
+  addCodeLineAnchors(article);
 
   function clearHighlight(): void {
     window.clearTimeout(highlightTimer);
@@ -77,4 +119,15 @@ export function mountLineTarget(): void {
 
   apply();
   window.addEventListener('hashchange', apply);
+  if (typeof MutationObserver === 'function') {
+    let queued = 0;
+    const observer = new MutationObserver(() => {
+      if (queued) return;
+      queued = window.requestAnimationFrame(() => {
+        queued = 0;
+        if (addCodeLineAnchors(article) > 0 && window.location.hash.startsWith('#L')) apply();
+      });
+    });
+    observer.observe(article, { subtree: true, childList: true });
+  }
 }
