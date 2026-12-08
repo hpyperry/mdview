@@ -1,0 +1,149 @@
+const RAIL_WIDTH = 10;
+const BOTTOM_GAP = 8;
+const EDGE_GAP = 14;
+const SCROLL_MIN = 24;
+const SCROLL_FADE_MS = 900;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+export function mountCardScrollbar(): void {
+  const card = document.querySelector<HTMLElement>('.content-card');
+  const main = card?.parentElement;
+  if (!card || !main) return;
+  if (document.body.dataset.page === 'source') return;
+
+  const rail = document.createElement('div');
+  rail.className = 'card-scrollbar';
+  rail.setAttribute('aria-hidden', 'true');
+  const thumb = document.createElement('div');
+  thumb.className = 'card-scrollbar-thumb';
+  rail.appendChild(thumb);
+  main.appendChild(rail);
+  document.body.classList.add('has-card-scrollbar');
+
+  const findPanel = document.querySelector<HTMLElement>('.find-panel');
+  let railHeight = 0;
+  let thumbHeight = 0;
+  let dragging = false;
+  let grab = 0;
+  let frame = 0;
+  let fadeTimer = 0;
+
+  function scrollRatio(): number {
+    const max = card!.scrollHeight - card!.clientHeight;
+    return max > 0 ? clamp(card!.scrollTop / max, 0, 1) : 0;
+  }
+
+  function render(): void {
+    const scrollable = card!.scrollHeight > card!.clientHeight;
+    if (railHeight > 0) {
+      thumbHeight = scrollable
+        ? clamp(Math.round((railHeight * card!.clientHeight) / Math.max(card!.scrollHeight, 1)), SCROLL_MIN, railHeight)
+        : 0;
+      thumb.style.height = `${thumbHeight}px`;
+      thumb.style.top = `${Math.round(scrollRatio() * Math.max(0, railHeight - thumbHeight))}px`;
+      thumb.hidden = !scrollable;
+      rail.style.pointerEvents = scrollable ? '' : 'none';
+    }
+  }
+
+  function layout(): void {
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      rail.style.display = 'none';
+      if (findPanel) findPanel.style.right = '';
+      return;
+    }
+    rail.style.display = '';
+    const mainRect = main!.getBoundingClientRect();
+    const cardRect = card!.getBoundingClientRect();
+    const cardLeft = card!.offsetParent === main ? card!.offsetLeft : cardRect.left - mainRect.left;
+    const cardTop = card!.offsetParent === main ? card!.offsetTop : cardRect.top - mainRect.top;
+    const head = card!.querySelector<HTMLElement>('.island-head');
+    const headHeight = head ? head.offsetHeight : 0;
+    const contentRight = cardLeft + card!.clientLeft + card!.clientWidth;
+    const railLeft = Math.round(contentRight - RAIL_WIDTH);
+    const railTop = Math.round(cardTop + card!.clientTop + headHeight);
+    railHeight = Math.round(Math.max(0, card!.clientHeight - headHeight - BOTTOM_GAP));
+    rail.style.left = `${railLeft}px`;
+    rail.style.top = `${railTop}px`;
+    rail.style.height = `${railHeight}px`;
+    if (findPanel) findPanel.style.right = `${RAIL_WIDTH + EDGE_GAP}px`;
+    render();
+  }
+
+  function scheduleLayout(): void {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      layout();
+    });
+  }
+
+  function scrollToPointer(clientY: number): void {
+    if (railHeight <= 0 || thumbHeight <= 0) return;
+    const rect = rail.getBoundingClientRect();
+    const max = Math.max(0, card!.scrollHeight - card!.clientHeight);
+    const top = clamp(clientY - rect.top - grab, 0, rect.height - thumbHeight);
+    const ratio = top / Math.max(1, rect.height - thumbHeight);
+    card!.scrollTop = Math.round(ratio * max);
+  }
+
+  rail.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    const thumbRect = thumb.getBoundingClientRect();
+    const inside = event.clientY >= thumbRect.top && event.clientY <= thumbRect.bottom;
+    grab = inside ? event.clientY - thumbRect.top : thumbHeight / 2;
+    dragging = true;
+    rail.classList.add('is-dragging');
+    try {
+      rail.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointers cannot be captured; dragging still works inside the rail.
+    }
+    scrollToPointer(event.clientY);
+    event.preventDefault();
+  });
+  rail.addEventListener('pointermove', (event) => {
+    if (dragging) scrollToPointer(event.clientY);
+  });
+  const stopDragging = (): void => {
+    dragging = false;
+    rail.classList.remove('is-dragging');
+  };
+  rail.addEventListener('pointerup', stopDragging);
+  rail.addEventListener('pointercancel', stopDragging);
+  rail.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault();
+      card!.scrollTop += event.deltaY;
+    },
+    { passive: false },
+  );
+
+  card.addEventListener(
+    'scroll',
+    () => {
+      rail.classList.add('is-scrolling');
+      window.clearTimeout(fadeTimer);
+      fadeTimer = window.setTimeout(() => rail.classList.remove('is-scrolling'), SCROLL_FADE_MS);
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        render();
+      });
+    },
+    { passive: true },
+  );
+  window.addEventListener('resize', scheduleLayout);
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(scheduleLayout);
+    observer.observe(card);
+    const head = card.querySelector<HTMLElement>('.island-head');
+    if (head) observer.observe(head);
+  }
+
+  layout();
+}

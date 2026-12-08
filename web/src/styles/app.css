@@ -481,26 +481,26 @@ body[data-page="source"] .main { position: relative; }
 .minimap-view[hidden] { display: none; }
 .minimap:hover .minimap-view,
 .minimap.is-scrolling .minimap-view { opacity: 1; }
-.source-scrollbar {
+.card-scrollbar {
   position: absolute; z-index: 4; width: 10px;
   opacity: 0; transition: opacity .12s ease; touch-action: none;
 }
-.source-scrollbar:hover,
-.source-scrollbar.is-scrolling,
-.source-scrollbar.is-dragging { opacity: 1; }
-.source-scrollbar-thumb {
+.card-scrollbar:hover,
+.card-scrollbar.is-scrolling,
+.card-scrollbar.is-dragging { opacity: 1; }
+.card-scrollbar-thumb {
   position: absolute; left: 2px; width: 6px; min-height: 24px;
   border-radius: 999px; background: var(--border-strong);
 }
-.source-scrollbar:hover .source-scrollbar-thumb,
-.source-scrollbar.is-dragging .source-scrollbar-thumb { background: var(--muted); }
+.card-scrollbar:hover .card-scrollbar-thumb,
+.card-scrollbar.is-dragging .card-scrollbar-thumb { background: var(--muted); }
 @media (min-width: 901px) {
   /* JS 挂载时用正文区内的自定义轨道，原生滚动条不再跨过页头。 */
-  body.has-source-scrollbar[data-page="source"] .content-card { scrollbar-width: none; }
-  body.has-source-scrollbar[data-page="source"] .content-card::-webkit-scrollbar { width: 0; height: 0; }
+  body.has-card-scrollbar .content-card { scrollbar-width: none; }
+  body.has-card-scrollbar .content-card::-webkit-scrollbar { width: 0; height: 0; }
   body[data-page="source"] .source-wrap { margin-right: var(--minimap-reserve, 0px); }
 }
-@media (max-width: 900px) { .source-scrollbar { display: none; } }
+@media (max-width: 900px) { .card-scrollbar { display: none; } }
 @media (max-width: 900px) { .minimap { display: none; } }
 /* Source pages fill the island: a short file still gets a full-height code
    surface and gutter instead of a strip followed by blank card. */
@@ -1099,7 +1099,7 @@ html.no-js .search-pop { display: none !important; }
   /* 深色只在 @media screen 下生效，打印自然回落到当前风格的浅色 token */
   html { color-scheme: light; }
   html, body { background: #ffffff !important; color: var(--fg) !important; }
-  .topbar, .nav-panel, .nav-scrim, .page-head, .doc-head, .island-head, .gap-crumb, .find-panel, .toc-rail, .toc-inline, .media-viewer, .totop, .code-bar { display: none !important; }
+  .topbar, .nav-panel, .nav-scrim, .page-head, .doc-head, .island-head, .gap-crumb, .find-panel, .toc-rail, .toc-inline, .media-viewer, .totop, .code-bar, .card-scrollbar { display: none !important; }
   .app { max-width: none; padding: 0; }
   .shell, .shell.has-toc { display: block; margin: 0; }
   .content-card { max-width: none; border: 0; border-radius: 0; box-shadow: none; background: transparent; }

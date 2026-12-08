@@ -31,7 +31,7 @@ bash tests/run-all.sh
 [ADR 0023](docs/architecture/adr/0023-dev-build-artifact-size.md)。
 
 必须全绿：`cargo test`（101 单元 + 137 渲染兼容 + 32 golden）、310 项黑盒 HTTP、
-9 项 pty 信任测试、463 项 headless Chrome 验收、4 项源码页性能预算。
+9 项 pty 信任测试、468 项 headless Chrome 验收、4 项源码页性能预算。
 
 ## 协作流程
 
@@ -179,7 +179,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
    里（长属性 95/98 才支持，86–97 要回退全量渲染）；`replaceChildren` 要有
    `textContent` + `appendChild` 回退。不要恢复服务端截断、`?text=1`
    文本通道、`connect-src` 或 highlightAuto；无 JS 必须仍能读全文。
-9. **岛屿边界**：11 个岛（appearance/nav/search/totop/toc/linetarget/code/media/source/minimap/export）
+9. **岛屿边界**：12 个岛（appearance/nav/search/totop/scrollbar/toc/linetarget/code/media/source/minimap/export）
    由 `body[data-islands]` 清单控制；岛只接管自己的控制区，服务端 HTML 是权威。
    新增交互先判断是否能归入现有岛，不要回到一个全局 DOMContentLoaded 初始化器。
 10. **全站导航（分层预载）**：`/_nav?__mdview=nav` 只预载根 + 三层目录；第 3 层目录是
@@ -278,6 +278,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | 顶栏文件名 / 缝隙面包屑 / 主岛功能区 | `html_page`、`PageHead`、`island_head_html` + `app.css` 的 `.topbar-title`/`.gap-crumb`/`.island-head` |
 | 搜索页页头 / 错误页 | `PageHead`/`PageMeta`/`PageAction` + `app.css` 的 `.page-head` |
 | 文件查找 / 复制 | `web/src/islands/filetools.ts` + `.find-panel` |
+| 主岛自定义滚动条 | `web/src/islands/cardscroll.ts`；源码页在 `minimap.ts` 内管理同款轨道 |
 | 大块语法高亮 Worker | `web/build.mjs` 生成 `hlworker.js` + `web/src/worker-highlight.ts` |
 | 文件夹打包下载 | `src/server.rs` 的 `directory_zip`/`build_dir_zip` + `web/src/islands/dirzip.ts` |
 | 顶部栏/导航/页面 chrome/内容面 | `html_page`、`crumbs_html`、`nav.tsx` |

@@ -420,6 +420,31 @@ async function main() {
     await goto('/page.md');
     check('标题渲染', (await evaluate('document.querySelector("article.markdown-body h1").textContent')) === 'Probe');
     check('文档页不挂 minimap', (await evaluate('document.querySelector(".minimap") === null')) === true);
+    const docRail = await evaluate(`(() => {
+      const rail = document.querySelector('.card-scrollbar');
+      const card = document.querySelector('.content-card');
+      const head = document.querySelector('.island-head');
+      if (!rail) return null;
+      const r = rail.getBoundingClientRect();
+      return {
+        native: getComputedStyle(card).scrollbarWidth,
+        top: Math.round(r.top),
+        bottom: Math.round(r.bottom),
+        headBottom: Math.round(head.getBoundingClientRect().bottom),
+        cardBottom: Math.round(card.getBoundingClientRect().bottom),
+        opacity: getComputedStyle(rail).opacity,
+      };
+    })()`);
+    check(
+      '文档页滚动条在正文区内',
+      docRail !== null && docRail.native === 'none' && docRail.top >= docRail.headBottom - 1 && docRail.bottom <= docRail.cardBottom - 6,
+      JSON.stringify(docRail),
+    );
+    check('文档页滚动条默认隐藏', docRail?.opacity === '0', JSON.stringify(docRail));
+    await evaluate('document.querySelector(".content-card").scrollTop = 400');
+    await sleep(180);
+    check('文档页滚动条滚动时显示', (await evaluate('getComputedStyle(document.querySelector(".card-scrollbar")).opacity')) === '1');
+    await evaluate('document.querySelector(".content-card").scrollTop = 0');
     await evaluate('document.getElementById("find-open").click()');
     check('查找面板打开', await waitFor('document.getElementById("find-panel")?.hidden === false', 2000));
     await evaluate(`(() => {
@@ -1092,6 +1117,19 @@ async function main() {
     console.log('== shell alignment ==');
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await goto('/sub/');
+    const dirRail = await evaluate(`(() => {
+      const rail = document.querySelector('.card-scrollbar');
+      const card = document.querySelector('.content-card');
+      if (!rail) return null;
+      const r = rail.getBoundingClientRect();
+      const c = card.getBoundingClientRect();
+      return { native: getComputedStyle(card).scrollbarWidth, top: Math.round(r.top), bottom: Math.round(r.bottom), cardTop: Math.round(c.top), cardBottom: Math.round(c.bottom) };
+    })()`);
+    check(
+      '目录页滚动条在岛内',
+      dirRail !== null && dirRail.native === 'none' && dirRail.top >= dirRail.cardTop - 1 && dirRail.bottom <= dirRail.cardBottom - 6,
+      JSON.stringify(dirRail),
+    );
     const dirShell = await evaluate(`(() => {
       const card = document.querySelector('.content-card').getBoundingClientRect();
       const bar = document.querySelector('.topbar').getBoundingClientRect();
@@ -1564,7 +1602,7 @@ async function main() {
         windowStart: Number(host.dataset.windowStart),
         nativeScrollbar: getComputedStyle(document.querySelector('.content-card')).scrollbarWidth,
         rail: (() => {
-          const rail = document.querySelector('.source-scrollbar');
+          const rail = document.querySelector('.card-scrollbar');
           if (!rail) return null;
           const rect = rail.getBoundingClientRect();
           const card = document.querySelector('.content-card').getBoundingClientRect();
@@ -1653,7 +1691,7 @@ async function main() {
     const shiftedStart = await evaluate('Number(document.querySelector(".minimap").dataset.windowStart)');
     check('minimap 只画比例窗口', shiftedStart > 0 && shiftedStart < 200 && windowShift.lines === 15001, JSON.stringify({ ...windowShift, shiftedStart }));
     const railShown = await evaluate(`(() => {
-      const rail = document.querySelector('.source-scrollbar');
+      const rail = document.querySelector('.card-scrollbar');
       return { opacity: getComputedStyle(rail).opacity, scrolling: rail.classList.contains('is-scrolling') };
     })()`);
     check('滚动条滚动时显示', railShown.opacity === '1' && railShown.scrolling, JSON.stringify(railShown));
@@ -1671,7 +1709,7 @@ async function main() {
     })()`);
     check('minimap 拖动定位', minimapDrag.after < minimapDrag.before, JSON.stringify(minimapDrag));
     const railDrag = await evaluate(`(() => {
-      const rail = document.querySelector('.source-scrollbar');
+      const rail = document.querySelector('.card-scrollbar');
       const card = document.querySelector('.content-card');
       const rect = rail.getBoundingClientRect();
       card.scrollTop = (card.scrollHeight - card.clientHeight) * 0.8;
@@ -1819,6 +1857,19 @@ async function main() {
     })()`);
     check('搜索页头平铺', Math.round(searchGeom.titleX - searchGeom.headX) <= 32 && Math.abs(searchGeom.headX - searchGeom.cardX) <= 2 && Math.abs(searchGeom.headRight - searchGeom.cardRight) <= 2, JSON.stringify(searchGeom));
     check('搜索页头表单在右侧', searchGeom.formX > searchGeom.titleX && searchGeom.formRight >= searchGeom.headRight - 40, JSON.stringify(searchGeom));
+    const searchRail = await evaluate(`(() => {
+      const rail = document.querySelector('.card-scrollbar');
+      const card = document.querySelector('.content-card');
+      if (!rail) return null;
+      const r = rail.getBoundingClientRect();
+      const c = card.getBoundingClientRect();
+      return { native: getComputedStyle(card).scrollbarWidth, top: Math.round(r.top), bottom: Math.round(r.bottom), cardTop: Math.round(c.top), cardBottom: Math.round(c.bottom) };
+    })()`);
+    check(
+      '搜索页滚动条在岛内',
+      searchRail !== null && searchRail.native === 'none' && searchRail.top >= searchRail.cardTop - 1 && searchRail.bottom <= searchRail.cardBottom - 6,
+      JSON.stringify(searchRail),
+    );
     const docHit = await evaluate(`(() => {
       const link = document.querySelector('.result-group .hit[href*="#L"]');
       return link ? link.getAttribute('href') : null;

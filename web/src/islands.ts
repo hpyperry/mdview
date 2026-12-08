@@ -14,6 +14,7 @@ import { mountMarkdownCode } from './islands/code';
 import { mountMedia } from './islands/media';
 import { mountSource } from './islands/source';
 import { mountMinimap } from './islands/minimap';
+import { mountCardScrollbar } from './islands/cardscroll';
 import { mountExport } from './islands/export';
 
 export const islands: Record<string, IslandDefinition> = {
@@ -106,6 +107,12 @@ export const islands: Record<string, IslandDefinition> = {
     when: 'idle',
     root: () => document.querySelector('.source-wrap'),
     mount: mountMinimap,
+  },
+  scrollbar: {
+    name: 'scrollbar',
+    when: 'idle',
+    root: () => document.querySelector('.content-card'),
+    mount: mountCardScrollbar,
   },
   export: {
     name: 'export',

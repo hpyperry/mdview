@@ -72,6 +72,7 @@
 | F-108 | 页内查找开关与保留 | 工具栏放大镜按钮切换：第一次点开、再次点收起；查询文本、结果次数在当前文件未切换时保留，重开按原查询重新高亮；Esc 与关闭按钮同样收起；切换文件后随页面重置 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
 | F-109 | Markdown 源码高亮与长行边界 | Markdown 源码按行调用 highlight.js，强调不会跨行配对；`**加粗**` 按行识别；源码内容区在缩略图左侧结束（留 8px），超长行在源码区内部横向滚动，不画到缩略图下面 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
 | F-110 | 单列正文宽度与宽表格 | <1280px 单列时正文铺满主岛，左右留白对称；宽表格在正文列内横向滚动，窄屏不被主岛裁切；≥1280px 仍居中并限制最大 1200px 阅读行 | 浏览器探针；[复测文档](../../tests/fixtures/doc-width-table/README.md) | ✅ 自动 |
+| F-111 | 主岛自定义滚动条 | JS 挂载时隐藏原生滚动条，在 `.content-card` 右边缘绘制 10px 轨道；文档页从 sticky 页头下方开始，目录/搜索页从主岛顶部开始；默认隐藏，悬停/滚动时显示，支持拖动与滚轮；源码页由 minimap 岛管理同款轨道；no-JS 回退原生滚动条；≤900px 不显示 | 浏览器探针；[复测文档](../../tests/fixtures/card-scrollbar/README.md) · [视觉验收](../testing/reports/browser-report-2026-12-08-card-scrollbar.md) | ✅ 自动 |
 | F-35 | 源码页操作 | 预览收在顶栏点状菜单；回到顶部、面包屑；不提供下载按钮 | 浏览器探针、视觉 | ✅ 自动 |
 
 ## E. 搜索

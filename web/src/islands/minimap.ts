@@ -131,13 +131,13 @@ export function mountMinimap(): void {
     return;
   }
   const scrollbar = document.createElement('div');
-  scrollbar.className = 'source-scrollbar';
+  scrollbar.className = 'card-scrollbar';
   scrollbar.setAttribute('aria-hidden', 'true');
   const scrollThumb = document.createElement('div');
-  scrollThumb.className = 'source-scrollbar-thumb';
+  scrollThumb.className = 'card-scrollbar-thumb';
   scrollbar.appendChild(scrollThumb);
   main.appendChild(scrollbar);
-  document.body.classList.add('has-source-scrollbar');
+  document.body.classList.add('has-card-scrollbar');
   const findPanel = document.querySelector<HTMLElement>('.find-panel');
   const totop = document.querySelector<HTMLElement>('.totop');
   const root = document.documentElement;

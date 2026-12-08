@@ -236,7 +236,7 @@ nchk "大源码不截断" "$BIG" '前 1000 行'
 nchk "大源码无 text 通道" "$BIG" '?text=1'
 
 RENDER="$(curl -s "$BASE/a.md")"
-chk "文档岛清单" "$RENDER" 'data-islands="appearance nav search islandhead more totop filetools toc linetarget code media export"' 
+chk "文档岛清单" "$RENDER" 'data-islands="appearance nav search islandhead more totop scrollbar filetools toc linetarget code media export"' 
 nchk "文档不挂 source 岛" "$RENDER" ' source"'
 chk "渲染页行定位数据" "$RENDER" 'data-sourcepos='
 chk "Markdown 标题" "$RENDER" '<h1 id="hello"'
@@ -271,7 +271,7 @@ chk "下载原始字节" "$(cat "$TMP/dl.md")" "# Hello"
 chk "文本下载" "$(curl -s "$BASE/b.txt?download=1")" "hello"
 
 SEARCH="$(curl -s --get --data-urlencode 'q=needle' "$BASE/search?__mdview=search")"
-chk "搜索页岛清单" "$SEARCH" 'data-islands="appearance nav search totop"'
+chk "搜索页岛清单" "$SEARCH" 'data-islands="appearance nav search totop scrollbar"'
 NAVJSON="$(curl -s "$BASE/_nav?__mdview=nav")"
 chk "导航 JSON" "$NAVJSON" '"type":"dir"'
 chk "导航含文件" "$NAVJSON" '"name":"a.md"'
@@ -507,7 +507,7 @@ chk "--no-search 关闭路由" "$(code "$NOS/search?__mdview=search&q=x")" "404"
 chk "--no-search 同名文件仍可取" "$(code "$NOS/search")" "200"
 NOS_HTML="$(curl -s "$NOS/")"
 nchk "--no-search 无搜索入口" "$NOS_HTML" 'id="search-open"'
-chk "--no-search 岛清单省略 search" "$NOS_HTML" 'data-islands="appearance nav dirrows dirzip media more totop"' 
+chk "--no-search 岛清单省略 search" "$NOS_HTML" 'data-islands="appearance nav dirrows dirzip media more totop scrollbar"' 
 
 echo "== max-preview server =="
 MP="$TMP/maxprev"
