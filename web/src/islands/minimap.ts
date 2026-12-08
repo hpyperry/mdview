@@ -5,12 +5,10 @@ const BOTTOM_GAP = 8;
 const SCROLLBAR_WIDTH = 10;
 const SCROLLBAR_GAP = 8;
 const SCROLL_MIN = 24;
-const LINE_HEIGHT = 4;
-const CHAR_WIDTH = 2;
-const GLYPH_HEIGHT = 3;
-const MAX_COLUMNS = 60;
-const TILE_LINES = 1024;
-const MAX_TILES = 8;
+const LINE_HEIGHT = 2;
+const CHAR_WIDTH = 1;
+const GLYPH_HEIGHT = 2;
+const MAX_COLUMNS = 120;
 let glyphFont = '';
 const glyphMasks = new Map<string, boolean[]>();
 const MIN_SLIDER = 24;
@@ -164,7 +162,7 @@ export function mountMinimap(): void {
   let model = buildModel();
   let allDirty = false;
   const dirtyChunks = new Set<HTMLElement>();
-  const tiles = new Map<number, HTMLCanvasElement>();
+  let contentDirty = true;
 
   function lineAt(index: number): SourceLine | undefined {
     let low = 0;
@@ -183,11 +181,12 @@ export function mountMinimap(): void {
     return undefined;
   }
 
-  function glyphBits(char: string): boolean[] | null {
+  function glyphBits(char: string, columns: number, rows: number): boolean[] | null {
     const code = char.codePointAt(0) ?? 0;
     if (code < 32 || code > 126) return null;
     if (!glyphFont) glyphFont = 'monospace';
-    const cached = glyphMasks.get(char);
+    const key = `${char}|${columns}|${rows}`;
+    const cached = glyphMasks.get(key);
     if (cached) return cached;
     const canvas = document.createElement('canvas');
     canvas.width = 10;
@@ -199,20 +198,22 @@ export function mountMinimap(): void {
     context.fillStyle = '#000';
     context.fillText(char, 0, 8);
     const data = context.getImageData(0, 0, 10, 16).data;
-    const bits = new Array<boolean>(CHAR_WIDTH * GLYPH_HEIGHT).fill(false);
+    const bits = new Array<boolean>(columns * rows).fill(false);
     for (let row = 0; row < 16; row += 1) {
       for (let column = 0; column < 10; column += 1) {
         if (data[(row * 10 + column) * 4 + 3] < 32) continue;
-        const x = Math.min(CHAR_WIDTH - 1, Math.floor((column * CHAR_WIDTH) / 10));
-        const y = Math.min(GLYPH_HEIGHT - 1, Math.floor((row * GLYPH_HEIGHT) / 16));
-        bits[y * CHAR_WIDTH + x] = true;
+        const x = Math.min(columns - 1, Math.floor((column * columns) / 10));
+        const y = Math.min(rows - 1, Math.floor((row * rows) / 16));
+        bits[y * columns + x] = true;
       }
     }
-    glyphMasks.set(char, bits);
+    glyphMasks.set(key, bits);
     return bits;
   }
 
-  function drawLine(target: CanvasRenderingContext2D, line: SourceLine, y: number): void {
+  function drawLine(target: CanvasRenderingContext2D, line: SourceLine, y: number, rows: number): void {
+    const columns = Math.max(1, Math.min(3, Math.round(dpr)));
+    const step = 1 / columns;
     let column = 0;
     for (const run of line) {
       for (const char of run.text) {
@@ -227,54 +228,65 @@ export function mountMinimap(): void {
         }
         const codePoint = char.codePointAt(0) ?? 0;
         target.fillStyle = run.color;
+        const bits = glyphBits(char, columns, rows);
         const x = column * CHAR_WIDTH;
-        const bits = glyphBits(char);
         if (bits) {
           for (let bit = 0; bit < bits.length; bit += 1) {
             if (!bits[bit]) continue;
-            target.fillRect(x + (bit % CHAR_WIDTH), y + Math.floor(bit / CHAR_WIDTH), 1, 1);
+            target.fillRect(
+              x + (bit % columns) * step,
+              y + Math.floor(bit / columns) * step,
+              step,
+              step,
+            );
           }
         } else {
-          target.fillRect(x, y, CHAR_WIDTH, GLYPH_HEIGHT);
+          target.fillRect(x, y, CHAR_WIDTH, rows * step);
         }
         column += isWide(codePoint) ? 2 : 1;
       }
     }
   }
 
-  function renderTile(index: number): HTMLCanvasElement | null {
-    const start = index * TILE_LINES;
-    const rows = Math.min(TILE_LINES, model.total - start);
-    if (rows <= 0 || viewWidth <= 0) return null;
-    const tile = document.createElement('canvas');
-    tile.width = Math.max(1, Math.round(viewWidth * dpr));
-    tile.height = Math.max(1, Math.round(rows * LINE_HEIGHT * dpr));
-    const tileContext = tile.getContext('2d');
-    if (!tileContext) return null;
-    tileContext.setTransform(dpr, 0, 0, dpr, 0, 0);
-    tileContext.globalAlpha = 0.34;
-    for (let i = 0; i < rows; i += 1) {
-      const line = lineAt(start + i);
-      if (line) drawLine(tileContext, line, i * LINE_HEIGHT);
+  function paintContent(): void {
+    if (!viewWidth || !viewHeight) return;
+    host.dataset.lines = String(model.total);
+    // Like VS Code's `fit` minimap: the whole document is always represented,
+    // lines shrink to whole device pixels, then sample one line per device row.
+    host.dataset.windowStart = '0';
+    const rowsPerPixel = Math.max(1, Math.min(3, Math.round(dpr)));
+    const deviceHeight = Math.round(viewHeight * rowsPerPixel);
+    const natural = LINE_HEIGHT * rowsPerPixel;
+    let linePixels = natural;
+    let mode: '2px' | 'fit' | 'sample' = '2px';
+    if (model.total * natural > deviceHeight) {
+      if (model.total <= deviceHeight) {
+        linePixels = Math.max(1, Math.floor(deviceHeight / model.total));
+        mode = 'fit';
+      } else {
+        mode = 'sample';
+      }
     }
-    return tile;
-  }
-
-  function tileAt(index: number): HTMLCanvasElement | null {
-    const cached = tiles.get(index);
-    if (cached) {
-      tiles.delete(index);
-      tiles.set(index, cached);
-      return cached;
+    host.dataset.fit = mode;
+    host.dataset.rows = String(
+      Math.round(mode === 'sample' ? viewHeight : (model.total * linePixels) / rowsPerPixel),
+    );
+    context!.clearRect(0, 0, viewWidth, viewHeight);
+    context!.imageSmoothingEnabled = false;
+    context!.globalAlpha = 0.85;
+    if (mode === 'sample') {
+      for (let row = 0; row < deviceHeight; row += 1) {
+        const index = Math.min(model.total - 1, Math.floor((row * model.total) / deviceHeight));
+        const line = lineAt(index);
+        if (line) drawLine(context!, line, row / rowsPerPixel, 1);
+      }
+    } else {
+      for (let index = 0; index < model.total; index += 1) {
+        const line = lineAt(index);
+        if (line) drawLine(context!, line, (index * linePixels) / rowsPerPixel, linePixels);
+      }
     }
-    const tile = renderTile(index);
-    if (!tile) return null;
-    tiles.set(index, tile);
-    if (tiles.size > MAX_TILES) {
-      const oldest = tiles.keys().next().value;
-      if (oldest !== undefined) tiles.delete(oldest);
-    }
-    return tile;
+    contentDirty = false;
   }
 
   function scrollRatio(): number {
@@ -282,43 +294,8 @@ export function mountMinimap(): void {
     return max > 0 ? clamp(card!.scrollTop / max, 0, 1) : 0;
   }
 
-  function draw(ratio: number, canScroll: boolean): void {
-    if (!viewWidth || !viewHeight) return;
-    const contentHeight = model.total * LINE_HEIGHT;
-    const travel = Math.max(0, contentHeight - viewHeight);
-    const windowTop = canScroll ? Math.min(travel, Math.round((ratio * travel) / LINE_HEIGHT) * LINE_HEIGHT) : 0;
-    const first = Math.floor(windowTop / LINE_HEIGHT);
-    const last = Math.min(model.total, Math.ceil((windowTop + viewHeight) / LINE_HEIGHT));
-    host.dataset.lines = String(model.total);
-    host.dataset.windowStart = String(first);
-    context!.clearRect(0, 0, viewWidth, viewHeight);
-    context!.imageSmoothingEnabled = false;
-    for (let index = Math.floor(first / TILE_LINES); index <= Math.floor((last - 1) / TILE_LINES); index += 1) {
-      const tile = tileAt(index);
-      if (!tile) continue;
-      const tileTop = index * TILE_LINES * LINE_HEIGHT;
-      const sourceY = Math.max(0, windowTop - tileTop);
-      const destinationY = Math.max(0, tileTop - windowTop);
-      const height = Math.min(tile.height / dpr - sourceY, viewHeight - destinationY);
-      if (height <= 0) continue;
-      context!.drawImage(
-        tile,
-        0,
-        Math.round(sourceY * dpr),
-        Math.round(viewWidth * dpr),
-        Math.round(height * dpr),
-        0,
-        destinationY,
-        viewWidth,
-        height,
-      );
-    }
-  }
-
   function render(): void {
     const ratio = scrollRatio();
-    const contentHeight = model.total * LINE_HEIGHT;
-    const canScroll = viewHeight > 0 && contentHeight > viewHeight;
     const cardScrollable = card!.scrollHeight > card!.clientHeight;
     if (railHeight > 0) {
       thumbHeight = cardScrollable
@@ -330,16 +307,21 @@ export function mountMinimap(): void {
       scrollbar.style.pointerEvents = cardScrollable ? '' : 'none';
     }
     if (editorLineHeight > 0 && viewHeight > 0) {
-      sliderHeight = canScroll
-        ? clamp(Math.round((viewHeight / editorLineHeight) * LINE_HEIGHT), MIN_SLIDER, viewHeight)
+      const visibleLines = card!.clientHeight / editorLineHeight;
+      sliderHeight = cardScrollable
+        ? clamp(
+            Math.round(viewHeight * Math.min(1, Math.max(0.02, visibleLines / Math.max(1, model.total)))),
+            MIN_SLIDER,
+            viewHeight,
+          )
         : viewHeight;
     }
-    view.hidden = !canScroll;
-    if (canScroll) {
+    view.hidden = !cardScrollable;
+    if (cardScrollable) {
       view.style.height = `${sliderHeight}px`;
       view.style.top = `${Math.round(ratio * (viewHeight - sliderHeight))}px`;
     }
-    draw(ratio, canScroll);
+    if (contentDirty) paintContent();
   }
 
   function layout(): void {
@@ -389,7 +371,7 @@ export function mountMinimap(): void {
     const nextWidth = host.clientWidth;
     const nextHeight = host.clientHeight;
     if (nextWidth !== viewWidth || nextHeight !== viewHeight) {
-      tiles.clear();
+      contentDirty = true;
       viewWidth = nextWidth;
       viewHeight = nextHeight;
       canvas.width = Math.max(1, Math.round(viewWidth * dpr));
@@ -415,7 +397,7 @@ export function mountMinimap(): void {
       allDirty = false;
       dirtyChunks.clear();
       model = buildModel();
-      tiles.clear();
+      contentDirty = true;
       render();
       return;
     }
@@ -425,7 +407,7 @@ export function mountMinimap(): void {
       if (entry) entry.lines = collectChunk(chunk);
     }
     dirtyChunks.clear();
-    tiles.clear();
+    contentDirty = true;
     render();
   }
 
@@ -542,7 +524,7 @@ export function mountMinimap(): void {
   if (typeof MutationObserver === 'function') {
     const themeObserver = new MutationObserver(() => {
       model = buildModel();
-      tiles.clear();
+      contentDirty = true;
       render();
     });
     themeObserver.observe(root, {

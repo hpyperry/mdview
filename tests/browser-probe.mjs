@@ -1672,7 +1672,7 @@ async function main() {
     })()`);
     check('minimap 有图形与视口框', minimap !== null && minimap.width === 120 && minimap.height > 100 && minimap.drawn && minimap.viewHeight > 0, JSON.stringify(minimap));
     check('minimap 按完整行数创建', minimap.lines === 15001, JSON.stringify(minimap));
-    check('minimap 初始窗口在顶部', minimap.windowStart === 0, JSON.stringify(minimap));
+    check('minimap 从第一行开始', minimap.windowStart === 0, JSON.stringify(minimap));
     check(
       '滚动条在正文区内',
       minimap.nativeScrollbar === 'none' &&
@@ -1734,15 +1734,30 @@ async function main() {
       return { before, after: card.scrollTop, max: card.scrollHeight - card.clientHeight };
     })()`);
     check('minimap 点击跳转', minimapJump.after > minimapJump.before && minimapJump.after > minimapJump.max * 0.6, JSON.stringify(minimapJump));
-    const windowShift = await evaluate(`(() => {
+    const fullView = await evaluate(`(() => {
       const host = document.querySelector('.minimap');
       const card = document.querySelector('.content-card');
       card.scrollTop = 2000;
       return { start: Number(host.dataset.windowStart), lines: Number(host.dataset.lines) };
     })()`);
     await sleep(200);
-    const shiftedStart = await evaluate('Number(document.querySelector(".minimap").dataset.windowStart)');
-    check('minimap 只画比例窗口', shiftedStart > 0 && shiftedStart < 200 && windowShift.lines === 15001, JSON.stringify({ ...windowShift, shiftedStart }));
+    const shiftedView = await evaluate(`(() => {
+      const host = document.querySelector('.minimap');
+      return {
+        start: Number(host.dataset.windowStart),
+        fit: host.dataset.fit,
+        rows: Number(host.dataset.rows),
+        view: Math.round(host.clientHeight),
+      };
+    })()`);
+    check(
+      'minimap 始终显示全文',
+      shiftedView.start === 0 &&
+        shiftedView.fit === 'sample' &&
+        Math.abs(shiftedView.rows - shiftedView.view) <= 1 &&
+        fullView.lines === 15001,
+      JSON.stringify({ ...fullView, ...shiftedView }),
+    );
     check(
       '滚动条滚动时显示',
       await waitFor(`(() => {
