@@ -420,6 +420,7 @@ async function main() {
     await goto('/page.md');
     check('标题渲染', (await evaluate('document.querySelector("article.markdown-body h1").textContent')) === 'Probe');
     check('文档页不挂 minimap', (await evaluate('document.querySelector(".minimap") === null')) === true);
+    await waitFor('document.querySelector(".card-scrollbar") !== null', 3000);
     const docRail = await evaluate(`(() => {
       const rail = document.querySelector('.card-scrollbar');
       const card = document.querySelector('.content-card');
@@ -1146,6 +1147,7 @@ async function main() {
     console.log('== shell alignment ==');
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await goto('/sub/');
+    await waitFor('document.querySelector(".card-scrollbar") !== null', 3000);
     const dirRail = await evaluate(`(() => {
       const rail = document.querySelector('.card-scrollbar');
       const card = document.querySelector('.content-card');
@@ -1894,6 +1896,7 @@ async function main() {
     })()`);
     check('搜索页头平铺', Math.round(searchGeom.titleX - searchGeom.headX) <= 32 && Math.abs(searchGeom.headX - searchGeom.cardX) <= 2 && Math.abs(searchGeom.headRight - searchGeom.cardRight) <= 2, JSON.stringify(searchGeom));
     check('搜索页头表单在右侧', searchGeom.formX > searchGeom.titleX && searchGeom.formRight >= searchGeom.headRight - 40, JSON.stringify(searchGeom));
+    await waitFor('document.querySelector(".card-scrollbar") !== null', 3000);
     const searchRail = await evaluate(`(() => {
       const rail = document.querySelector('.card-scrollbar');
       const card = document.querySelector('.content-card');

@@ -110,7 +110,7 @@ export const islands: Record<string, IslandDefinition> = {
   },
   scrollbar: {
     name: 'scrollbar',
-    when: 'idle',
+    when: 'immediate',
     root: () => document.querySelector('.content-card'),
     mount: mountCardScrollbar,
   },
