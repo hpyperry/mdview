@@ -1,6 +1,6 @@
 # 功能矩阵
 
-**适用版本**：mdview 3.0.0
+**适用版本**：mdview 3.0.1
 **最后核对**：2026-12-08
 **用途**：后续需求、回归测试和 agent 验收都从这里取编号；新增功能追加编号，不重排旧编号。
 
@@ -64,7 +64,7 @@
 | F-31 | 大源码分块 | >256 KB 全文输出，500 行/块；`content-visibility: auto` 仅在支持 `contain-intrinsic-*` 的引擎启用，86–97 回退全量渲染 | 黑盒、性能脚本、浏览器探针；[复测文档](../../tests/fixtures/legacy-baseline-fallbacks/README.md) | ✅ 自动 |
 | F-32 | 无 JS 源码 | 无 JS 仍能读全文与行号 | 浏览器无 JS 基线 | ✅ 自动 |
 | F-33 | 超大代码块 | >256 KB 代码块不自动高亮，语言条提示“高亮已关闭” | 浏览器探针 | ✅ 自动 |
-| F-34 | 源码行定位 | 分块源码跳到目标行并高亮；小源码只跳到锚点，没有目标行高亮 | 黑盒、浏览器探针、视觉 | ◐ 部分 |
+| F-34 | 源码行定位 | 分块源码跳到目标行并高亮；小源码也高亮目标行号并叠加目标行底色 | 黑盒、浏览器探针、视觉 | ✅ 自动 |
 | F-101 | 大源码高亮调度 | 大源码仍按 500 行分块、可见块懒高亮；每轮 `requestIdleCallback` 只高亮一个块，快速滚过时跳过已离开视口的排队块；单块 >256KB 关闭高亮；滚动阶段不产生多块叠加的长任务 | 浏览器探针、CDP 长任务对比；[复测文档](../../tests/fixtures/large-source-highlight/README.md) · [测试报告](../testing/reports/test-report-2026-11-07-large-source-highlight.md) | ✅ 自动 |
 | F-102 | 资源按需加载与压缩 | 源码页/含代码文档才加载 highlight.js 与 highlight.css；文本响应 gzip/br、二进制不压缩并带 Vary；vendor CSS 构建时 minify；旧外壳 CSS 清理；meta description | 黑盒、浏览器探针、Lighthouse；[复测文档](../../tests/fixtures/performance/README.md) · [测试报告](../testing/reports/test-report-2026-11-11-performance.md) | ✅ 自动 |
 | F-106 | 非文档页无阴影与源码行号 | `source`/`dir`/`search`/`other` 的 `.content-card` 去掉投影只留描边；源码行号 12px、行高与代码统一 21px、等宽右对齐、无分隔线、`position: sticky; left: 0` 横向滚动时固定；行号是 `<pre>`，需显式 `border: 0` 抵消 `markdown.css` 的全局 `pre` 边框 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
@@ -83,7 +83,7 @@
 | F-37 | 内容搜索 | 按检测编码解码后只扫 Markdown 文档（`.md`/`.markdown`）与文本文件；大小写不敏感 | 黑盒搜索 | ✅ 自动 |
 | F-38 | 结果分组与文案 | 按文件分组；显示“条结果”，不出现“命中/实时扫描” | 黑盒、浏览器探针 | ✅ 自动 |
 | F-39 | 文件标题行跳转 | 文件标题整行链接到文件开头；无独立“文件名命中”行 | 黑盒、浏览器探针 | ✅ 自动 |
-| F-40 | Markdown 行定位 | 内容结果跳到渲染页包含该行的最小块并高亮；目标块顶部停在 sticky 页头下方 8px；代码块语言条注入后再定位，避免页面上方增高导致偏移 | 服务端单测、`linetarget` 岛、浏览器；[复测文档](../../tests/fixtures/search-jump/README.md) · [视觉验收](../testing/reports/browser-report-2026-12-08-search-jump.md) | ✅ 自动 |
+| F-40 | Markdown 行定位 | 渲染页为每个文本行输出 `L<n>` 锚点，内容结果优先跳到目标行锚点并高亮最小块；代码块等无文本锚点时回退到最小块；目标停在 sticky 页头下方 8px；代码条注入后再定位 | 服务端单测、`linetarget` 岛、浏览器；[复测文档](../../tests/fixtures/search-jump/README.md) · [视觉验收](../testing/reports/browser-report-2026-12-08-search-jump.md) | ✅ 自动 |
 | F-41 | 文本行定位 | 文本内容结果跳到源码页对应行 | 黑盒、浏览器探针 | ✅ 自动 |
 | F-42 | 搜索弹层与快捷键 | `/` 打开、Enter 提交、Esc 关闭、统一键帽提示 | 浏览器探针 | ✅ 自动 |
 | F-43 | 空结果/截断 | 空结果与结果过多提示使用用户语言 | 服务端单测、黑盒 | ✅ 自动 |
@@ -127,7 +127,7 @@
 |---|---|---|---|---|
 | F-64 | Web 构建 | `build.rs` 调 esbuild；`MDVIEW_WEB_PREBUILT` 支持 musl 交叉构建 | CI 配置、构建日志 | ◐ 部分 |
 | F-65 | CI 矩阵 | macOS/Linux/Windows 测试；4 目标构建；npm typecheck | GitHub Actions | ◐ 部分 |
-| F-66 | Release 工作流 | tag `v*` 构建四平台包、SHA256SUMS、GitHub Release | 未实跑 tag | ○ 待补 |
+| F-66 | Release 工作流 | tag `v*` 构建四平台包、SHA256SUMS、GitHub Release；v3.0.0 已实跑 | GitHub Actions Release run、[v3.0.0 Release](https://github.com/hpyperry/mdview/releases/tag/v3.0.0) | ✅ 自动 |
 | F-67 | Artifact 冒烟 | 发布二进制目录/渲染/资产/下载/CSP | `smoke-artifact.sh` | ✅ 自动 |
 | F-68 | 文档链接/状态检查 | 内部链接可解析；测试计数/分支状态一致 | `tests/check-doc-links.mjs` | ✅ 自动 |
 | F-69 | 性能预算 | 100KB/1MB/10MB/1MB Rust 源码页在预算内 | `perf-source.mjs` | ✅ 自动 |
@@ -139,7 +139,7 @@
 |---|---|---|---|---|
 | F-71 | 无 JS 基线 | 正文、搜索页、源码全文可读；无死按钮/浮层 | 浏览器探针无 JS 段 | ✅ 自动 |
 | F-72 | 焦点与键盘 | 弹层焦点、Esc/外部关闭、焦点归还、修饰键不劫持 | 浏览器探针 | ✅ 自动 |
-| F-73 | 减少动态效果 | `prefers-reduced-motion` 时关闭过渡/动画 | 无专门断言 | ○ 待补 |
+| F-73 | 减少动态效果 | `prefers-reduced-motion` 时关闭过渡/动画；卡片入场动画与过渡为 none | 浏览器探针 | ✅ 自动 |
 | F-74 | 失败状态 | 复制失败（含底部 toast）、导航加载失败、搜索空结果有明确反馈 | 浏览器探针、视觉 | ◐ 部分 |
 
 
@@ -155,7 +155,7 @@
 | F-80 | 触屏下载可见性 | `@media (hover: none)` 下目录行动作常显 | CSS/视觉 | ◐ 部分 |
 | F-81 | 压缩包虚拟路径 | `/a.zip/docs/x.md`；真实目录优先；嵌套包不递归；ZIP/tar 家族/7z 统一 | 服务端单测、黑盒、浏览器探针；[复测文档](../../tests/fixtures/archives/README.md) | ✅ 自动 |
 | F-82 | 压缩包解压缓存 | 0700 临时根、单飞、mtime/size 失效、LRU 清理；缓存复用 | 单测 | ◐ 部分（复用已测，LRU/清理未专门断言） |
-| F-83 | 压缩包安全与上限 | 加密/多卷/穿越/软链/炸弹拒绝；200 MB / 1 GB / 2 万条 / 100 MB | 服务端单测、黑盒 | ◐ 部分（穿越/重复/嵌套已测；加密与体积上限未夹具覆盖） |
+| F-83 | 压缩包安全与上限 | 加密/多卷/穿越/软链/炸弹拒绝；200 MB / 1 GB / 2 万条 / 100 MB | 服务端单测、黑盒、浏览器 | ◐ 部分（穿越/重复/嵌套/加密已测；体积上限未夹具覆盖） |
 | F-84 | 压缩包文件名编码 | UTF-8 → GBK → CP437 回退 | 单测 | ◐ 部分（GBK 单测；CP437 委托 zip） |
 | F-85 | 压缩包导航/搜索边界 | 导航只显示包文件；搜索不扫包内；`--safe` 不可见 | 黑盒 | ✅ 自动 |
 | F-86 | 导航容错 | 初始树与 `dir` 响应都跳过读不了的目录/条目并标 `partial: true`，导航浮岛显示提示；被请求目录本身不可读 500；根目录不可读 500 | 服务端单测 | ✅ 自动 |

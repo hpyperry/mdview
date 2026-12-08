@@ -40,3 +40,4 @@
 | 2026-12-08 | 源码页 VS Code 式缩略图 | [browser-report-2026-12-08-source-minimap-vscode.md](browser-report-2026-12-08-source-minimap-vscode.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-107 |
 | 2026-12-08 | 主岛自定义滚动条（文档/目录/搜索） | [browser-report-2026-12-08-card-scrollbar.md](browser-report-2026-12-08-card-scrollbar.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-111 |
 | 2026-12-08 | 搜索结果跳转定位 | [browser-report-2026-12-08-search-jump.md](browser-report-2026-12-08-search-jump.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-40 |
+| 2026-12-08 | 3.0.1 行级定位与覆盖补齐 | [browser-report-2026-12-08-3.0.1-line-target.md](browser-report-2026-12-08-3.0.1-line-target.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-34 / F-40 / F-73 / F-83 |

@@ -58,6 +58,8 @@ export function mountLineTarget(): void {
 
     const target = best ?? next?.element ?? previous?.element;
     if (!target) return;
+    const lineAnchor = document.getElementById(`L${line}`);
+    const scrollTarget = lineAnchor && target.contains(lineAnchor) ? lineAnchor : target;
     target.classList.add('line-target');
     highlightTimer = window.setTimeout(() => target.classList.remove('line-target'), 2400);
     window.requestAnimationFrame(() => {
@@ -65,11 +67,11 @@ export function mountLineTarget(): void {
       if (card && card.scrollHeight > card.clientHeight) {
         const head = card.querySelector<HTMLElement>('.island-head');
         const offset = (head ? head.offsetHeight : 0) + 8;
-        const delta = target.getBoundingClientRect().top - card.getBoundingClientRect().top - offset;
+        const delta = scrollTarget.getBoundingClientRect().top - card.getBoundingClientRect().top - offset;
         card.scrollTop += Math.round(delta);
         return;
       }
-      target.scrollIntoView({ block: 'start', behavior: 'auto' });
+      scrollTarget.scrollIntoView({ block: 'start', behavior: 'auto' });
     });
   }
 

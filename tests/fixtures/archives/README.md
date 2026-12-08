@@ -35,12 +35,15 @@ cargo build --release
 9. `?download=1` 下载整包或条目。
    预期：整包返回原始字节；条目返回解压后的字节与附件头。
 
+10. 打开 `/encrypted.zip/`。
+    预期：返回“请求无法处理”，不列出条目、不解压。
+
 ## 自动化覆盖
 
 - `src/archive.rs`：扩展名/别名检测、标签、tar 三件套提取、ZIP 容器、xz 内存上限。
 - `src/server.rs`：虚拟路径、ZIP 容器标签、`.xhtml` 源码页、嵌套包、safe、错误路径。
 - `tests/selftest-rust.sh`：真二进制上的 tar.bz2/tar.xz、jar/epub/cbz、`.xhtml`。
-- `tests/browser-probe.mjs`：ZIP 容器页面与 `.epub` 章节源码页。
+- `tests/browser-probe.mjs`：ZIP 容器页面、`.epub` 章节源码页与加密 ZIP 拒绝。
 
 ## 已知限制
 
@@ -49,7 +52,7 @@ cargo build --release
 - 嵌套压缩包只当普通文件下载，不递归解压。
 - `.epub` 只是 ZIP 归档浏览，`.xhtml` 不渲染成阅读器页面；`.jar`/`.apk` 中的代码
   不会执行。
-- 加密、多卷、损坏包整包拒绝；条目超过 2 万或解压超过 1 GB 也会拒绝。
+- 加密、多卷、损坏包整包拒绝；条目超过 2 万或解压超过 1 GB 也会拒绝。加密包夹具是 `encrypted.zip`。
 - xz 解码器内存上限 128 MiB；异常大字典的包会被拒绝。
 
 ## 清理

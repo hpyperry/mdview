@@ -31,12 +31,16 @@ const URL_SEGMENT_SET: &AsciiSet = &CONTROLS
 #[derive(Debug, Default)]
 struct RenderCtx {
     doc_rel: String,
+    line_anchors: bool,
+    last_anchor_line: usize,
 }
 
 impl RenderCtx {
-    fn new(doc_rel: &str) -> Self {
+    fn new(doc_rel: &str, line_anchors: bool) -> Self {
         Self {
             doc_rel: doc_rel.to_string(),
+            line_anchors,
+            last_anchor_line: 0,
         }
     }
 }
@@ -84,7 +88,7 @@ fn render_markdown_inner(input: &str, doc_rel: &str, sourcepos: bool) -> String 
     let root = parse_document(&arena, input, &options);
     trim_autolink_tails(&arena, root);
     let mut output = String::new();
-    let ctx = RenderCtx::new(doc_rel);
+    let ctx = RenderCtx::new(doc_rel, sourcepos);
     MvFormatter::format_document(root, &options, &mut output, ctx).expect("format markdown");
     output
 }
@@ -169,6 +173,19 @@ fn trim_autolink_tails<'a>(arena: &'a Arena<'a>, root: &'a AstNode<'a>) {
 }
 
 create_formatter!(MvFormatter<RenderCtx>, {
+    NodeValue::Text(ref literal) => |context, node, entering| {
+        if entering {
+            if context.user.line_anchors {
+                let line = node.data().sourcepos.start.line;
+                if line > 0 && context.user.last_anchor_line != line {
+                    context.user.last_anchor_line = line;
+                    let anchor = format!("<span class=\"src-line\" id=\"L{line}\"></span>");
+                    context.write_str(&anchor)?;
+                }
+            }
+            context.escape(literal)?;
+        }
+    },
     NodeValue::Link(ref nl) => |context, node, entering| {
         let _ = node;
         if !is_safe_link(&nl.url) {
@@ -419,6 +436,11 @@ mod tests {
             "{located}"
         );
         assert!(located.contains("<p data-sourcepos=\"3:1-3:"), "{located}");
+        assert!(
+            located.contains("<span class=\"src-line\" id=\"L3\"></span>正文"),
+            "{located}"
+        );
+        assert!(!plain.contains("src-line"), "{plain}");
     }
 
     #[test]

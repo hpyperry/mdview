@@ -238,7 +238,7 @@ async function writeFixture(root) {
     join(root, 'evil.svg'),
     '<svg xmlns="http://www.w3.org/2000/svg"><script>document.documentElement.dataset.x=1</script></svg>\n',
   );
-  for (const name of ['sample.zip', 'sample.jar', 'sample.epub', 'sample.cbz', 'sample.tar.bz2', 'sample.tar.xz']) {
+  for (const name of ['sample.zip', 'sample.jar', 'sample.epub', 'sample.cbz', 'sample.tar.bz2', 'sample.tar.xz', 'encrypted.zip']) {
     await copyFile(join(REPO, 'tests', 'fixtures', 'archives', name), join(root, name));
   }
   await copyFile(join(REPO, 'tests', 'fixtures', 'archives', 'docs', 'page.xhtml'), join(root, 'page.xhtml'));
@@ -420,6 +420,7 @@ async function main() {
     await goto('/page.md');
     check('标题渲染', (await evaluate('document.querySelector("article.markdown-body h1").textContent')) === 'Probe');
     check('文档页不挂 minimap', (await evaluate('document.querySelector(".minimap") === null')) === true);
+    await waitFor('document.querySelector(".card-scrollbar") !== null', 3000);
     const docRail = await evaluate(`(() => {
       const rail = document.querySelector('.card-scrollbar');
       const card = document.querySelector('.content-card');
@@ -442,8 +443,10 @@ async function main() {
     );
     check('文档页滚动条默认隐藏', docRail?.opacity === '0', JSON.stringify(docRail));
     await evaluate('document.querySelector(".content-card").scrollTop = 400');
-    await sleep(180);
-    check('文档页滚动条滚动时显示', (await evaluate('getComputedStyle(document.querySelector(".card-scrollbar")).opacity')) === '1');
+    check(
+      '文档页滚动条滚动时显示',
+      await waitFor('getComputedStyle(document.querySelector(".card-scrollbar")).opacity === "1"', 2000),
+    );
     await evaluate('document.querySelector(".content-card").scrollTop = 0');
     await evaluate('document.getElementById("find-open").click()');
     check('查找面板打开', await waitFor('document.getElementById("find-panel")?.hidden === false', 2000));
@@ -1124,9 +1127,29 @@ async function main() {
       JSON.stringify(wideTable),
     );
 
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await goto('/page.md');
+    const reducedMotion = await evaluate(`(() => {
+      const card = document.querySelector('.content-card');
+      const style = getComputedStyle(card);
+      return {
+        matches: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        animation: style.animationName,
+        transition: style.transitionDuration,
+      };
+    })()`);
+    check(
+      '减少动态效果关闭卡片动画',
+      reducedMotion.matches && reducedMotion.animation === 'none' && reducedMotion.transition === '0s',
+      JSON.stringify(reducedMotion),
+    );
+    await page.send('Emulation.setEmulatedMedia', { media: '', features: [] });
+    await goto('/page.md');
+
     console.log('== shell alignment ==');
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await goto('/sub/');
+    await waitFor('document.querySelector(".card-scrollbar") !== null', 3000);
     const dirRail = await evaluate(`(() => {
       const rail = document.querySelector('.card-scrollbar');
       const card = document.querySelector('.content-card');
@@ -1566,6 +1589,14 @@ async function main() {
     check('无语言源码不自动高亮', (await evaluate('document.querySelectorAll("pre code.hljs").length')) === 0);
     await goto('/small.rs');
     check('小源码按语言高亮', await waitFor('document.querySelectorAll(".source .code code.hljs span").length > 0', 3000));
+    await goto('/small.rs#L3');
+    check('小源码行锚点高亮', await waitFor('document.querySelector(".source .gutter a.target") !== null', 3000));
+    const smallTarget = await evaluate(`(() => {
+      const overlay = document.querySelector('.source-target-line');
+      const anchor = document.getElementById('L3');
+      return { overlay: Boolean(overlay), target: anchor?.classList.contains('target') === true };
+    })()`);
+    check('小源码有目标行底色', smallTarget.overlay && smallTarget.target, JSON.stringify(smallTarget));
     const smallSource = await evaluate(`(() => {
       const gutter = document.querySelector('.source .gutter');
       const code = document.querySelector('.source .code code');
@@ -1699,11 +1730,13 @@ async function main() {
     await sleep(200);
     const shiftedStart = await evaluate('Number(document.querySelector(".minimap").dataset.windowStart)');
     check('minimap 只画比例窗口', shiftedStart > 0 && shiftedStart < 200 && windowShift.lines === 15001, JSON.stringify({ ...windowShift, shiftedStart }));
-    const railShown = await evaluate(`(() => {
-      const rail = document.querySelector('.card-scrollbar');
-      return { opacity: getComputedStyle(rail).opacity, scrolling: rail.classList.contains('is-scrolling') };
-    })()`);
-    check('滚动条滚动时显示', railShown.opacity === '1' && railShown.scrolling, JSON.stringify(railShown));
+    check(
+      '滚动条滚动时显示',
+      await waitFor(`(() => {
+        const rail = document.querySelector('.card-scrollbar');
+        return getComputedStyle(rail).opacity === '1' && rail.classList.contains('is-scrolling');
+      })()`, 2000),
+    );
     const minimapDrag = await evaluate(`(() => {
       const host = document.querySelector('.minimap');
       const view = document.querySelector('.minimap-view');
@@ -1867,6 +1900,7 @@ async function main() {
     })()`);
     check('搜索页头平铺', Math.round(searchGeom.titleX - searchGeom.headX) <= 32 && Math.abs(searchGeom.headX - searchGeom.cardX) <= 2 && Math.abs(searchGeom.headRight - searchGeom.cardRight) <= 2, JSON.stringify(searchGeom));
     check('搜索页头表单在右侧', searchGeom.formX > searchGeom.titleX && searchGeom.formRight >= searchGeom.headRight - 40, JSON.stringify(searchGeom));
+    await waitFor('document.querySelector(".card-scrollbar") !== null', 3000);
     const searchRail = await evaluate(`(() => {
       const rail = document.querySelector('.card-scrollbar');
       const card = document.querySelector('.content-card');
@@ -1901,14 +1935,21 @@ async function main() {
     })()`);
     await goto(midHit || '/page.md');
     check('搜索结果跳到 Markdown 行', await waitFor('!!document.querySelector(".line-target")', 2000));
+    const jumpLine = Number.parseInt((midHit || '').split('#L')[1] || '0', 10);
     const jumpPos = await evaluate(`(() => {
       const target = document.querySelector('.line-target');
+      const anchor = document.getElementById('L${jumpLine}');
       const head = document.querySelector('.island-head');
-      return target && head ? { target: Math.round(target.getBoundingClientRect().top), headBottom: Math.round(head.getBoundingClientRect().bottom) } : null;
+      return target && head ? {
+        target: Math.round((anchor || target).getBoundingClientRect().top),
+        block: Math.round(target.getBoundingClientRect().top),
+        anchor: Boolean(anchor),
+        headBottom: Math.round(head.getBoundingClientRect().bottom),
+      } : null;
     })()`);
     check(
       '行定位停在页头下方',
-      jumpPos !== null && jumpPos.target >= jumpPos.headBottom + 4 && jumpPos.target <= jumpPos.headBottom + 20,
+      jumpPos !== null && jumpPos.anchor === true && jumpPos.target >= jumpPos.headBottom + 4 && jumpPos.target <= jumpPos.headBottom + 20,
       JSON.stringify(jumpPos),
     );
     await goto('/search?__mdview=search&q=plain');
@@ -2194,6 +2235,9 @@ async function main() {
     check('CBZ 页面面包屑', (await evaluate('document.querySelector(".gap-crumb .crumbs")?.textContent'))?.includes('sample.cbz'));
     await goto('/sample.cbz/page-01.png');
     check('CBZ 图片内联', (await evaluate('document.contentType')) === 'image/png');
+    await goto('/encrypted.zip/');
+    const encrypted = await evaluate(`(() => ({ page: document.body.dataset.page, text: document.body.innerText }))()`);
+    check('加密压缩包被拒绝', encrypted.page === 'other' && encrypted.text.includes('请求无法处理'), JSON.stringify(encrypted));
     await goto('/page.xhtml');
     check('xhtml 源码页', (await evaluate('document.querySelector("h1")?.textContent')) === 'page.xhtml');
     check('xhtml 源码内容', (await evaluate('document.body.textContent'))?.includes('xhtmlneedle'));
