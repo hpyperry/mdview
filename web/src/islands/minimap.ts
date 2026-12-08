@@ -9,6 +9,8 @@ const LINE_HEIGHT = 2;
 const MAX_COLUMNS = 120;
 const TILE_LINES = 1024;
 const MAX_TILES = 8;
+let glyphFont = '';
+const glyphMasks = new Map<string, [boolean, boolean]>();
 const MIN_SLIDER = 24;
 const SCROLL_FADE_MS = 900;
 const COLOR_REFRESH_MS = 80;
@@ -179,6 +181,36 @@ export function mountMinimap(): void {
     return undefined;
   }
 
+  function glyphBits(char: string): [boolean, boolean] | null {
+    const code = char.codePointAt(0) ?? 0;
+    if (code < 32 || code > 126) return null;
+    if (!glyphFont) glyphFont = 'monospace';
+    const cached = glyphMasks.get(char);
+    if (cached) return cached;
+    const canvas = document.createElement('canvas');
+    canvas.width = 10;
+    canvas.height = 16;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return null;
+    context.font = `13px ${glyphFont}`;
+    context.textBaseline = 'middle';
+    context.fillStyle = '#000';
+    context.fillText(char, 0, 8);
+    const data = context.getImageData(0, 0, 10, 16).data;
+    let top = false;
+    let bottom = false;
+    for (let row = 0; row < 16; row += 1) {
+      for (let column = 0; column < 10; column += 1) {
+        if (data[(row * 10 + column) * 4 + 3] < 32) continue;
+        if (row < 8) top = true;
+        else bottom = true;
+      }
+    }
+    const bits: [boolean, boolean] = [top, bottom];
+    glyphMasks.set(char, bits);
+    return bits;
+  }
+
   function drawLine(target: CanvasRenderingContext2D, line: SourceLine, y: number): void {
     let column = 0;
     for (const run of line) {
@@ -194,7 +226,14 @@ export function mountMinimap(): void {
         }
         const codePoint = char.codePointAt(0) ?? 0;
         target.fillStyle = run.color;
-        target.fillRect(column, y, 1, 1);
+        const bits = glyphBits(char);
+        if (bits) {
+          if (bits[0]) target.fillRect(column, y, 1, 1);
+          if (bits[1]) target.fillRect(column, y + 1, 1, 1);
+          if (!bits[0] && !bits[1]) target.fillRect(column, y, 1, 1);
+        } else {
+          target.fillRect(column, y, 1, 1);
+        }
         column += isWide(codePoint) ? 2 : 1;
       }
     }
@@ -326,6 +365,9 @@ export function mountMinimap(): void {
     const codeElement = document.querySelector<HTMLElement>('.source .code code, .source-chunk .code code');
     const lineHeight = codeElement ? Number.parseFloat(getComputedStyle(codeElement).lineHeight) : 21;
     editorLineHeight = Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : 21;
+    const family = codeElement ? getComputedStyle(codeElement).fontFamily : 'monospace';
+    if (glyphFont && glyphFont !== family) glyphMasks.clear();
+    glyphFont = family;
     const bodyTop = Math.round(cardTop + card!.clientTop + headHeight);
     const bodyHeight = Math.round(Math.max(0, card!.clientHeight - headHeight - BOTTOM_GAP));
     host.style.width = `${width}px`;
