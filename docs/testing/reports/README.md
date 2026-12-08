@@ -39,3 +39,4 @@
 | 2026-12-08 | 代码与文档陈旧内容整理 | [test-report-2026-12-08-code-cleanup.md](test-report-2026-12-08-code-cleanup.md) | 无截图（计算样式快照对比） | F-100 / F-110 |
 | 2026-12-08 | 源码页 VS Code 式缩略图 | [browser-report-2026-12-08-source-minimap-vscode.md](browser-report-2026-12-08-source-minimap-vscode.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-107 |
 | 2026-12-08 | 主岛自定义滚动条（文档/目录/搜索） | [browser-report-2026-12-08-card-scrollbar.md](browser-report-2026-12-08-card-scrollbar.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-111 |
+| 2026-12-08 | 搜索结果跳转定位 | [browser-report-2026-12-08-search-jump.md](browser-report-2026-12-08-search-jump.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-40 |

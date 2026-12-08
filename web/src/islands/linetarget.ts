@@ -61,6 +61,14 @@ export function mountLineTarget(): void {
     target.classList.add('line-target');
     highlightTimer = window.setTimeout(() => target.classList.remove('line-target'), 2400);
     window.requestAnimationFrame(() => {
+      const card = target.closest<HTMLElement>('.content-card');
+      if (card && card.scrollHeight > card.clientHeight) {
+        const head = card.querySelector<HTMLElement>('.island-head');
+        const offset = (head ? head.offsetHeight : 0) + 8;
+        const delta = target.getBoundingClientRect().top - card.getBoundingClientRect().top - offset;
+        card.scrollTop += Math.round(delta);
+        return;
+      }
       target.scrollIntoView({ block: 'start', behavior: 'auto' });
     });
   }

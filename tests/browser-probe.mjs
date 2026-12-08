@@ -1127,7 +1127,7 @@ async function main() {
     })()`);
     check(
       '目录页滚动条在岛内',
-      dirRail !== null && dirRail.native === 'none' && dirRail.top >= dirRail.cardTop - 1 && dirRail.bottom <= dirRail.cardBottom - 6,
+      dirRail !== null && dirRail.native === 'none' && dirRail.top >= dirRail.cardTop + 4 && dirRail.bottom <= dirRail.cardBottom - 6,
       JSON.stringify(dirRail),
     );
     const dirShell = await evaluate(`(() => {
@@ -1867,7 +1867,7 @@ async function main() {
     })()`);
     check(
       '搜索页滚动条在岛内',
-      searchRail !== null && searchRail.native === 'none' && searchRail.top >= searchRail.cardTop - 1 && searchRail.bottom <= searchRail.cardBottom - 6,
+      searchRail !== null && searchRail.native === 'none' && searchRail.top >= searchRail.cardTop + 4 && searchRail.bottom <= searchRail.cardBottom - 6,
       JSON.stringify(searchRail),
     );
     const docHit = await evaluate(`(() => {
@@ -1884,6 +1884,23 @@ async function main() {
     await goto(lateHit || '/page.md');
     check('渲染页行定位高亮', await waitFor('!!document.querySelector(".line-target")', 2000));
     check('渲染页滚动到命中行', (await currentScrollTop()) > 0);
+    await goto('/search?__mdview=search&q=' + encodeURIComponent('第 60 段'));
+    const midHit = await evaluate(`(() => {
+      const link = document.querySelector('.result-group .hit[href*="#L"]');
+      return link ? link.getAttribute('href') : null;
+    })()`);
+    await goto(midHit || '/page.md');
+    check('搜索结果跳到 Markdown 行', await waitFor('!!document.querySelector(".line-target")', 2000));
+    const jumpPos = await evaluate(`(() => {
+      const target = document.querySelector('.line-target');
+      const head = document.querySelector('.island-head');
+      return target && head ? { target: Math.round(target.getBoundingClientRect().top), headBottom: Math.round(head.getBoundingClientRect().bottom) } : null;
+    })()`);
+    check(
+      '行定位停在页头下方',
+      jumpPos !== null && jumpPos.target >= jumpPos.headBottom + 4 && jumpPos.target <= jumpPos.headBottom + 20,
+      JSON.stringify(jumpPos),
+    );
     await goto('/search?__mdview=search&q=plain');
     const textHit = await evaluate(`(() => {
       const group = Array.from(document.querySelectorAll('.result-group')).find((node) => node.textContent.includes('plain.txt'));

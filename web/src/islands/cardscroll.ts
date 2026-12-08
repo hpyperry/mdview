@@ -64,8 +64,10 @@ export function mountCardScrollbar(): void {
     const headHeight = head ? head.offsetHeight : 0;
     const contentRight = cardLeft + card!.clientLeft + card!.clientWidth;
     const railLeft = Math.round(contentRight - RAIL_WIDTH);
-    const railTop = Math.round(cardTop + card!.clientTop + headHeight);
-    railHeight = Math.round(Math.max(0, card!.clientHeight - headHeight - BOTTOM_GAP));
+    // Pages without a sticky header start just below the island's rounded top edge.
+    const topGap = headHeight > 0 ? 0 : BOTTOM_GAP;
+    const railTop = Math.round(cardTop + card!.clientTop + headHeight + topGap);
+    railHeight = Math.round(Math.max(0, card!.clientHeight - headHeight - topGap - BOTTOM_GAP));
     rail.style.left = `${railLeft}px`;
     rail.style.top = `${railTop}px`;
     rail.style.height = `${railHeight}px`;

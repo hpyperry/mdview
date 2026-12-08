@@ -236,7 +236,7 @@ nchk "大源码不截断" "$BIG" '前 1000 行'
 nchk "大源码无 text 通道" "$BIG" '?text=1'
 
 RENDER="$(curl -s "$BASE/a.md")"
-chk "文档岛清单" "$RENDER" 'data-islands="appearance nav search islandhead more totop scrollbar filetools toc linetarget code media export"' 
+chk "文档岛清单" "$RENDER" 'data-islands="appearance nav search islandhead more totop scrollbar filetools toc code linetarget media export"' 
 nchk "文档不挂 source 岛" "$RENDER" ' source"'
 chk "渲染页行定位数据" "$RENDER" 'data-sourcepos='
 chk "Markdown 标题" "$RENDER" '<h1 id="hello"'

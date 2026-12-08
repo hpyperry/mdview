@@ -3864,7 +3864,7 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         islands.push("filetools");
     }
     if is_doc {
-        islands.extend(["toc", "linetarget", "code", "media", "export"]);
+        islands.extend(["toc", "code", "linetarget", "media", "export"]);
     }
     if page.kind == PageKind::Source {
         islands.push("source");
@@ -4891,7 +4891,7 @@ mod tests {
         assert!(html.contains("class=\"toc-rail\" id=\"toc-rail\""));
         assert!(html.contains("id=\"toc-slot\""));
         assert!(html.contains(
-            "data-islands=\"appearance nav search islandhead more totop scrollbar filetools toc linetarget code media export\""
+            "data-islands=\"appearance nav search islandhead more totop scrollbar filetools toc code linetarget media export\""
         ));
         assert!(html.contains("<html lang=\"zh-CN\" class=\"no-js\" data-style=\"xcode\">"));
         assert!(html.contains("id=\"appearance-toggle\""));

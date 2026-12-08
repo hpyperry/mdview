@@ -80,7 +80,7 @@ export const islands: Record<string, IslandDefinition> = {
   },
   linetarget: {
     name: 'linetarget',
-    when: 'immediate',
+    when: 'idle',
     root: () => document.querySelector('.markdown-body'),
     mount: mountLineTarget,
   },

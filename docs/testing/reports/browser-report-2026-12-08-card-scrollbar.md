@@ -23,7 +23,7 @@
 |---|---|---|
 | 单元/集成 | `cargo test` | 101 + 137 + 32 golden 全过 |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=468 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=470 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 | 全量本地验收 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |
@@ -44,7 +44,7 @@
 - 新增 `web/src/islands/cardscroll.ts`，服务端在非源码页的 `data-islands`
   追加 `scrollbar`。
 - JS 挂载后在 `.content-card` 右边缘创建 10px 轨道和 6px 滑块：
-  - 有 `.island-head` 的页面从页头下边缘开始；目录/搜索从主岛顶部开始；
+  - 有 `.island-head` 的页面从页头下边缘开始；目录/搜索从主岛顶部内侧 8px 开始；
   - 高度减去 8px，避免压到主岛圆角；
   - 默认 `opacity: 0`，滚动或悬停轨道时显示，停止滚动约 900ms 后淡出；
   - 支持拖动滑块与在轨道上滚轮。
@@ -57,7 +57,7 @@
 |---|---|---|---|---|---|
 | F-111 | 文档静止 | 打开 `/AGENTS.md` | 无任何滚动条；原生 `scrollbar-width: none` | 通过 | `../evidence/2026-12-08/card-scrollbar-doc-rest.png` |
 | F-111 | 文档滚动 | 滚到 1200px | 轨道从页头下边缘出现，滑块可见 | 通过 | `card-scrollbar-doc.png` |
-| F-111 | 目录页 | 打开 `/tests/fixtures/` 并滚动 | 右侧 10px 轨道，从主岛顶部开始，默认隐藏 | 通过 | `card-scrollbar-dir.png` |
+| F-111 | 目录页 | 打开 `/tests/fixtures/` 并滚动 | 右侧 10px 轨道，从主岛顶部内侧 8px 开始，默认隐藏 | 通过 | `card-scrollbar-dir.png` |
 | F-111 | 搜索页 | 打开搜索结果并滚动 | 同上 | 通过 | `card-scrollbar-search.png` |
 | F-111 | 页头隔离 | 量轨道 top/主岛 | 文档轨道 top = 页头 bottom，目录/搜索 = 主岛 top | 通过 | 探针断言 |
 | F-111 | 默认隐藏 | 页面静止 | 轨道 computed opacity 为 0 | 通过 | 探针断言 |
@@ -69,7 +69,7 @@
 ## 覆盖缺口
 
 - 只在 Chrome 158 上验证；Chromium 88 不做真机视觉检查，只由 CSS 基线 lint 覆盖。
-- 目录/搜索页的页头不是 sticky，轨道从主岛顶部开始；如果以后把它们的页头
+- 目录/搜索页的页头不是 sticky，轨道从主岛顶部内侧 8px 开始；如果以后把它们的页头
   改成 sticky，需要把 `cardscroll` 的 `island-head` 选择器扩展到对应页头。
 - 自定义轨道不进入 Tab 焦点顺序，键盘依赖 PageDown/方向键滚动；原生 no-JS
   回退保留滚动条。
@@ -79,4 +79,4 @@
 
 Markdown、目录、搜索等非源码页统一使用正文区内的按需滚动条，不再出现横跨
 页头、常显的原生滚动条；源码页继续由缩略图岛管理。新增 5 条浏览器断言
-（468 项），全量本地套件通过。
+（470 项），全量本地套件通过。
