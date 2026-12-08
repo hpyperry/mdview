@@ -483,9 +483,8 @@ body[data-page="source"] .main { position: relative; }
 .minimap.is-scrolling .minimap-view { opacity: 1; }
 @media (min-width: 901px) {
   /* 原生滚动条保留在缩略图右侧；缩略图只占用内容区右侧。 */
-  body[data-page="source"] .content-card { scrollbar-width: thin; }
   body[data-page="source"] .content-card::-webkit-scrollbar { width: 10px; height: 10px; }
-  body[data-page="source"] .content-card::-webkit-scrollbar-track { background: transparent; }
+  body[data-page="source"] .content-card::-webkit-scrollbar-track { background: var(--surface); }
   body[data-page="source"] .content-card::-webkit-scrollbar-thumb {
     border: 3px solid transparent; border-radius: 999px;
     background: var(--border-strong); background-clip: padding-box;
