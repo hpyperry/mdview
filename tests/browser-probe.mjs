@@ -1575,6 +1575,25 @@ async function main() {
       return { hostTop: Math.round(host.top), headBottom: Math.round(head.bottom) };
     })()`);
     check('minimap 不覆盖页头', minimapBounds.hostTop >= minimapBounds.headBottom - 1, JSON.stringify(minimapBounds));
+    const minimapInside = await evaluate(`(() => {
+      const host = document.querySelector('.minimap').getBoundingClientRect();
+      const card = document.querySelector('.content-card').getBoundingClientRect();
+      return {
+        hostLeft: Math.round(host.left),
+        hostRight: Math.round(host.right),
+        hostBottom: Math.round(host.bottom),
+        cardLeft: Math.round(card.left),
+        cardRight: Math.round(card.right),
+        cardBottom: Math.round(card.bottom),
+      };
+    })()`);
+    check(
+      'minimap 不超出主岛',
+      minimapInside.hostLeft >= minimapInside.cardLeft &&
+        minimapInside.hostRight <= minimapInside.cardRight - 6 &&
+        minimapInside.hostBottom <= minimapInside.cardBottom - 6,
+      JSON.stringify(minimapInside),
+    );
     const totopGap = await evaluate(`(() => {
       const totop = document.querySelector('.totop')?.getBoundingClientRect();
       const minimap = document.querySelector('.minimap')?.getBoundingClientRect();

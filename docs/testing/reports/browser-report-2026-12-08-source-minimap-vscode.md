@@ -23,7 +23,7 @@
 |---|---|---|
 | 单元/集成 | `cargo test` | 101 + 137 + 32 golden 全过 |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=459 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=460 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 | CSS 基线 | `node tests/check-css-baseline.mjs` | ok（3 stylesheets） |
@@ -43,6 +43,12 @@
 
 短文件内容不足一屏时在缩略图顶部按真实行数绘制，不显示视口框；主题、外观
 风格和分块高亮变化都会触发重绘；900px 以下隐藏，源码页退回普通滚动。
+
+复核时发现缩略图会从主岛底部露出：它是 `.main` 的绝对定位子元素，不在
+`.content-card` 的圆角裁剪范围内；旧布局用 `getBoundingClientRect()` 在卡片
+240ms 入场动画期间取 top/height，底部多出约 2px，方角会压到主岛圆角外面。
+现在改用 `offsetTop/offsetLeft + clientTop/clientHeight` 计算，高度再减 8px，
+底部与右侧都留在主岛内；探针新增 `minimap 不超出主岛`。
 
 ## 复测步骤与证据
 
@@ -74,4 +80,4 @@
 
 缩略图从“压缩条形码”改为 VS Code 式 proportional 文本缩略图：真实字符、语法色、
 比例窗口、悬停视口框、可点击拖动、保留原生滚动条。查找框与回顶按钮的间距从
-8px 调到 14px。浏览器探针 459 项与全量本地套件通过。
+8px 调到 14px。浏览器探针 460 项与全量本地套件通过。
