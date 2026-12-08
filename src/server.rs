@@ -3913,8 +3913,8 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
          <link rel=\"stylesheet\" href=\"/_assets/app.css?__mdview=asset&v={version}\">\
          <link rel=\"icon\" type=\"image/svg+xml\" href=\"/_assets/favicon.svg?__mdview=asset&v={version}\">\
          <link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/_assets/favicon.png?__mdview=asset&v={version}\">\
-         {highlight_js}\
          <script nonce=\"{nonce}\" src=\"/_assets/app.js?__mdview=asset&v={version}\" defer></script>\
+         {highlight_js}\
          </head><body data-totop=\"1\" data-page=\"{page_class}\" data-islands=\"{islands}\" \
          data-current-path=\"{current_path}\" data-current-dir=\"{current_is_dir}\">\
          <div class=\"{app_class}\"><header class=\"topbar\">\

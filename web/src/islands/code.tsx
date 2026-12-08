@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import { Icon } from '../icons';
-import { copyText, hasExplicitLanguage, languageOf } from '../utils';
+import { copyText, hasExplicitLanguage, languageOf, whenHljsReady } from '../utils';
 
 const MAX_HIGHLIGHT_CHARS = 256 * 1024;
 
@@ -58,7 +58,7 @@ export function mountMarkdownCode(): void {
     if (skipped) code.dataset.highlightSkipped = '1';
     render(<CodeBar code={code} lang={lang} skipped={skipped} />, bar);
 
-    if (skipped || !window.hljs || !hasExplicitLanguage(code)) continue;
+    if (skipped || !hasExplicitLanguage(code)) continue;
     const highlight = () => {
       try {
         window.hljs?.highlightElement(code);
@@ -72,11 +72,11 @@ export function mountMarkdownCode(): void {
       const observer = new IntersectionObserver((entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
-        highlight();
+        whenHljsReady(highlight);
       }, { root: scrollRoot, rootMargin: '1200px 0px' });
       observer.observe(wrapper);
     } else {
-      highlight();
+      whenHljsReady(highlight);
     }
   }
 }

@@ -500,6 +500,9 @@ body[data-page="source"] .main { position: relative; }
 .card-scrollbar:hover .card-scrollbar-thumb,
 .card-scrollbar.is-dragging .card-scrollbar-thumb { background: var(--muted); }
 @media (min-width: 901px) {
+  /* Reserve the minimap column before the island boots so the code does not
+     reflow when the skeleton is replaced by the live canvas. */
+  body[data-page="source"] { --minimap-reserve: calc(var(--minimap-width) + var(--minimap-gap) + 18px); }
   /* JS 挂载时用正文区内的自定义轨道，原生滚动条不再跨过页头。 */
   body.has-card-scrollbar .content-card { scrollbar-width: none; }
   body.has-card-scrollbar .content-card::-webkit-scrollbar { width: 0; height: 0; }
@@ -849,7 +852,7 @@ body[data-page="source"] .source { min-height: 100%; }
   align-items: start;
   margin-top: var(--island-gap);
 }
-.main { min-width: 0; padding: 0; }
+.main { position: relative; min-width: 0; padding: 0; }
 .content-card {
   width: 100%;
   max-width: none;

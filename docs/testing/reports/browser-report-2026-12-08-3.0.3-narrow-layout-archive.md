@@ -30,6 +30,7 @@
 | 编号 | 场景 | 操作 | 预期 | 结果 | 证据 |
 |---|---|---|---|---|---|
 | F-107 | 缩略图字形与窗口 | 打开 `/AGENTS.md?raw=1` 与 15000 行 `/big.txt?raw=1` | 字形有粗细层次、CJK 不再整块，2px/行窗口随滚动移动 | 通过 | `minimap-proportional.png` |
+| F-107 | 缩略图加载顺序 | 首次打开 `/AGENTS.md?raw=1` | 外壳随岛屿启动出现，源码列不回流；模型与图块下一帧绘制 | 通过 | DOM 观测：boot 79ms / host 82ms / boot end 117ms |
 | F-56 | 390 长文件名 | 打开含超长文件名的目录 | 名称两行截断，`title` 保存全名，行高约 60px，操作不挤压 | 通过 | `long-name-390.png` |
 | F-82 | LRU 清理 | 单元测试构造超 4 GB 缓存 | 淘汰最久未用条目并删除临时目录 | 通过 | `cargo test --lib archive` |
 | F-83 | 体积上限 | 单元测试超过单条/总解压上限 | 返回 too_large，不写文件 | 通过 | `cargo test --lib archive` |

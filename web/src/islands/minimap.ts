@@ -161,7 +161,7 @@ export function mountMinimap(): void {
   let frame = 0;
   let colorTimer = 0;
   let scrollTimer = 0;
-  let model = buildModel();
+  let model: SourceModel = { total: 0, chunks: [] };
   let allDirty = false;
   const dirtyChunks = new Set<HTMLElement>();
   const tiles = new Map<number, HTMLCanvasElement>();
@@ -617,5 +617,16 @@ export function mountMinimap(): void {
     colorObserver.observe(sourceWrap, { subtree: true, childList: true, characterData: true });
   }
 
+  // Paint the empty panel with the page, then build the full line model and
+  // first tile on the next frame. Building synchronously delayed the whole
+  // minimap by ~100ms after the source text was already visible.
   layout();
+  // Wait for one painted frame so the empty panel appears together with the
+  // source text, then build the line model and first tile.
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      model = buildModel();
+      layout();
+    });
+  });
 }
