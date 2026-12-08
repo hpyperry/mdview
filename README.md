@@ -29,7 +29,7 @@ mdview 是一个**单文件、离线、零外部请求**的文档预览服务器
 
 ## 手动编译与运行
 
-需要 Rust 1.89+ 与 Node.js 22+。
+需要 Rust 1.93+ 与 Node.js 22+。
 
 ```bash
 npm --prefix web ci
