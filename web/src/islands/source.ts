@@ -38,6 +38,43 @@ function highlightMarkdownLines(code: HTMLElement): boolean {
   return true;
 }
 
+function mountSmallLineTarget(source: HTMLElement): void {
+  const gutter = source.querySelector<HTMLElement>('.source .gutter');
+  const lines = source.querySelector<HTMLElement>('.source');
+  let anchor: HTMLElement | null = null;
+  let overlay: HTMLElement | null = null;
+
+  function clear(): void {
+    anchor?.classList.remove('target');
+    anchor = null;
+    overlay?.parentNode?.removeChild(overlay);
+    overlay = null;
+  }
+
+  function apply(): void {
+    clear();
+    const match = window.location.hash.match(/^#L(\d+)$/);
+    if (!match) return;
+    const line = Number.parseInt(match[1], 10);
+    if (!Number.isFinite(line) || line < 1) return;
+    const next = document.getElementById(`L${line}`);
+    if (!next || !lines || !gutter) return;
+    const lineOverlay = document.createElement('div');
+    lineOverlay.className = 'source-target-line';
+    lineOverlay.style.top = `${14 + (line - 1) * LINE_HEIGHT}px`;
+    lineOverlay.style.left = `${gutter.offsetWidth}px`;
+    lineOverlay.style.right = '0';
+    lines.appendChild(lineOverlay);
+    next.classList.add('target');
+    anchor = next;
+    overlay = lineOverlay;
+    window.requestAnimationFrame(() => next.scrollIntoView({ block: 'center' }));
+  }
+
+  apply();
+  window.addEventListener('hashchange', apply);
+}
+
 function highlightSmallSource(source: HTMLElement): void {
   const code = source.querySelector<HTMLElement>('.source .code code');
   if (!code || !hasExplicitLanguage(code)) return;
@@ -64,6 +101,7 @@ export function mountSource(): void {
     : source.querySelector<HTMLElement>('.source-chunked');
   if (!wrap) {
     highlightSmallSource(source);
+    mountSmallLineTarget(source);
     return;
   }
   const chunks = Array.from(wrap.querySelectorAll<HTMLElement>('.source-chunk'));
