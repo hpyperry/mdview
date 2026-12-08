@@ -9,11 +9,11 @@
 
 | 项 | 值 |
 |---|---|
-| 日期 | 2026-11-11 |
-| 分支 | `release/v2.6.0` |
-| 平台 | macOS 27.0.0 arm64 |
+| 日期 | 2026-12-08 |
+| 分支 | `release/v3.0.0` |
+| 平台 | macOS 27.2.1 arm64 |
 | Rust | 1.96（edition 2024，`rust-version = 1.89`） |
-| 产物 | `target/release/mdview`，约 **7.0 MB**（LTO + strip，内嵌 highlight.js、岛屿前端与压缩包解码器） |
+| 产物 | `target/release/mdview`，约 **7.6 MB**（LTO + strip，内嵌 highlight.js、岛屿前端与压缩包解码器） |
 
 ## 自动化结果
 
