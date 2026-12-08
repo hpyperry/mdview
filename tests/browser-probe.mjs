@@ -1741,23 +1741,8 @@ async function main() {
       return { start: Number(host.dataset.windowStart), lines: Number(host.dataset.lines) };
     })()`);
     await sleep(200);
-    const shiftedView = await evaluate(`(() => {
-      const host = document.querySelector('.minimap');
-      return {
-        start: Number(host.dataset.windowStart),
-        fit: host.dataset.fit,
-        rows: Number(host.dataset.rows),
-        view: Math.round(host.clientHeight),
-      };
-    })()`);
-    check(
-      'minimap 始终显示全文',
-      shiftedView.start === 0 &&
-        shiftedView.fit === 'sample' &&
-        Math.abs(shiftedView.rows - shiftedView.view) <= 1 &&
-        fullView.lines === 15001,
-      JSON.stringify({ ...fullView, ...shiftedView }),
-    );
+    const shiftedStart = await evaluate('Number(document.querySelector(".minimap").dataset.windowStart)');
+    check('minimap 窗口随滚动移动', shiftedStart > 0 && shiftedStart < 200 && fullView.lines === 15001, JSON.stringify({ ...fullView, shiftedStart }));
     check(
       '滚动条滚动时显示',
       await waitFor(`(() => {

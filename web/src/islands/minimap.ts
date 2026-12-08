@@ -9,8 +9,10 @@ const LINE_HEIGHT = 2;
 const CHAR_WIDTH = 1;
 const GLYPH_HEIGHT = 2;
 const MAX_COLUMNS = 120;
+const TILE_LINES = 1024;
+const MAX_TILES = 8;
 let glyphFont = '';
-const glyphMasks = new Map<string, boolean[]>();
+const glyphAtlases = new Map<string, Uint8Array[]>();
 const MIN_SLIDER = 24;
 const SCROLL_FADE_MS = 900;
 const COLOR_REFRESH_MS = 80;
@@ -162,7 +164,7 @@ export function mountMinimap(): void {
   let model = buildModel();
   let allDirty = false;
   const dirtyChunks = new Set<HTMLElement>();
-  let contentDirty = true;
+  const tiles = new Map<number, HTMLCanvasElement>();
 
   function lineAt(index: number): SourceLine | undefined {
     let low = 0;
@@ -181,41 +183,78 @@ export function mountMinimap(): void {
     return undefined;
   }
 
-  function glyphBits(char: string, columns: number, rows: number): boolean[] | null {
-    const code = char.codePointAt(0) ?? 0;
-    if (code < 32 || code > 126) return null;
-    if (!glyphFont) glyphFont = 'monospace';
-    const key = `${char}|${columns}|${rows}`;
-    const cached = glyphMasks.get(key);
+  // Mirrors VS Code's minimap char renderer: rasterize bold ASCII at 10x16,
+  // downsample to `scale x 2*scale` device pixels with weighted coverage,
+  // normalize to the brightest glyph, then soften slightly.
+  function glyphAtlas(scale: number, rows: number): Uint8Array[] {
+    const key = `${scale}x${rows}`;
+    const cached = glyphAtlases.get(key);
     if (cached) return cached;
+    const count = 95;
+    const sampleWidth = 10;
+    const sampleHeight = 16;
     const canvas = document.createElement('canvas');
-    canvas.width = 10;
-    canvas.height = 16;
+    canvas.width = sampleWidth * count;
+    canvas.height = sampleHeight;
     const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) return null;
-    context.font = `13px ${glyphFont}`;
+    const empty = new Uint8Array(scale * rows);
+    const fallback = new Array<Uint8Array>(count).fill(empty);
+    if (!context) return fallback;
+    context.font = `bold ${sampleHeight}px ${glyphFont || 'monospace'}`;
     context.textBaseline = 'middle';
-    context.fillStyle = '#000';
-    context.fillText(char, 0, 8);
-    const data = context.getImageData(0, 0, 10, 16).data;
-    const bits = new Array<boolean>(columns * rows).fill(false);
-    for (let row = 0; row < 16; row += 1) {
-      for (let column = 0; column < 10; column += 1) {
-        if (data[(row * 10 + column) * 4 + 3] < 32) continue;
-        const x = Math.min(columns - 1, Math.floor((column * columns) / 10));
-        const y = Math.min(rows - 1, Math.floor((row * rows) / 16));
-        bits[y * columns + x] = true;
+    context.fillStyle = '#fff';
+    for (let index = 0; index < count; index += 1) {
+      context.fillText(String.fromCharCode(32 + index), index * sampleWidth, sampleHeight / 2);
+    }
+    const data = context.getImageData(0, 0, canvas.width, sampleHeight).data;
+    const masks: Uint8Array[] = [];
+    let brightest = 0;
+    for (let index = 0; index < count; index += 1) {
+      const mask = new Uint8Array(scale * rows);
+      let offset = 0;
+      for (let y = 0; y < rows; y += 1) {
+        const sourceY1 = (y / rows) * sampleHeight;
+        const sourceY2 = ((y + 1) / rows) * sampleHeight;
+        for (let x = 0; x < scale; x += 1) {
+          const sourceX1 = (x / scale) * sampleWidth;
+          const sourceX2 = ((x + 1) / scale) * sampleWidth;
+          let value = 0;
+          let samples = 0;
+          for (let sy = sourceY1; sy < sourceY2; sy += 1) {
+            const rowOffset = index * sampleWidth + Math.floor(sy) * canvas.width;
+            const yBalance = 1 - (sy - Math.floor(sy));
+            for (let sx = sourceX1; sx < sourceX2; sx += 1) {
+              const xBalance = 1 - (sx - Math.floor(sx));
+              const weight = xBalance * yBalance;
+              samples += weight;
+              value += data[(rowOffset + Math.floor(sx)) * 4 + 3] * weight;
+            }
+          }
+          const coverage = samples > 0 ? value / samples : 0;
+          if (coverage > brightest) brightest = coverage;
+          mask[offset++] = coverage;
+        }
+      }
+      masks.push(mask);
+    }
+    if (brightest > 0) {
+      const adjust = (255 / brightest) * 0.8;
+      for (const mask of masks) {
+        for (let i = 0; i < mask.length; i += 1) mask[i] = Math.min(255, mask[i] * adjust);
       }
     }
-    glyphMasks.set(key, bits);
-    return bits;
+    glyphAtlases.set(key, masks);
+    return masks;
   }
 
-  function drawLine(target: CanvasRenderingContext2D, line: SourceLine, y: number, rows: number): void {
+  function drawLine(target: CanvasRenderingContext2D, line: SourceLine, y: number): void {
     const columns = Math.max(1, Math.min(3, Math.round(dpr)));
-    const step = 1 / columns;
+    const rows = columns * 2;
+    const atlas = glyphAtlas(columns, rows);
+    const step = 1 / dpr;
     let column = 0;
     for (const run of line) {
+      target.fillStyle = run.color;
       for (const char of run.text) {
         if (column >= MAX_COLUMNS) return;
         if (char === '\t') {
@@ -227,12 +266,19 @@ export function mountMinimap(): void {
           continue;
         }
         const codePoint = char.codePointAt(0) ?? 0;
-        target.fillStyle = run.color;
-        const bits = glyphBits(char, columns, rows);
-        const x = column * CHAR_WIDTH;
-        if (bits) {
-          for (let bit = 0; bit < bits.length; bit += 1) {
-            if (!bits[bit]) continue;
+        // VS Code renders unknown/code-point glyphs with a deterministic ASCII
+        // stand-in at small scales; full-width characters repeat it twice.
+        const glyph = codePoint >= 32 && codePoint <= 126
+          ? codePoint - 32
+          : (codePoint + 64) % 95;
+        const copies = isWide(codePoint) ? 2 : 1;
+        const mask = atlas[glyph];
+        for (let copy = 0; copy < copies; copy += 1) {
+          const x = column + copy;
+          for (let bit = 0; bit < mask.length; bit += 1) {
+            const coverage = mask[bit];
+            if (!coverage) continue;
+            target.globalAlpha = coverage / 255;
             target.fillRect(
               x + (bit % columns) * step,
               y + Math.floor(bit / columns) * step,
@@ -240,53 +286,45 @@ export function mountMinimap(): void {
               step,
             );
           }
-        } else {
-          target.fillRect(x, y, CHAR_WIDTH, rows * step);
         }
-        column += isWide(codePoint) ? 2 : 1;
+        column += copies;
       }
     }
+    target.globalAlpha = 1;
   }
 
-  function paintContent(): void {
-    if (!viewWidth || !viewHeight) return;
-    host.dataset.lines = String(model.total);
-    // Like VS Code's `fit` minimap: the whole document is always represented,
-    // lines shrink to whole device pixels, then sample one line per device row.
-    host.dataset.windowStart = '0';
-    const rowsPerPixel = Math.max(1, Math.min(3, Math.round(dpr)));
-    const deviceHeight = Math.round(viewHeight * rowsPerPixel);
-    const natural = LINE_HEIGHT * rowsPerPixel;
-    let linePixels = natural;
-    let mode: '2px' | 'fit' | 'sample' = '2px';
-    if (model.total * natural > deviceHeight) {
-      if (model.total <= deviceHeight) {
-        linePixels = Math.max(1, Math.floor(deviceHeight / model.total));
-        mode = 'fit';
-      } else {
-        mode = 'sample';
-      }
+  function renderTile(index: number): HTMLCanvasElement | null {
+    const start = index * TILE_LINES;
+    const rows = Math.min(TILE_LINES, model.total - start);
+    if (rows <= 0 || viewWidth <= 0) return null;
+    const tile = document.createElement('canvas');
+    tile.width = Math.max(1, Math.round(viewWidth * dpr));
+    tile.height = Math.max(1, Math.round(rows * LINE_HEIGHT * dpr));
+    const tileContext = tile.getContext('2d');
+    if (!tileContext) return null;
+    tileContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let i = 0; i < rows; i += 1) {
+      const line = lineAt(start + i);
+      if (line) drawLine(tileContext, line, i * LINE_HEIGHT);
     }
-    host.dataset.fit = mode;
-    host.dataset.rows = String(
-      Math.round(mode === 'sample' ? viewHeight : (model.total * linePixels) / rowsPerPixel),
-    );
-    context!.clearRect(0, 0, viewWidth, viewHeight);
-    context!.imageSmoothingEnabled = false;
-    context!.globalAlpha = 0.85;
-    if (mode === 'sample') {
-      for (let row = 0; row < deviceHeight; row += 1) {
-        const index = Math.min(model.total - 1, Math.floor((row * model.total) / deviceHeight));
-        const line = lineAt(index);
-        if (line) drawLine(context!, line, row / rowsPerPixel, 1);
-      }
-    } else {
-      for (let index = 0; index < model.total; index += 1) {
-        const line = lineAt(index);
-        if (line) drawLine(context!, line, (index * linePixels) / rowsPerPixel, linePixels);
-      }
+    return tile;
+  }
+
+  function tileAt(index: number): HTMLCanvasElement | null {
+    const cached = tiles.get(index);
+    if (cached) {
+      tiles.delete(index);
+      tiles.set(index, cached);
+      return cached;
     }
-    contentDirty = false;
+    const tile = renderTile(index);
+    if (!tile) return null;
+    tiles.set(index, tile);
+    if (tiles.size > MAX_TILES) {
+      const oldest = tiles.keys().next().value;
+      if (oldest !== undefined) tiles.delete(oldest);
+    }
+    return tile;
   }
 
   function scrollRatio(): number {
@@ -294,8 +332,44 @@ export function mountMinimap(): void {
     return max > 0 ? clamp(card!.scrollTop / max, 0, 1) : 0;
   }
 
+  function draw(ratio: number, canScroll: boolean): void {
+    if (!viewWidth || !viewHeight) return;
+    const contentHeight = model.total * LINE_HEIGHT;
+    const travel = Math.max(0, contentHeight - viewHeight);
+    const windowTop = canScroll ? Math.min(travel, Math.round((ratio * travel) / LINE_HEIGHT) * LINE_HEIGHT) : 0;
+    const first = Math.floor(windowTop / LINE_HEIGHT);
+    const last = Math.min(model.total, Math.ceil((windowTop + viewHeight) / LINE_HEIGHT));
+    host.dataset.lines = String(model.total);
+    host.dataset.windowStart = String(first);
+    host.dataset.fit = 'proportional';
+    context!.clearRect(0, 0, viewWidth, viewHeight);
+    context!.imageSmoothingEnabled = false;
+    for (let index = Math.floor(first / TILE_LINES); index <= Math.floor((last - 1) / TILE_LINES); index += 1) {
+      const tile = tileAt(index);
+      if (!tile) continue;
+      const tileTop = index * TILE_LINES * LINE_HEIGHT;
+      const sourceY = Math.max(0, windowTop - tileTop);
+      const destinationY = Math.max(0, tileTop - windowTop);
+      const height = Math.min(tile.height / dpr - sourceY, viewHeight - destinationY);
+      if (height <= 0) continue;
+      context!.drawImage(
+        tile,
+        0,
+        Math.round(sourceY * dpr),
+        Math.round(viewWidth * dpr),
+        Math.round(height * dpr),
+        0,
+        destinationY,
+        viewWidth,
+        height,
+      );
+    }
+  }
+
   function render(): void {
     const ratio = scrollRatio();
+    const contentHeight = model.total * LINE_HEIGHT;
+    const canScroll = viewHeight > 0 && contentHeight > viewHeight;
     const cardScrollable = card!.scrollHeight > card!.clientHeight;
     if (railHeight > 0) {
       thumbHeight = cardScrollable
@@ -307,21 +381,16 @@ export function mountMinimap(): void {
       scrollbar.style.pointerEvents = cardScrollable ? '' : 'none';
     }
     if (editorLineHeight > 0 && viewHeight > 0) {
-      const visibleLines = card!.clientHeight / editorLineHeight;
-      sliderHeight = cardScrollable
-        ? clamp(
-            Math.round(viewHeight * Math.min(1, Math.max(0.02, visibleLines / Math.max(1, model.total)))),
-            MIN_SLIDER,
-            viewHeight,
-          )
+      sliderHeight = canScroll
+        ? clamp(Math.round((viewHeight / editorLineHeight) * LINE_HEIGHT), MIN_SLIDER, viewHeight)
         : viewHeight;
     }
-    view.hidden = !cardScrollable;
-    if (cardScrollable) {
+    view.hidden = !canScroll;
+    if (canScroll) {
       view.style.height = `${sliderHeight}px`;
       view.style.top = `${Math.round(ratio * (viewHeight - sliderHeight))}px`;
     }
-    if (contentDirty) paintContent();
+    draw(ratio, canScroll);
   }
 
   function layout(): void {
@@ -351,7 +420,7 @@ export function mountMinimap(): void {
     const lineHeight = codeElement ? Number.parseFloat(getComputedStyle(codeElement).lineHeight) : 21;
     editorLineHeight = Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : 21;
     const family = codeElement ? getComputedStyle(codeElement).fontFamily : 'monospace';
-    if (glyphFont && glyphFont !== family) glyphMasks.clear();
+    if (glyphFont && glyphFont !== family) glyphAtlases.clear();
     glyphFont = family;
     const bodyTop = Math.round(cardTop + card!.clientTop + headHeight);
     const bodyHeight = Math.round(Math.max(0, card!.clientHeight - headHeight - BOTTOM_GAP));
@@ -371,7 +440,7 @@ export function mountMinimap(): void {
     const nextWidth = host.clientWidth;
     const nextHeight = host.clientHeight;
     if (nextWidth !== viewWidth || nextHeight !== viewHeight) {
-      contentDirty = true;
+      tiles.clear();
       viewWidth = nextWidth;
       viewHeight = nextHeight;
       canvas.width = Math.max(1, Math.round(viewWidth * dpr));
@@ -397,7 +466,7 @@ export function mountMinimap(): void {
       allDirty = false;
       dirtyChunks.clear();
       model = buildModel();
-      contentDirty = true;
+      tiles.clear();
       render();
       return;
     }
@@ -407,7 +476,7 @@ export function mountMinimap(): void {
       if (entry) entry.lines = collectChunk(chunk);
     }
     dirtyChunks.clear();
-    contentDirty = true;
+    tiles.clear();
     render();
   }
 
@@ -524,7 +593,7 @@ export function mountMinimap(): void {
   if (typeof MutationObserver === 'function') {
     const themeObserver = new MutationObserver(() => {
       model = buildModel();
-      contentDirty = true;
+      tiles.clear();
       render();
     });
     themeObserver.observe(root, {
