@@ -256,6 +256,7 @@ async function writeFixture(root) {
   }
   await writeFile(join(root, 'plain.txt'), 'plain text without a language\nsecond line\n');
   await writeFile(join(root, 'small.rs'), 'fn main() {\n    let x = 1;\n    println!("{}", x);\n}\n');
+  await writeFile(join(root, '这是一个非常非常长的名称用来测试窄屏换行和操作按钮布局-2026-12-08.md'), '# long\n');
   await writeFile(join(root, 'single.md'), '只有正文，没有标题。\n');
   await writeFile(join(root, 'huge-code.md'), `# Huge\n\n\`\`\`js\n${'const x = 1;\n'.repeat(22000)}\`\`\`\n`);
   const bigLines = Array.from({ length: 15000 }, (_, i) => `line ${i + 1} the quick brown fox jumps over the lazy dog`).join('\n') + '\n';
@@ -1089,6 +1090,19 @@ async function main() {
       check(`390 顶栏提示不超出视口 ${path}`, tip.tipRight <= tip.viewport, JSON.stringify(tip));
       check(`390 顶栏提示不撑宽页面 ${path}`, tip.document <= tip.viewport + 1, JSON.stringify(tip));
     }
+    await goto('/');
+    const longRow = await evaluate(`(() => {
+      const link = [...document.querySelectorAll('.dir-row .nm')].find((node) => node.textContent.includes('非常长的名称'));
+      if (!link) return null;
+      const row = link.closest('.dir-row').getBoundingClientRect();
+      const style = getComputedStyle(link);
+      return { height: Math.round(row.height), clamp: style.webkitLineClamp, title: link.getAttribute('title') };
+    })()`);
+    check(
+      '390 长文件名两行截断',
+      longRow !== null && longRow.height <= 72 && longRow.clamp === '2' && longRow.title?.includes('非常长的名称'),
+      JSON.stringify(longRow),
+    );
     await goto('/page.md');
     const narrowProse = await evaluate(`(() => {
       const prose = document.querySelector('.doc-prose');
@@ -1596,8 +1610,7 @@ async function main() {
       const anchor = document.getElementById('L3');
       return { overlay: Boolean(overlay), target: anchor?.classList.contains('target') === true };
     })()`);
-    check('小源码有目标行底色', smallTarget.overlay && smallTarget.target, JSON.stringify(smallTarget));
-    const smallSource = await evaluate(`(() => {
+    check('小源码有目标行底色', smallTarget.overlay && smallTarget.target, JSON.stringify(smallTarget));    const smallSource = await evaluate(`(() => {
       const gutter = document.querySelector('.source .gutter');
       const code = document.querySelector('.source .code code');
       const anchors = [...(gutter?.querySelectorAll('a') || [])];
@@ -1659,7 +1672,7 @@ async function main() {
     })()`);
     check('minimap 有图形与视口框', minimap !== null && minimap.width === 120 && minimap.height > 100 && minimap.drawn && minimap.viewHeight > 0, JSON.stringify(minimap));
     check('minimap 按完整行数创建', minimap.lines === 15001, JSON.stringify(minimap));
-    check('minimap 初始窗口在顶部', minimap.windowStart === 0, JSON.stringify(minimap));
+    check('minimap 从第一行开始', minimap.windowStart === 0, JSON.stringify(minimap));
     check(
       '滚动条在正文区内',
       minimap.nativeScrollbar === 'none' &&
@@ -1721,7 +1734,7 @@ async function main() {
       return { before, after: card.scrollTop, max: card.scrollHeight - card.clientHeight };
     })()`);
     check('minimap 点击跳转', minimapJump.after > minimapJump.before && minimapJump.after > minimapJump.max * 0.6, JSON.stringify(minimapJump));
-    const windowShift = await evaluate(`(() => {
+    const fullView = await evaluate(`(() => {
       const host = document.querySelector('.minimap');
       const card = document.querySelector('.content-card');
       card.scrollTop = 2000;
@@ -1729,7 +1742,7 @@ async function main() {
     })()`);
     await sleep(200);
     const shiftedStart = await evaluate('Number(document.querySelector(".minimap").dataset.windowStart)');
-    check('minimap 只画比例窗口', shiftedStart > 0 && shiftedStart < 200 && windowShift.lines === 15001, JSON.stringify({ ...windowShift, shiftedStart }));
+    check('minimap 窗口随滚动移动', shiftedStart > 0 && shiftedStart < 200 && fullView.lines === 15001, JSON.stringify({ ...fullView, shiftedStart }));
     check(
       '滚动条滚动时显示',
       await waitFor(`(() => {

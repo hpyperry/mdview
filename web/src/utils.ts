@@ -75,3 +75,14 @@ export function isNarrow(): boolean {
 export function prefersReducedMotion(): boolean {
   return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
+
+
+/** Run after highlight.js has executed; defer scripts can run before it. */
+export function whenHljsReady(run: () => void): void {
+  if (window.hljs) {
+    run();
+    return;
+  }
+  if (document.readyState === 'complete') return;
+  window.addEventListener('load', run, { once: true });
+}

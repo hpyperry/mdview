@@ -104,7 +104,7 @@ export const islands: Record<string, IslandDefinition> = {
   },
   minimap: {
     name: 'minimap',
-    when: 'idle',
+    when: 'immediate',
     root: () => document.querySelector('.source-wrap'),
     mount: mountMinimap,
   },

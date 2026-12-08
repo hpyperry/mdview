@@ -10,7 +10,7 @@
 | 项 | 值 |
 |---|---|
 | 日期 | 2026-12-08 |
-| 分支 | `release/v3.0.2` |
+| 分支 | `release/v3.0.3` |
 | 平台 | macOS 27.2.1 arm64 |
 | Rust | 1.96（edition 2024，`rust-version = 1.93`） |
 | 产物 | `target/release/mdview`，约 **7.6 MB**（LTO + strip，内嵌 highlight.js、岛屿前端与压缩包解码器） |
@@ -19,7 +19,7 @@
 
 | 套件 | 命令 | 结果 |
 |---|---|---|
-| 单元/集成 | `cargo test --lib` | **101 passed** |
+| 单元/集成 | `cargo test --lib` | **103 passed** |
 | Golden | `cargo test --test golden` | **32 cases passed** |
 | 渲染兼容 | `cargo test --test render_compat` | **137 passed** |
 | 静态检查 | `cargo clippy --all-targets -- -D warnings` | **通过** |
@@ -27,7 +27,7 @@
 | CSS 基线 | `node tests/check-css-baseline.mjs` | **通过**（Chromium 88 黑名单 + 深色色板同步） |
 | Web 类型 | `npm --prefix web run typecheck` | **通过** |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | **PASS=310 FAIL=0** |
-| 浏览器验收 | `node tests/browser-probe.mjs` | **PASS=476 FAIL=0** |
+| 浏览器验收 | `node tests/browser-probe.mjs` | **PASS=477 FAIL=0** |
 | 源码页性能 | `node tests/perf-source.mjs` | **4 项预算通过** |
 | TTY 信任 | `bash tests/trust-tty.sh` | **PASS=9 FAIL=0** |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | **PASS=7 FAIL=0** |
@@ -89,7 +89,7 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
 
 ## 浏览器验证
 
-`tests/browser-probe.mjs` 在真实 headless Chrome 里跑 **476 项**断言：
+`tests/browser-probe.mjs` 在真实 headless Chrome 里跑 **477 项**断言：
 
 - 岛屿：文档页按需水合 toc/linetarget/code/media，目录页挂 media 给媒体行弹层；
 - HTML 文件：trusted 根原文顶层、脚本/localStorage/同源 fetch 正常；untrusted 根 302 到第二 origin，module/sessionStorage/Service Worker/同源 fetch/相对 CSS 全部正常，主 origin 无 iframe 外壳；源码页切换、SVG 直开脚本不执行、目录大小/时间列对齐；
@@ -136,7 +136,7 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
 
 - 最近一次远程完整绿色：`CI · 41444350375`（2026-11-02，PR #35），8/8 job
   成功；macOS/Ubuntu/Windows 测试、Node 类型检查、4 目标构建全绿。
-- 本地 `run-all.sh` 当前为 310/476。
+- 本地 `run-all.sh` 当前为 310/477。
 - Release 由 annotated tag `v*` 触发 `release.yml`；发布结果以对应 GitHub Release
   为准。
 - 岛屿架构首跑 `39421064321` 暴露两个 CI 问题：Linux Chrome 因新增的
@@ -145,7 +145,7 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
   参数、DevTools 超时 30s，并加 `Cross.toml` 透传预构建路径。
 - 更早的 `39285530389` 曾受 GitHub Actions `degraded_performance` 影响，
   8 个 job 长时间 queued；那是平台事件，不是代码失败。
-- 测试矩阵覆盖：`cargo test`、黑盒 310、TTY 9、浏览器 476、源码页性能 4；
+- 测试矩阵覆盖：`cargo test`、黑盒 310、TTY 9、浏览器 477、源码页性能 4；
   Windows 跳过 pty/浏览器/性能，其余全跑。
 - artifact 冒烟：macOS arm64、Linux x86_64 musl、Windows x86_64 通过；
   Linux arm64 musl 只构建（x86 runner 无法执行 arm64）。
