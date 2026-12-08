@@ -90,7 +90,81 @@ fn render_markdown_inner(input: &str, doc_rel: &str, sourcepos: bool) -> String 
     let mut output = String::new();
     let ctx = RenderCtx::new(doc_rel, sourcepos);
     MvFormatter::format_document(root, &options, &mut output, ctx).expect("format markdown");
+    if sourcepos {
+        output = add_code_line_anchors(&output);
+    }
     output
+}
+
+/// Code blocks have no text nodes of their own, so the text-node line anchors
+/// cannot reach lines inside a fence. Add `L<n>` anchors at each code line
+/// start in sourcepos mode; line targeting can then land on the exact line.
+fn add_code_line_anchors(html: &str) -> String {
+    let mut out = String::with_capacity(html.len() + html.len() / 32);
+    let mut cursor = 0;
+    while let Some(relative) = html[cursor..].find("<pre ") {
+        let pre_start = cursor + relative;
+        let Some(tag_len) = html[pre_start..].find('>') else {
+            break;
+        };
+        let tag_end = pre_start + tag_len;
+        let tag = &html[pre_start..=tag_end];
+        let Some((start_line, start_column, _)) = parse_sourcepos(tag) else {
+            out.push_str(&html[cursor..=tag_end]);
+            cursor = tag_end + 1;
+            continue;
+        };
+        let Some(code_rel) = html[tag_end..].find("<code") else {
+            out.push_str(&html[cursor..=tag_end]);
+            cursor = tag_end + 1;
+            continue;
+        };
+        let code_start = tag_end + code_rel;
+        let Some(code_tag_len) = html[code_start..].find('>') else {
+            break;
+        };
+        let code_content_start = code_start + code_tag_len + 1;
+        let Some(code_end_rel) = html[code_content_start..].find("</code>") else {
+            break;
+        };
+        let code_end = code_content_start + code_end_rel;
+        out.push_str(&html[cursor..code_content_start]);
+        let content = &html[code_content_start..code_end];
+        let mut lines: Vec<&str> = content.split('\n').collect();
+        if lines.last() == Some(&"") {
+            lines.pop();
+        }
+        let first_line = start_line + usize::from(start_column < 5);
+        for (index, line) in lines.iter().enumerate() {
+            let number = first_line + index;
+            out.push_str(&format!(
+                "<span class=\"src-line\" id=\"L{number}\"></span>"
+            ));
+            out.push_str(line);
+            if index + 1 < lines.len() {
+                out.push('\n');
+            }
+        }
+        if content.ends_with('\n') {
+            out.push('\n');
+        }
+        cursor = code_end;
+    }
+    out.push_str(&html[cursor..]);
+    out
+}
+
+fn parse_sourcepos(tag: &str) -> Option<(usize, usize, usize)> {
+    let marker = "data-sourcepos=\"";
+    let start = tag.find(marker)? + marker.len();
+    let end = start + tag[start..].find('"')?;
+    let value = &tag[start..end];
+    let (from, to) = value.split_once('-')?;
+    let mut from_parts = from.split(':');
+    let start_line = from_parts.next()?.parse().ok()?;
+    let start_column = from_parts.next()?.parse().ok()?;
+    let end_line = to.split(':').next()?.parse().ok()?;
+    Some((start_line, start_column, end_line))
 }
 
 /// Characters that end an autolink in Chinese prose but that comrak keeps in
@@ -441,6 +515,18 @@ mod tests {
             "{located}"
         );
         assert!(!plain.contains("src-line"), "{plain}");
+    }
+
+    #[test]
+    fn code_blocks_get_line_anchors_for_sourcepos() {
+        let input = "```rust\nfn main() {}\nlet x = 1;\n```\n";
+        let located = render_markdown_with_sourcepos(input, "docs/a.md");
+        assert!(
+            located.contains("<span class=\"src-line\" id=\"L2\"></span>fn main() {}"),
+            "{located}"
+        );
+        assert!(located.contains("id=\"L3\""), "{located}");
+        assert!(!render_markdown(input, "docs/a.md").contains("src-line"));
     }
 
     #[test]

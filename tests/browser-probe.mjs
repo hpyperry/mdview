@@ -238,7 +238,7 @@ async function writeFixture(root) {
     join(root, 'evil.svg'),
     '<svg xmlns="http://www.w3.org/2000/svg"><script>document.documentElement.dataset.x=1</script></svg>\n',
   );
-  for (const name of ['sample.zip', 'sample.jar', 'sample.epub', 'sample.cbz', 'sample.tar.bz2', 'sample.tar.xz', 'encrypted.zip']) {
+  for (const name of ['sample.zip', 'sample.jar', 'sample.epub', 'sample.cbz', 'sample.tar.bz2', 'sample.tar.xz', 'encrypted.zip', 'cp437.zip']) {
     await copyFile(join(REPO, 'tests', 'fixtures', 'archives', name), join(root, name));
   }
   await copyFile(join(REPO, 'tests', 'fixtures', 'archives', 'docs', 'page.xhtml'), join(root, 'page.xhtml'));
@@ -1952,6 +1952,8 @@ async function main() {
       jumpPos !== null && jumpPos.anchor === true && jumpPos.target >= jumpPos.headBottom + 4 && jumpPos.target <= jumpPos.headBottom + 20,
       JSON.stringify(jumpPos),
     );
+    await goto('/page.md');
+    check('Markdown 代码行锚点', await waitFor('document.querySelector("pre code .src-line") !== null', 3000));
     await goto('/search?__mdview=search&q=plain');
     const textHit = await evaluate(`(() => {
       const group = Array.from(document.querySelectorAll('.result-group')).find((node) => node.textContent.includes('plain.txt'));
@@ -2238,6 +2240,8 @@ async function main() {
     await goto('/encrypted.zip/');
     const encrypted = await evaluate(`(() => ({ page: document.body.dataset.page, text: document.body.innerText }))()`);
     check('加密压缩包被拒绝', encrypted.page === 'other' && encrypted.text.includes('请求无法处理'), JSON.stringify(encrypted));
+    await goto('/cp437.zip/');
+    check('CP437 压缩包文件名', (await evaluate('document.body.innerText.includes("café.txt")')) === true);
     await goto('/page.xhtml');
     check('xhtml 源码页', (await evaluate('document.querySelector("h1")?.textContent')) === 'page.xhtml');
     check('xhtml 源码内容', (await evaluate('document.body.textContent'))?.includes('xhtmlneedle'));
@@ -2311,7 +2315,7 @@ async function main() {
     check('无 JS 无目录', (await evaluate('document.querySelector(".toc-inline")?.offsetParent === null')) === true);
     check('无 JS 保留回顶标记', (await evaluate('document.body.hasAttribute("data-totop")')) === true);
     check('无 JS 正文可读', (await evaluate('document.querySelector("article.markdown-body h1").textContent')) === 'Probe');
-    check('无 JS 服务端不着色', (await evaluate('document.querySelectorAll("pre code span").length')) === 0);
+    check('无 JS 服务端不着色', (await evaluate('document.querySelectorAll("pre code span:not(.src-line)").length')) === 0);
     check('无 JS 隐藏外观按钮', (await evaluate('getComputedStyle(document.getElementById("appearance-toggle")).display')) === 'none');
     check('无 JS 隐藏导航', (await evaluate('getComputedStyle(document.getElementById("nav-toggle")).display === "none" && getComputedStyle(document.getElementById("nav-panel")).display === "none"')) === true);
     check('无 JS 搜索入口是链接', (await evaluate('document.getElementById("search-open")?.getAttribute("href") === "/search?__mdview=search" && document.getElementById("search-pop")?.hidden === true')) === true);

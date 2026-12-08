@@ -37,13 +37,15 @@ cargo build --release
 
 10. 打开 `/encrypted.zip/`。
     预期：返回“请求无法处理”，不列出条目、不解压。
+11. 打开 `/cp437.zip/`。
+    预期：条目名按 CP437 回退解码为 `café.txt`，不出现乱码。
 
 ## 自动化覆盖
 
 - `src/archive.rs`：扩展名/别名检测、标签、tar 三件套提取、ZIP 容器、xz 内存上限。
 - `src/server.rs`：虚拟路径、ZIP 容器标签、`.xhtml` 源码页、嵌套包、safe、错误路径。
 - `tests/selftest-rust.sh`：真二进制上的 tar.bz2/tar.xz、jar/epub/cbz、`.xhtml`。
-- `tests/browser-probe.mjs`：ZIP 容器页面、`.epub` 章节源码页与加密 ZIP 拒绝。
+- `tests/browser-probe.mjs`：ZIP 容器页面、`.epub` 章节源码页、加密 ZIP 拒绝与 CP437 文件名。
 
 ## 已知限制
 
