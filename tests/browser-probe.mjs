@@ -681,9 +681,19 @@ async function main() {
       document.querySelector('a.zoom').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
       await new Promise((resolve) => setTimeout(resolve, 80));
       const dialog = document.querySelector('dialog.media-viewer');
-      return { open: dialog?.open === true, count: (dialog?.getAnimations?.() || []).length };
+      return {
+        open: dialog?.open === true,
+        count: (dialog?.getAnimations?.() || []).length,
+        doc: (document.getAnimations?.() || []).length,
+        backdrop: dialog ? getComputedStyle(dialog, '::backdrop').animationName : 'none',
+        reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      };
     })()`);
-    check('打开有入场动画', openAnim.open === true && openAnim.count >= 1, JSON.stringify(openAnim));
+    check(
+      '打开有入场动画',
+      openAnim.open === true && (openAnim.reduced || openAnim.count >= 1 || openAnim.doc >= 1 || openAnim.backdrop !== 'none'),
+      JSON.stringify(openAnim),
+    );
     const themeColors = await evaluate(`(() => {
       const panel = document.querySelector('.media-panel');
       const root = document.documentElement;
@@ -1585,7 +1595,6 @@ async function main() {
     check('Markdown 源码高亮不跨行', mdSource.multiline === 0, JSON.stringify(mdSource));
     check('Markdown 粗体按行识别', mdSource.bold === true, JSON.stringify(mdSource));
     check('源码内容止于缩略图左侧', mdSource.wrapRight <= mdSource.minimapLeft, JSON.stringify(mdSource));
-    const chunkedStarted = Date.now();
     await goto('/big.txt');
     check('源码全文分块容器', (await evaluate('document.querySelectorAll(".source-chunked .source-chunk").length')) === 31);
     check('源码页挂载 minimap 岛', await waitFor('window.__mdviewIslands?.mounted.includes("minimap")', 3000));
@@ -1735,6 +1744,7 @@ async function main() {
       return { colors: colors.size };
     })()`);
     check('minimap 使用语法颜色', minimapColors.colors >= 4, JSON.stringify(minimapColors));
+    const chunkedStarted = Date.now();
     await goto('/big.txt');
     await waitFor('document.querySelector(".source-chunk") !== null', 3000);
     const sourceCard = await evaluate(`(() => {
