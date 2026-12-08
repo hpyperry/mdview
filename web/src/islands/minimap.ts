@@ -145,8 +145,6 @@ export function mountMinimap(): void {
   let gap = cssLength('--minimap-gap', DEFAULT_GAP);
   let viewWidth = 0;
   let viewHeight = 0;
-  let hostLeft = 0;
-  let railLeft = 0;
   let dpr = Math.max(1, window.devicePixelRatio || 1);
   let editorLineHeight = 21;
   let sliderHeight = 0;
@@ -278,23 +276,8 @@ export function mountMinimap(): void {
   function render(): void {
     const ratio = scrollRatio();
     const contentHeight = model.total * LINE_HEIGHT;
-    const fits = viewHeight > 0 && contentHeight <= viewHeight;
     const canScroll = viewHeight > 0 && contentHeight > viewHeight;
     const cardScrollable = card!.scrollHeight > card!.clientHeight;
-    host.hidden = fits;
-    scrollbar.hidden = fits;
-    if (fits) {
-      root.style.setProperty('--minimap-reserve', '0px');
-      if (findPanel) findPanel.style.right = '';
-      if (totop) totop.style.right = '';
-    } else {
-      root.style.setProperty('--minimap-reserve', `${Math.round(SCROLLBAR_WIDTH + gap + width + 8)}px`);
-      if (findPanel) findPanel.style.right = `${Math.round(SCROLLBAR_WIDTH + gap + width + EDGE_GAP)}px`;
-      if (totop) {
-        const mainRect = main!.getBoundingClientRect();
-        totop.style.right = `${Math.round(window.innerWidth - mainRect.left - hostLeft + EDGE_GAP)}px`;
-      }
-    }
     if (railHeight > 0) {
       thumbHeight = cardScrollable
         ? clamp(Math.round((railHeight * card!.clientHeight) / Math.max(card!.scrollHeight, 1)), SCROLL_MIN, railHeight)
@@ -337,8 +320,8 @@ export function mountMinimap(): void {
     width = cssLength('--minimap-width', DEFAULT_WIDTH);
     gap = cssLength('--minimap-gap', DEFAULT_GAP);
     const contentRight = cardLeft + card!.clientLeft + card!.clientWidth;
-    railLeft = Math.round(contentRight - SCROLLBAR_WIDTH);
-    hostLeft = Math.round(railLeft - gap - width);
+    const railLeft = Math.round(contentRight - SCROLLBAR_WIDTH);
+    const hostLeft = Math.round(railLeft - gap - width);
     dpr = Math.max(1, window.devicePixelRatio || 1);
     const codeElement = document.querySelector<HTMLElement>('.source .code code, .source-chunk .code code');
     const lineHeight = codeElement ? Number.parseFloat(getComputedStyle(codeElement).lineHeight) : 21;
@@ -355,6 +338,9 @@ export function mountMinimap(): void {
     scrollbar.style.left = `${railLeft}px`;
     scrollbar.style.top = `${bodyTop}px`;
     scrollbar.style.height = `${railHeight}px`;
+    if (findPanel) findPanel.style.right = `${Math.round(SCROLLBAR_WIDTH + gap + width + EDGE_GAP)}px`;
+    if (totop) totop.style.right = `${Math.round(window.innerWidth - mainRect.left - hostLeft + EDGE_GAP)}px`;
+    root.style.setProperty('--minimap-reserve', `${Math.round(SCROLLBAR_WIDTH + gap + width + 8)}px`);
     const nextWidth = host.clientWidth;
     const nextHeight = host.clientHeight;
     if (nextWidth !== viewWidth || nextHeight !== viewHeight) {

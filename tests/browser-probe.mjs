@@ -1610,17 +1610,7 @@ async function main() {
       const anchor = document.getElementById('L3');
       return { overlay: Boolean(overlay), target: anchor?.classList.contains('target') === true };
     })()`);
-    check('小源码有目标行底色', smallTarget.overlay && smallTarget.target, JSON.stringify(smallTarget));
-    await waitFor('document.querySelector(".minimap")?.hidden === true', 3000);
-    const shortMinimap = await evaluate(`(() => {
-      const mini = document.querySelector('.minimap');
-      return {
-        hidden: mini?.hidden === true,
-        reserve: getComputedStyle(document.documentElement).getPropertyValue('--minimap-reserve').trim(),
-      };
-    })()`);
-    check('短源码隐藏缩略图', shortMinimap.hidden && shortMinimap.reserve === '0px', JSON.stringify(shortMinimap));
-    const smallSource = await evaluate(`(() => {
+    check('小源码有目标行底色', smallTarget.overlay && smallTarget.target, JSON.stringify(smallTarget));    const smallSource = await evaluate(`(() => {
       const gutter = document.querySelector('.source .gutter');
       const code = document.querySelector('.source .code code');
       const anchors = [...(gutter?.querySelectorAll('a') || [])];
@@ -1648,13 +1638,7 @@ async function main() {
     })()`);
     check('Markdown 源码高亮不跨行', mdSource.multiline === 0, JSON.stringify(mdSource));
     check('Markdown 粗体按行识别', mdSource.bold === true, JSON.stringify(mdSource));
-    await goto('/long.md?raw=1');
-    const longSource = await evaluate(`(() => {
-      const wrap = document.querySelector('.source-wrap').getBoundingClientRect();
-      const minimap = document.querySelector('.minimap');
-      return { hidden: minimap?.hidden === true, wrapRight: Math.round(wrap.right), minimapLeft: Math.round(minimap?.getBoundingClientRect().left || 0) };
-    })()`);
-    check('长源码内容止于缩略图左侧', longSource.hidden === false && longSource.wrapRight <= longSource.minimapLeft, JSON.stringify(longSource));
+    check('源码内容止于缩略图左侧', mdSource.wrapRight <= mdSource.minimapLeft, JSON.stringify(mdSource));
     await goto('/big.txt');
     check('源码全文分块容器', (await evaluate('document.querySelectorAll(".source-chunked .source-chunk").length')) === 31);
     check('源码页挂载 minimap 岛', await waitFor('window.__mdviewIslands?.mounted.includes("minimap")', 3000));
@@ -1791,9 +1775,8 @@ async function main() {
       return { before, after: card.scrollTop };
     })()`);
     check('滚动条拖动定位', railDrag.after < railDrag.before, JSON.stringify(railDrag));
-    await goto('/big.rs');
-    await waitFor('document.querySelectorAll(".source-chunk code.hljs").length > 0', 3000);
-    await waitFor('document.querySelector(".minimap")?.hidden === false', 3000);
+    await goto('/small.rs');
+    await waitFor('document.querySelectorAll(".source .code code.hljs span").length > 0', 3000);
     await sleep(350);
     const minimapColors = await evaluate(`(() => {
       const canvas = document.querySelector('.minimap canvas');
