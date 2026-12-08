@@ -256,6 +256,7 @@ async function writeFixture(root) {
   }
   await writeFile(join(root, 'plain.txt'), 'plain text without a language\nsecond line\n');
   await writeFile(join(root, 'small.rs'), 'fn main() {\n    let x = 1;\n    println!("{}", x);\n}\n');
+  await writeFile(join(root, '这是一个非常非常长的名称用来测试窄屏换行和操作按钮布局-2026-12-08.md'), '# long\n');
   await writeFile(join(root, 'single.md'), '只有正文，没有标题。\n');
   await writeFile(join(root, 'huge-code.md'), `# Huge\n\n\`\`\`js\n${'const x = 1;\n'.repeat(22000)}\`\`\`\n`);
   const bigLines = Array.from({ length: 15000 }, (_, i) => `line ${i + 1} the quick brown fox jumps over the lazy dog`).join('\n') + '\n';
@@ -1089,6 +1090,19 @@ async function main() {
       check(`390 顶栏提示不超出视口 ${path}`, tip.tipRight <= tip.viewport, JSON.stringify(tip));
       check(`390 顶栏提示不撑宽页面 ${path}`, tip.document <= tip.viewport + 1, JSON.stringify(tip));
     }
+    await goto('/');
+    const longRow = await evaluate(`(() => {
+      const link = [...document.querySelectorAll('.dir-row .nm')].find((node) => node.textContent.includes('非常长的名称'));
+      if (!link) return null;
+      const row = link.closest('.dir-row').getBoundingClientRect();
+      const style = getComputedStyle(link);
+      return { height: Math.round(row.height), clamp: style.webkitLineClamp, title: link.getAttribute('title') };
+    })()`);
+    check(
+      '390 长文件名两行截断',
+      longRow !== null && longRow.height <= 72 && longRow.clamp === '2' && longRow.title?.includes('非常长的名称'),
+      JSON.stringify(longRow),
+    );
     await goto('/page.md');
     const narrowProse = await evaluate(`(() => {
       const prose = document.querySelector('.doc-prose');
@@ -1597,6 +1611,15 @@ async function main() {
       return { overlay: Boolean(overlay), target: anchor?.classList.contains('target') === true };
     })()`);
     check('小源码有目标行底色', smallTarget.overlay && smallTarget.target, JSON.stringify(smallTarget));
+    await waitFor('document.querySelector(".minimap")?.hidden === true', 3000);
+    const shortMinimap = await evaluate(`(() => {
+      const mini = document.querySelector('.minimap');
+      return {
+        hidden: mini?.hidden === true,
+        reserve: getComputedStyle(document.documentElement).getPropertyValue('--minimap-reserve').trim(),
+      };
+    })()`);
+    check('短源码隐藏缩略图', shortMinimap.hidden && shortMinimap.reserve === '0px', JSON.stringify(shortMinimap));
     const smallSource = await evaluate(`(() => {
       const gutter = document.querySelector('.source .gutter');
       const code = document.querySelector('.source .code code');
@@ -1625,7 +1648,13 @@ async function main() {
     })()`);
     check('Markdown 源码高亮不跨行', mdSource.multiline === 0, JSON.stringify(mdSource));
     check('Markdown 粗体按行识别', mdSource.bold === true, JSON.stringify(mdSource));
-    check('源码内容止于缩略图左侧', mdSource.wrapRight <= mdSource.minimapLeft, JSON.stringify(mdSource));
+    await goto('/long.md?raw=1');
+    const longSource = await evaluate(`(() => {
+      const wrap = document.querySelector('.source-wrap').getBoundingClientRect();
+      const minimap = document.querySelector('.minimap');
+      return { hidden: minimap?.hidden === true, wrapRight: Math.round(wrap.right), minimapLeft: Math.round(minimap?.getBoundingClientRect().left || 0) };
+    })()`);
+    check('长源码内容止于缩略图左侧', longSource.hidden === false && longSource.wrapRight <= longSource.minimapLeft, JSON.stringify(longSource));
     await goto('/big.txt');
     check('源码全文分块容器', (await evaluate('document.querySelectorAll(".source-chunked .source-chunk").length')) === 31);
     check('源码页挂载 minimap 岛', await waitFor('window.__mdviewIslands?.mounted.includes("minimap")', 3000));

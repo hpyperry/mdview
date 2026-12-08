@@ -360,6 +360,11 @@ button, input { font: inherit; }
   .dir-row { grid-template-columns: 30px minmax(0, 1fr) auto; }
   .dir-row .meta-size, .dir-row .meta-time { display: none; }
   .dir-row .row-actions { width: auto; grid-column: auto; }
+  /* Keep a 390px directory row scannable: two lines, full name on hover. */
+  .dir-row .nm {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
 }
 
 /* markdown */

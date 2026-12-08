@@ -1820,7 +1820,7 @@ async fn list_dir_with(
             };
             dir_rows.push_str(&format!(
                 "<div class=\"dir-row\"><span class=\"file-icon folder\">{icon}</span>\
-                 <a class=\"nm\" href=\"{href}\">{name}</a>\
+                 <a class=\"nm\" href=\"{href}\" title=\"{name}\">{name}</a>\
                  <span class=\"row-actions\">{zip_link}</span></div>",
                 icon = icon("folder"),
                 name = escape_html(name),
@@ -1853,7 +1853,7 @@ async fn list_dir_with(
                 .unwrap_or_default();
             file_rows.push_str(&format!(
                 "<div class=\"dir-row\" data-file=\"{file}\"{media_attrs}><span class=\"file-icon\">{icon}</span>\
-                 <a class=\"nm\" href=\"{href}\">{name}</a>\
+                 <a class=\"nm\" href=\"{href}\" title=\"{name}\">{name}</a>\
                  <span class=\"meta-size\">{size}</span>\
                  <span class=\"meta-time\">{time}</span>\
                  <span class=\"row-actions\">{source_link}\

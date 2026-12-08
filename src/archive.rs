@@ -739,6 +739,74 @@ mod tests {
     }
 
     #[test]
+    fn budget_rejects_entry_and_total_limits() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut budget = Budget::default();
+        let over_entry = write_file(
+            dir.path(),
+            Path::new("big.bin"),
+            &mut io::empty(),
+            MAX_ENTRY_BYTES + 1,
+            None,
+            &mut budget,
+        );
+        assert!(over_entry.is_err());
+        budget.bytes = MAX_EXTRACTED_BYTES;
+        let over_total = write_file(
+            dir.path(),
+            Path::new("one.bin"),
+            &mut io::empty(),
+            1,
+            None,
+            &mut budget,
+        );
+        assert!(over_total.is_err());
+    }
+
+    #[test]
+    fn evict_removes_least_recently_used_entry() {
+        let dir = tempfile::tempdir().unwrap();
+        let old_root = dir.path().join("old");
+        let new_root = dir.path().join("new");
+        fs::create_dir_all(&old_root).unwrap();
+        fs::create_dir_all(&new_root).unwrap();
+        let mut cache = CacheState::default();
+        let key = |name: &str| CacheKey {
+            path: PathBuf::from(name),
+            mtime_secs: 0,
+            mtime_nanos: 0,
+            size: 1,
+        };
+        let bytes = MAX_CACHE_BYTES / 2 + 1;
+        cache.entries.insert(
+            key("old.zip"),
+            Arc::new(Extracted {
+                root: old_root.clone(),
+                bytes,
+                entries: 0,
+                kind: ArchiveKind::Zip,
+                last_used: AtomicU64::new(1),
+            }),
+        );
+        cache.entries.insert(
+            key("new.zip"),
+            Arc::new(Extracted {
+                root: new_root.clone(),
+                bytes,
+                entries: 0,
+                kind: ArchiveKind::Zip,
+                last_used: AtomicU64::new(2),
+            }),
+        );
+        cache.total_bytes = bytes * 2;
+        evict(&mut cache);
+        assert_eq!(cache.entries.len(), 1);
+        assert!(cache.total_bytes <= MAX_CACHE_BYTES);
+        assert!(!old_root.exists());
+        assert!(new_root.exists());
+    }
+
+    #[test]
     fn detects_tar_family_and_zip_containers() {
         for name in ["a.tar", "a.TAR"] {
             assert_eq!(

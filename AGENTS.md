@@ -30,8 +30,8 @@ bash tests/run-all.sh
 [`docs/guides/build-hygiene.md`](docs/guides/build-hygiene.md)，取舍见
 [ADR 0023](docs/architecture/adr/0023-dev-build-artifact-size.md)。
 
-必须全绿：`cargo test`（101 单元 + 137 渲染兼容 + 32 golden）、310 项黑盒 HTTP、
-9 项 pty 信任测试、476 项 headless Chrome 验收、4 项源码页性能预算。
+必须全绿：`cargo test`（103 单元 + 137 渲染兼容 + 32 golden）、310 项黑盒 HTTP、
+9 项 pty 信任测试、478 项 headless Chrome 验收、4 项源码页性能预算。
 
 ## 协作流程
 
