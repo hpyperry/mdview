@@ -5,12 +5,14 @@ const BOTTOM_GAP = 8;
 const SCROLLBAR_WIDTH = 10;
 const SCROLLBAR_GAP = 8;
 const SCROLL_MIN = 24;
-const LINE_HEIGHT = 2;
-const MAX_COLUMNS = 120;
+const LINE_HEIGHT = 4;
+const CHAR_WIDTH = 2;
+const GLYPH_HEIGHT = 3;
+const MAX_COLUMNS = 60;
 const TILE_LINES = 1024;
 const MAX_TILES = 8;
 let glyphFont = '';
-const glyphMasks = new Map<string, [boolean, boolean]>();
+const glyphMasks = new Map<string, boolean[]>();
 const MIN_SLIDER = 24;
 const SCROLL_FADE_MS = 900;
 const COLOR_REFRESH_MS = 80;
@@ -181,7 +183,7 @@ export function mountMinimap(): void {
     return undefined;
   }
 
-  function glyphBits(char: string): [boolean, boolean] | null {
+  function glyphBits(char: string): boolean[] | null {
     const code = char.codePointAt(0) ?? 0;
     if (code < 32 || code > 126) return null;
     if (!glyphFont) glyphFont = 'monospace';
@@ -197,16 +199,15 @@ export function mountMinimap(): void {
     context.fillStyle = '#000';
     context.fillText(char, 0, 8);
     const data = context.getImageData(0, 0, 10, 16).data;
-    let top = false;
-    let bottom = false;
+    const bits = new Array<boolean>(CHAR_WIDTH * GLYPH_HEIGHT).fill(false);
     for (let row = 0; row < 16; row += 1) {
       for (let column = 0; column < 10; column += 1) {
         if (data[(row * 10 + column) * 4 + 3] < 32) continue;
-        if (row < 8) top = true;
-        else bottom = true;
+        const x = Math.min(CHAR_WIDTH - 1, Math.floor((column * CHAR_WIDTH) / 10));
+        const y = Math.min(GLYPH_HEIGHT - 1, Math.floor((row * GLYPH_HEIGHT) / 16));
+        bits[y * CHAR_WIDTH + x] = true;
       }
     }
-    const bits: [boolean, boolean] = [top, bottom];
     glyphMasks.set(char, bits);
     return bits;
   }
@@ -226,13 +227,15 @@ export function mountMinimap(): void {
         }
         const codePoint = char.codePointAt(0) ?? 0;
         target.fillStyle = run.color;
+        const x = column * CHAR_WIDTH;
         const bits = glyphBits(char);
         if (bits) {
-          if (bits[0]) target.fillRect(column, y, 1, 1);
-          if (bits[1]) target.fillRect(column, y + 1, 1, 1);
-          if (!bits[0] && !bits[1]) target.fillRect(column, y, 1, 1);
+          for (let bit = 0; bit < bits.length; bit += 1) {
+            if (!bits[bit]) continue;
+            target.fillRect(x + (bit % CHAR_WIDTH), y + Math.floor(bit / CHAR_WIDTH), 1, 1);
+          }
         } else {
-          target.fillRect(column, y, 1, 1);
+          target.fillRect(x, y, CHAR_WIDTH, GLYPH_HEIGHT);
         }
         column += isWide(codePoint) ? 2 : 1;
       }
@@ -249,7 +252,7 @@ export function mountMinimap(): void {
     const tileContext = tile.getContext('2d');
     if (!tileContext) return null;
     tileContext.setTransform(dpr, 0, 0, dpr, 0, 0);
-    tileContext.globalAlpha = 0.92;
+    tileContext.globalAlpha = 0.34;
     for (let i = 0; i < rows; i += 1) {
       const line = lineAt(start + i);
       if (line) drawLine(tileContext, line, i * LINE_HEIGHT);
