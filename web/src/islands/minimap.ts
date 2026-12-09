@@ -158,7 +158,8 @@ export function mountMinimap(): void {
   let grab = 0;
   let railDragging = false;
   let railGrab = 0;
-  let frame = 0;
+  let layoutFrame = 0;
+  let scrollFrame = 0;
   let colorTimer = 0;
   let scrollTimer = 0;
   let model: SourceModel = { total: 0, chunks: [] };
@@ -415,12 +416,17 @@ export function mountMinimap(): void {
     const contentRight = cardLeft + card!.clientLeft + card!.clientWidth;
     const railLeft = Math.round(contentRight - SCROLLBAR_WIDTH);
     const hostLeft = Math.round(railLeft - gap - width);
-    dpr = Math.max(1, window.devicePixelRatio || 1);
+    const nextDpr = Math.max(1, window.devicePixelRatio || 1);
+    const dprChanged = nextDpr !== dpr;
+    dpr = nextDpr;
     const codeElement = document.querySelector<HTMLElement>('.source .code code, .source-chunk .code code');
     const lineHeight = codeElement ? Number.parseFloat(getComputedStyle(codeElement).lineHeight) : 21;
     editorLineHeight = Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : 21;
     const family = codeElement ? getComputedStyle(codeElement).fontFamily : 'monospace';
-    if (glyphFont && glyphFont !== family) glyphAtlases.clear();
+    if (glyphFont && glyphFont !== family) {
+      glyphAtlases.clear();
+      tiles.clear();
+    }
     glyphFont = family;
     const bodyTop = Math.round(cardTop + card!.clientTop + headHeight);
     const bodyHeight = Math.round(Math.max(0, card!.clientHeight - headHeight - BOTTOM_GAP));
@@ -439,7 +445,7 @@ export function mountMinimap(): void {
     root.style.setProperty('--minimap-reserve', `${Math.round(SCROLLBAR_WIDTH + gap + width + 8)}px`);
     const nextWidth = host.clientWidth;
     const nextHeight = host.clientHeight;
-    if (nextWidth !== viewWidth || nextHeight !== viewHeight) {
+    if (dprChanged || nextWidth !== viewWidth || nextHeight !== viewHeight) {
       tiles.clear();
       viewWidth = nextWidth;
       viewHeight = nextHeight;
@@ -453,9 +459,9 @@ export function mountMinimap(): void {
   }
 
   function scheduleLayout(): void {
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
+    if (layoutFrame) return;
+    layoutFrame = requestAnimationFrame(() => {
+      layoutFrame = 0;
       layout();
     });
   }
@@ -576,15 +582,22 @@ export function mountMinimap(): void {
         host.classList.remove('is-scrolling');
         scrollbar.classList.remove('is-scrolling');
       }, SCROLL_FADE_MS);
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
+      if (scrollFrame) return;
+      scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = 0;
         render();
       });
     },
     { passive: true },
   );
   window.addEventListener('resize', scheduleLayout);
+  const schemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+  const onSchemeChange = (): void => {
+    model = buildModel();
+    tiles.clear();
+    render();
+  };
+  schemeQuery?.addEventListener('change', onSchemeChange);
   if (typeof ResizeObserver === 'function') {
     const observer = new ResizeObserver(scheduleLayout);
     observer.observe(card);

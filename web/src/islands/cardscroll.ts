@@ -28,7 +28,8 @@ export function mountCardScrollbar(): void {
   let thumbHeight = 0;
   let dragging = false;
   let grab = 0;
-  let frame = 0;
+  let layoutFrame = 0;
+  let scrollFrame = 0;
   let fadeTimer = 0;
 
   function scrollRatio(): number {
@@ -76,9 +77,9 @@ export function mountCardScrollbar(): void {
   }
 
   function scheduleLayout(): void {
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
+    if (layoutFrame) return;
+    layoutFrame = requestAnimationFrame(() => {
+      layoutFrame = 0;
       layout();
     });
   }
@@ -131,9 +132,9 @@ export function mountCardScrollbar(): void {
       rail.classList.add('is-scrolling');
       window.clearTimeout(fadeTimer);
       fadeTimer = window.setTimeout(() => rail.classList.remove('is-scrolling'), SCROLL_FADE_MS);
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
+      if (scrollFrame) return;
+      scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = 0;
         render();
       });
     },

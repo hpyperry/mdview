@@ -95,7 +95,6 @@ export function mountSource(): void {
   const source = document.querySelector<HTMLElement>('.source-wrap');
   if (!source) return;
   const card = document.querySelector<HTMLElement>('.content-card');
-  const scrollRoot = card && getComputedStyle(card).overflowY === 'auto' ? card : null;
   const wrap = source.classList.contains('source-chunked')
     ? source
     : source.querySelector<HTMLElement>('.source-chunked');
@@ -138,8 +137,11 @@ export function mountSource(): void {
   }
 
   function nearViewport(chunk: HTMLElement): boolean {
-    const box = scrollRoot
-      ? scrollRoot.getBoundingClientRect()
+    // The card becomes the scroll container only on desktop; recompute on each
+    // call so crossing the 900px breakpoint does not leave a stale root.
+    const current = document.querySelector<HTMLElement>('.content-card');
+    const box = current && getComputedStyle(current).overflowY === 'auto'
+      ? current.getBoundingClientRect()
       : { top: 0, bottom: window.innerHeight || 800 };
     const rect = chunk.getBoundingClientRect();
     return !(rect.bottom < box.top - CHUNK_MARGIN || rect.top > box.bottom + CHUNK_MARGIN);
@@ -263,7 +265,7 @@ export function mountSource(): void {
   }
 
   window.addEventListener('scroll', scheduleEnhance, { passive: true });
-  scrollRoot?.addEventListener('scroll', scheduleEnhance, { passive: true });
+  card?.addEventListener('scroll', scheduleEnhance, { passive: true });
   window.addEventListener('resize', scheduleEnhance);
   enhanceVisible();
   if (!window.hljs) {
