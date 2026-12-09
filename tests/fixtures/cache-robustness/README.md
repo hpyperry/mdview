@@ -1,6 +1,6 @@
 # 缓存锁与下载 token 复测
 
-- 关联：Issue #103 / F-12 / F-82
+- 关联：Issue #103 / PR #104 / F-12 / F-82
 - 关联测试报告：`docs/testing/reports/test-report-2026-12-09-cache-robustness.md`
 - 证据：报告内命令输出与单测名（非视觉）
 - 夹具根：现有 `tests/fixtures` 根；服务端单测

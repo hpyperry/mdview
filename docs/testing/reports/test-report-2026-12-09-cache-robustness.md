@@ -1,6 +1,6 @@
 # 缓存锁中毒与下载 token 误消费 测试报告（2026-12-09）
 
-- 关联：Issue #103 / F-12 / F-82
+- 关联：Issue #103 / PR #104 / F-12 / F-82
 - 夹具：[`cache-robustness`](../../../tests/fixtures/cache-robustness/README.md)
 - 类型：test（服务端，非视觉）
 
