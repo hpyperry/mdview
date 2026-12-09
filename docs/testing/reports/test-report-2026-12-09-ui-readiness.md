@@ -1,6 +1,6 @@
 # UI 异步就绪（导出/搜索/目录/媒体/高亮 root） 测试报告（2026-12-09）
 
-- 关联：Issue #101 / F-95 / F-99 / F-104 / F-105 / F-109
+- 关联：Issue #101 / PR #102 / F-95 / F-99 / F-104 / F-105 / F-109
 - 夹具：[`ui-readiness`](../../../tests/fixtures/ui-readiness/README.md)
 - 类型：test（浏览器行为，非视觉）
 
