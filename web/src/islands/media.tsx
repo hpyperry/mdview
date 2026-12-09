@@ -34,6 +34,7 @@ function MediaViewer() {
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const drag = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
+  const openGeneration = useRef(0);
 
   function canShowModal(): boolean {
     const dialog = dialogRef.current;
@@ -45,10 +46,16 @@ function MediaViewer() {
     // 先把触发行/图片的焦点交还给 body，避免关闭时浏览器自动把焦点还原成
     // 一圈蓝色 focus ring；需要键盘恢复时由 close(true) 自己 focus。
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    openGeneration.current += 1;
+    setClosing(false);
+    setScale(1);
+    setRotation(0);
+    setOffset({ x: 0, y: 0 });
     setItem(next);
   }
 
-  function finishClose(restoreFocus: boolean): void {
+  function finishClose(restoreFocus: boolean, generation: number): void {
+    if (generation !== openGeneration.current) return;
     const dialog = dialogRef.current;
     const focus = item?.lastFocus;
     setItem(null);
@@ -60,11 +67,12 @@ function MediaViewer() {
 
   function close(restoreFocus = false): void {
     if (closing) return;
+    const generation = openGeneration.current;
     const dialog = dialogRef.current;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!dialog || !dialog.open || reduce || typeof dialog.animate !== 'function') {
       setClosing(true);
-      finishClose(restoreFocus);
+      finishClose(restoreFocus, generation);
       return;
     }
     setClosing(true);
@@ -72,7 +80,7 @@ function MediaViewer() {
     const finish = (): void => {
       if (done) return;
       done = true;
-      finishClose(restoreFocus);
+      finishClose(restoreFocus, generation);
     };
     const animation = dialog.animate(
       [
@@ -426,6 +434,7 @@ function MediaViewer() {
           >
             {item.kind === 'image' ? (
               <img
+                key={item.src}
                 ref={imageRef}
                 class="media-image"
                 src={item.src}

@@ -41,6 +41,34 @@ function CodeBar({ code, lang, skipped }: { code: HTMLElement; lang: string; ski
 export function mountMarkdownCode(): void {
   const article = document.querySelector('.markdown-body');
   if (!article) return;
+  const pending = new Set<{
+    wrapper: HTMLElement;
+    observer: IntersectionObserver | null;
+    highlight: () => void;
+  }>();
+
+  function currentRoot(): HTMLElement | null {
+    const card = document.querySelector<HTMLElement>('.content-card');
+    return card && getComputedStyle(card).overflowY === 'auto' ? card : null;
+  }
+
+  function observe(record: { wrapper: HTMLElement; observer: IntersectionObserver | null; highlight: () => void }): void {
+    record.observer?.disconnect();
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      pending.delete(record);
+      whenHljsReady(record.highlight);
+    }, { root: currentRoot(), rootMargin: '1200px 0px' });
+    record.observer = observer;
+    observer.observe(record.wrapper);
+  }
+
+  const breakpoint = window.matchMedia('(max-width: 900px)');
+  breakpoint.addEventListener('change', () => {
+    for (const record of pending) observe(record);
+  });
+
   const blocks = Array.from(article.querySelectorAll<HTMLElement>('pre > code'));
   for (const code of blocks) {
     const pre = code.parentElement;
@@ -69,14 +97,9 @@ export function mountMarkdownCode(): void {
       code.dispatchEvent(new CustomEvent('mdview:highlighted', { bubbles: true }));
     };
     if ('IntersectionObserver' in window) {
-      const card = document.querySelector<HTMLElement>('.content-card');
-      const scrollRoot = card && getComputedStyle(card).overflowY === 'auto' ? card : null;
-      const observer = new IntersectionObserver((entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        observer.disconnect();
-        whenHljsReady(highlight);
-      }, { root: scrollRoot, rootMargin: '1200px 0px' });
-      observer.observe(wrapper);
+      const record = { wrapper, observer: null as IntersectionObserver | null, highlight };
+      pending.add(record);
+      observe(record);
     } else {
       whenHljsReady(highlight);
     }

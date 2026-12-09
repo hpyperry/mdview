@@ -93,8 +93,9 @@ export function mountDirRows(): void {
       const total = items.length;
       const hidden = total > slots;
       const visible = hidden ? 1 : total;
-      state.panel.hidden = true;
-      state.button.setAttribute('aria-expanded', 'false');
+      const wasOpen = !state.panel.hidden;
+      state.panel.hidden = !hidden || !wasOpen;
+      state.button.setAttribute('aria-expanded', String(!state.panel.hidden));
       state.more.hidden = !hidden;
       items.forEach((item, index) => {
         const host = index < visible ? state.actions : state.panel;
