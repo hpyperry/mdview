@@ -1,4 +1,4 @@
-import { hasExplicitLanguage, languageOf } from '../utils';
+import { hasExplicitLanguage, languageOf, whenHljsReady } from '../utils';
 import { highlightInWorker } from '../worker-highlight';
 
 const CHUNK_MARGIN = 1500;
@@ -100,8 +100,8 @@ export function mountSource(): void {
     ? source
     : source.querySelector<HTMLElement>('.source-chunked');
   if (!wrap) {
-    highlightSmallSource(source);
     mountSmallLineTarget(source);
+    whenHljsReady(() => highlightSmallSource(source));
     return;
   }
   const chunks = Array.from(wrap.querySelectorAll<HTMLElement>('.source-chunk'));
@@ -149,14 +149,18 @@ export function mountSource(): void {
     delete chunk.dataset.highlightQueued;
     if (chunk.dataset.highlightReady === '1') return;
     if (!nearViewport(chunk)) return;
-    chunk.dataset.highlightReady = '1';
     const code = chunk.querySelector<HTMLElement>('.code code');
-    if (!code || !hasExplicitLanguage(code)) return;
+    if (!code || !hasExplicitLanguage(code)) {
+      chunk.dataset.highlightReady = '1';
+      return;
+    }
     if (code.textContent && code.textContent.length > MAX_HIGHLIGHT_CHARS) {
+      chunk.dataset.highlightReady = '1';
       highlightLarge(code);
       return;
     }
     if (!window.hljs) return;
+    chunk.dataset.highlightReady = '1';
     if (languageOf(code) === 'markdown' && highlightMarkdownLines(code)) return;
     try {
       window.hljs.highlightElement(code);
@@ -194,10 +198,7 @@ export function mountSource(): void {
       highlightLarge(code);
       return;
     }
-    if (!window.hljs) {
-      chunk.dataset.highlightReady = '1';
-      return;
-    }
+    if (!window.hljs) return;
     chunk.dataset.highlightQueued = '1';
     HIGHLIGHT_QUEUE.push(chunk);
     scheduleHighlight();
@@ -265,6 +266,12 @@ export function mountSource(): void {
   scrollRoot?.addEventListener('scroll', scheduleEnhance, { passive: true });
   window.addEventListener('resize', scheduleEnhance);
   enhanceVisible();
+  if (!window.hljs) {
+    whenHljsReady(() => {
+      enhanceVisible();
+      scheduleHighlight();
+    });
+  }
   window.addEventListener('hashchange', goHash);
   if (window.location.hash) goHash();
 }

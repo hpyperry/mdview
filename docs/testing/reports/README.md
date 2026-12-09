@@ -43,3 +43,4 @@
 | 2026-12-08 | 3.0.1 行级定位与覆盖补齐 | [browser-report-2026-12-08-3.0.1-line-target.md](browser-report-2026-12-08-3.0.1-line-target.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-34 / F-40 / F-73 / F-83 |
 | 2026-12-08 | 3.0.2 代码行锚点与 CP437 | [browser-report-2026-12-08-3.0.2-code-anchors.md](browser-report-2026-12-08-3.0.2-code-anchors.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-40 / F-83 |
 | 2026-12-08 | 3.0.3 窄屏目录行与归档测试 | [browser-report-2026-12-08-3.0.3-narrow-layout-archive.md](browser-report-2026-12-08-3.0.3-narrow-layout-archive.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-56 / F-82 / F-83 |
+| 2026-12-09 | highlight.js 延迟就绪与高亮竞态 | [test-report-2026-12-09-highlight-readiness.md](test-report-2026-12-09-highlight-readiness.md) | 无截图（命令输出与断言） | F-30 / F-109 / F-101 |

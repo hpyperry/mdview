@@ -568,6 +568,27 @@ async function main() {
     check('代码文档加载 highlight.css', (await evaluate(`!!document.querySelector('link[href*="/_assets/highlight.css"]')`)) === true);
     check('代码块数量', (await evaluate('document.querySelectorAll("pre code").length')) === 2);
     check('highlight.js 着色', await waitFor('document.querySelectorAll("pre code.hljs span").length > 0', 3000));
+    // Slow-machine regression: app.js boots before the 1MB highlight.js bundle.
+    // Islands must wait for the deferred script instead of marking highlight as
+    // done while window.hljs is still undefined.
+    let slowHljs = false;
+    browser.on('Fetch.requestPaused', (params) => {
+      const delay = slowHljs && params.request.url.includes('/_assets/highlight.js') ? 700 : 0;
+      setTimeout(() => {
+        page.send('Fetch.continueRequest', { requestId: params.requestId }).catch(() => {});
+      }, delay);
+    });
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*highlight.js*' }] });
+    await page.send('Network.setCacheDisabled', { cacheDisabled: true });
+    slowHljs = true;
+    await goto('/page.md');
+    check('highlight.js 延迟加载后代码块仍着色', await waitFor('document.querySelectorAll("pre code.hljs span").length > 0', 4000));
+    await goto('/page.md?raw=1');
+    check('highlight.js 延迟加载后源码仍着色', await waitFor('document.querySelectorAll(".source .code code.hljs span").length > 0', 4000));
+    slowHljs = false;
+    await page.send('Fetch.disable');
+    await page.send('Network.setCacheDisabled', { cacheDisabled: false });
+    await goto('/page.md');
     check('复制按钮已注入', (await evaluate('document.querySelectorAll(".copy-btn").length')) === 2);
     check('代码块语言条', (await evaluate('document.querySelector(".code-block .code-bar .lang")?.textContent')) === 'python');
     check('无语言围栏不高亮', (await evaluate('[...document.querySelectorAll(".code-block")].some(b => b.querySelector(".lang")?.textContent === "代码" && !b.querySelector("code.hljs"))')) === true);
