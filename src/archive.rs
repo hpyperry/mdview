@@ -13,7 +13,7 @@ use std::hash::{Hash, Hasher};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const MAX_ARCHIVE_BYTES: u64 = 200 * 1024 * 1024;
@@ -255,6 +255,10 @@ impl CacheState {
     }
 }
 
+fn lock_recover<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 impl ArchiveStore {
     pub fn new() -> Self {
         Self {
@@ -277,7 +281,7 @@ impl ArchiveStore {
         let tick = self.inner.tick.fetch_add(1, Ordering::Relaxed);
 
         {
-            let mut cache = self.inner.cache.lock().unwrap();
+            let mut cache = lock_recover(&self.inner.cache);
             if let Some(entry) = cache.lookup(&key, tick) {
                 return Ok(entry);
             }
@@ -285,9 +289,9 @@ impl ArchiveStore {
 
         // A single first-open extraction at a time keeps the cache simple and
         // avoids two requests racing on the same archive.
-        let _extract_guard = self.inner.extract_lock.lock().unwrap();
+        let _extract_guard = lock_recover(&self.inner.extract_lock);
         {
-            let mut cache = self.inner.cache.lock().unwrap();
+            let mut cache = lock_recover(&self.inner.cache);
             if let Some(entry) = cache.lookup(&key, tick) {
                 return Ok(entry);
             }
@@ -321,7 +325,7 @@ impl ArchiveStore {
         });
 
         {
-            let mut cache = self.inner.cache.lock().unwrap();
+            let mut cache = lock_recover(&self.inner.cache);
             cache.total_bytes = cache.total_bytes.saturating_add(entry.bytes);
             cache.entries.insert(key, entry.clone());
             evict(&mut cache);
@@ -330,7 +334,7 @@ impl ArchiveStore {
     }
 
     fn temp_root(&self) -> Result<PathBuf, ArchiveError> {
-        let mut guard = self.inner.temp.lock().unwrap();
+        let mut guard = lock_recover(&self.inner.temp);
         if let Some(dir) = guard.as_ref() {
             return Ok(dir.path().to_path_buf());
         }
@@ -825,6 +829,18 @@ mod tests {
         assert!(cache.total_bytes <= MAX_CACHE_BYTES);
         assert!(!old_root.exists());
         assert!(new_root.exists());
+    }
+
+    #[test]
+    fn poisoned_cache_lock_is_recoverable() {
+        let mutex = Arc::new(Mutex::new(7));
+        let clone = mutex.clone();
+        let _ = std::thread::spawn(move || {
+            let _guard = clone.lock().unwrap();
+            panic!("poison the lock");
+        })
+        .join();
+        assert_eq!(*lock_recover(&mutex), 7);
     }
 
     #[test]
