@@ -1247,9 +1247,15 @@ async fn serve_dir_zip_token(state: &AppState, rel: &str, token: &str, is_head: 
     let entry = {
         let mut tokens = state.zip_tokens.lock().unwrap();
         tokens.retain(|_, entry| entry.expires > now);
-        tokens.remove(token)
+        // Do not burn the one-time token on a URL that does not match its
+        // folder; only the matching spelling consumes it.
+        if tokens.get(token).is_some_and(|entry| entry.rel == rel) {
+            tokens.remove(token)
+        } else {
+            None
+        }
     };
-    let Some(entry) = entry.filter(|entry| entry.rel == rel) else {
+    let Some(entry) = entry else {
         return plain_error(StatusCode::GONE, "下载链接已失效，请重新点击下载", is_head);
     };
     stream_temp_zip(entry.path, &entry.name, is_head).await
@@ -1974,9 +1980,23 @@ async fn search(
         let needle = q.clone();
         let max_preview = state.max_preview;
         let safe = state.safe;
-        tokio::task::spawn_blocking(move || search_files(&root, &needle, max_preview, safe, cursor))
-            .await
-            .unwrap_or_default()
+        match tokio::task::spawn_blocking(move || {
+            search_files(&root, &needle, max_preview, safe, cursor)
+        })
+        .await
+        {
+            Ok(results) => results,
+            Err(error) => {
+                eprintln!("search: task failed: {error}");
+                return error_page(
+                    &state,
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "搜索失败，请稍后重试",
+                    is_head,
+                )
+                .await;
+            }
+        }
     };
     let crumbs = page_crumbs(&state, "", PageKind::Search);
     let gap_crumb = gap_crumb_html(&crumbs);
@@ -5543,6 +5563,10 @@ mod tests {
         );
         let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
         let token = value["token"].as_str().expect("token").to_string();
+        // A mismatched URL spelling must not burn the token.
+        let wrong = format!("/?download=zip&token={token}");
+        let (status, _, _) = call(app.clone(), Method::GET, &wrong).await;
+        assert_eq!(status, StatusCode::GONE);
         let uri = format!("/sub/?download=zip&token={token}");
         let (status, _, body) = call(app.clone(), Method::GET, &uri).await;
         assert_eq!(status, StatusCode::OK);

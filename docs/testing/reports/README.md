@@ -48,3 +48,4 @@
 | 2026-12-09 | minimap 生命周期（dpr/主题/rAF） | [test-report-2026-12-09-minimap-lifecycle.md](test-report-2026-12-09-minimap-lifecycle.md) | 无截图（命令输出与断言） | F-107 / F-111 |
 | 2026-12-09 | 缓存竞态（压缩包驱逐 / render rel） | [test-report-2026-12-09-cache-races.md](test-report-2026-12-09-cache-races.md) | 无截图（命令输出与单测） | F-26 / F-82 |
 | 2026-12-09 | UI 异步就绪（导出/搜索/目录/媒体/高亮 root） | [test-report-2026-12-09-ui-readiness.md](test-report-2026-12-09-ui-readiness.md) | 无截图（命令输出与手工步骤） | F-95 / F-99 / F-104 / F-105 / F-109 |
+| 2026-12-09 | 缓存锁中毒与下载 token 误消费 | [test-report-2026-12-09-cache-robustness.md](test-report-2026-12-09-cache-robustness.md) | 无截图（命令输出与单测） | F-12 / F-82 |
