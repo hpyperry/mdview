@@ -1,6 +1,6 @@
 # highlight.js 延迟就绪与高亮竞态 测试报告（2026-12-09）
 
-- 关联：Issue #92 / F-30 / F-109 / F-101
+- 关联：Issue #92 / PR #93 / F-30 / F-109 / F-101
 - 夹具：[`highlight-readiness`](../../../tests/fixtures/highlight-readiness/README.md)
 - 类型：test（浏览器行为，非视觉）
 

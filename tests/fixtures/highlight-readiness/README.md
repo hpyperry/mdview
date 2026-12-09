@@ -1,6 +1,6 @@
 # highlight.js 延迟就绪复测
 
-- 关联：Issue #92 / F-30 / F-109 / F-101
+- 关联：Issue #92 / PR #93 / F-30 / F-109 / F-101
 - 关联测试报告：`docs/testing/reports/test-report-2026-12-09-highlight-readiness.md`
 - 证据：报告内命令输出与断言名（非可视化改动）
 - 夹具根：无新增静态夹具；使用浏览器探针生成的临时根
