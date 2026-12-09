@@ -45,3 +45,4 @@
 | 2026-12-08 | 3.0.3 窄屏目录行与归档测试 | [browser-report-2026-12-08-3.0.3-narrow-layout-archive.md](browser-report-2026-12-08-3.0.3-narrow-layout-archive.md) | [`../evidence/2026-12-08/`](../evidence/2026-12-08/) | F-56 / F-82 / F-83 |
 | 2026-12-09 | highlight.js 延迟就绪与高亮竞态 | [test-report-2026-12-09-highlight-readiness.md](test-report-2026-12-09-highlight-readiness.md) | 无截图（命令输出与断言） | F-30 / F-109 / F-101 |
 | 2026-12-09 | 异步竞态与超时缺失（worker/查找/导航/压缩） | [test-report-2026-12-09-async-races.md](test-report-2026-12-09-async-races.md) | 无截图（命令输出与断言） | F-30 / F-101 / F-108 |
+| 2026-12-09 | minimap 生命周期（dpr/主题/rAF） | [test-report-2026-12-09-minimap-lifecycle.md](test-report-2026-12-09-minimap-lifecycle.md) | 无截图（命令输出与断言） | F-107 / F-111 |

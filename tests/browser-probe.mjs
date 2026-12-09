@@ -1827,6 +1827,44 @@ async function main() {
       return { colors: colors.size };
     })()`);
     check('minimap 使用语法颜色', minimapColors.colors >= 4, JSON.stringify(minimapColors));
+    const dprBefore = await evaluate(`(() => {
+      const canvas = document.querySelector('.minimap canvas');
+      return { width: canvas.width, client: canvas.clientWidth, dpr: devicePixelRatio };
+    })()`);
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width: 1200, height: 320, deviceScaleFactor: 2, mobile: false,
+    });
+    await sleep(250);
+    const dprAfter = await evaluate(`(() => {
+      const canvas = document.querySelector('.minimap canvas');
+      return { width: canvas.width, client: canvas.clientWidth, dpr: devicePixelRatio };
+    })()`);
+    check(
+      'minimap dpr 变化重建画布',
+      dprBefore.dpr === 1 && dprAfter.dpr === 2 && dprAfter.width === Math.round(dprAfter.client * 2),
+      JSON.stringify({ dprBefore, dprAfter }),
+    );
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width: 1200, height: 320, deviceScaleFactor: 1, mobile: false,
+    });
+    await sleep(150);
+    await goto('/page.md?raw=1');
+    const schemeHash = () => evaluate(`(() => {
+      const canvas = document.querySelector('.minimap canvas');
+      if (!canvas) return 0;
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let hash = 0;
+      for (let i = 0; i < data.length; i += 97) hash = (hash * 31 + data[i]) | 0;
+      return hash;
+    })()`);
+    const schemeBefore = await schemeHash();
+    await page.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-color-scheme', value: 'dark' }],
+    });
+    await sleep(300);
+    const schemeAfter = await schemeHash();
+    check('minimap 跟随系统明暗重绘', schemeBefore !== schemeAfter, JSON.stringify({ schemeBefore, schemeAfter }));
+    await page.send('Emulation.setEmulatedMedia', { features: [] });
     const chunkedStarted = Date.now();
     await goto('/big.txt');
     await waitFor('document.querySelector(".source-chunk") !== null', 3000);
