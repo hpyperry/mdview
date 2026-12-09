@@ -1,18 +1,30 @@
 /**
  * Highlight very large code blocks in a dedicated worker so the main thread
- * stays responsive. Each request times out; a stuck worker is discarded and a
- * fresh one is created for the next block.
+ * stays responsive. Requests are serialized: one slow block can only time out
+ * itself, not other blocks that would otherwise share the worker. After a
+ * timeout the worker is discarded and the next queued block gets a fresh one.
  */
 const WORKER_TIMEOUT = 3000;
 
-interface Pending {
+interface Job {
+  id: number;
+  code: string;
+  language: string;
+  timeout: number;
   resolve: (html: string | null) => void;
+}
+
+interface ActiveJob {
+  id: number;
   timer: number;
+  worker: Worker;
+  resolve: (html: string | null) => void;
 }
 
 let worker: Worker | null = null;
+let active: ActiveJob | null = null;
 let sequence = 0;
-const pending = new Map<number, Pending>();
+const queue: Job[] = [];
 
 function workerUrl(): string | null {
   const script = document.querySelector<HTMLScriptElement>('script[src*="/_assets/app.js"]');
@@ -20,36 +32,59 @@ function workerUrl(): string | null {
   return script.src.replace('/_assets/app.js', '/_assets/hlworker.js');
 }
 
-function recycle(): void {
-  worker?.terminate();
-  worker = null;
-  const entries = Array.from(pending.values());
-  pending.clear();
-  for (const entry of entries) {
-    window.clearTimeout(entry.timer);
-    entry.resolve(null);
-  }
-}
-
 function ensureWorker(): Worker | null {
   if (worker) return worker;
   const url = workerUrl();
   if (!url || typeof Worker === 'undefined') return null;
+  let created: Worker;
   try {
-    worker = new Worker(url);
+    created = new Worker(url);
   } catch {
     return null;
   }
-  worker.onmessage = (event: MessageEvent) => {
+  worker = created;
+  created.onmessage = (event: MessageEvent) => {
     const data = event.data || {};
-    const entry = pending.get(data.id);
-    if (!entry) return;
-    pending.delete(data.id);
-    window.clearTimeout(entry.timer);
-    entry.resolve(typeof data.html === 'string' ? data.html : null);
+    if (!active || active.worker !== created || data.id !== active.id) return;
+    const done = active;
+    active = null;
+    window.clearTimeout(done.timer);
+    done.resolve(typeof data.html === 'string' ? data.html : null);
+    pump();
   };
-  worker.onerror = () => recycle();
-  return worker;
+  created.onerror = () => {
+    if (worker === created) worker = null;
+    created.terminate();
+    if (active && active.worker === created) {
+      const done = active;
+      active = null;
+      window.clearTimeout(done.timer);
+      done.resolve(null);
+    }
+    pump();
+  };
+  return created;
+}
+
+function pump(): void {
+  if (active || queue.length === 0) return;
+  const job = queue.shift()!;
+  const current = ensureWorker();
+  if (!current) {
+    job.resolve(null);
+    pump();
+    return;
+  }
+  const timer = window.setTimeout(() => {
+    if (!active || active.id !== job.id) return;
+    active = null;
+    current.terminate();
+    if (worker === current) worker = null;
+    job.resolve(null);
+    pump();
+  }, job.timeout);
+  active = { id: job.id, timer, worker: current, resolve: job.resolve };
+  current.postMessage({ id: job.id, code: job.code, language: job.language });
 }
 
 export function highlightInWorker(
@@ -57,18 +92,8 @@ export function highlightInWorker(
   language: string,
   timeout = WORKER_TIMEOUT,
 ): Promise<string | null> {
-  const active = ensureWorker();
-  if (!active) return Promise.resolve(null);
-  const id = ++sequence;
   return new Promise((resolve) => {
-    const timer = window.setTimeout(() => {
-      pending.delete(id);
-      // The worker is busy on unresponsive input; replace it for later blocks.
-      worker?.terminate();
-      worker = null;
-      resolve(null);
-    }, timeout);
-    pending.set(id, { resolve, timer });
-    active.postMessage({ id, code, language });
+    queue.push({ id: ++sequence, code, language, timeout, resolve });
+    pump();
   });
 }

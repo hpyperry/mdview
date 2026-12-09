@@ -5,8 +5,9 @@ const CHUNK_MARGIN = 1500;
 const LINE_HEIGHT = 21;
 const MAX_HIGHLIGHT_CHARS = 256 * 1024;
 
-const HIGHLIGHT_QUEUE: HTMLElement[] = [];
-let highlightScheduled = false;
+function markHighlighted(code: HTMLElement): void {
+  code.dispatchEvent(new CustomEvent('mdview:highlighted', { bubbles: true }));
+}
 
 function highlightLarge(code: HTMLElement): void {
   if (!hasExplicitLanguage(code)) {
@@ -21,6 +22,7 @@ function highlightLarge(code: HTMLElement): void {
     }
     code.innerHTML = html;
     code.classList.add('hljs');
+    markHighlighted(code);
   });
 }
 
@@ -35,6 +37,7 @@ function highlightMarkdownLines(code: HTMLElement): boolean {
     .map((line) => window.hljs!.highlight(line, { language: 'markdown', ignoreIllegals: true }).value)
     .join('\n');
   code.classList.add('hljs');
+  markHighlighted(code);
   return true;
 }
 
@@ -89,6 +92,7 @@ function highlightSmallSource(source: HTMLElement): void {
   } catch {
     // keep plain text
   }
+  markHighlighted(code);
 }
 
 export function mountSource(): void {
@@ -147,6 +151,9 @@ export function mountSource(): void {
     return !(rect.bottom < box.top - CHUNK_MARGIN || rect.top > box.bottom + CHUNK_MARGIN);
   }
 
+  const highlightQueue: HTMLElement[] = [];
+  let highlightScheduled = false;
+
   function highlightChunk(chunk: HTMLElement): void {
     delete chunk.dataset.highlightQueued;
     if (chunk.dataset.highlightReady === '1') return;
@@ -169,6 +176,7 @@ export function mountSource(): void {
     } catch {
       // keep plain text
     }
+    markHighlighted(code);
   }
 
   function scheduleHighlight(): void {
@@ -176,10 +184,10 @@ export function mountSource(): void {
     highlightScheduled = true;
     const run = (): void => {
       highlightScheduled = false;
-      const chunk = HIGHLIGHT_QUEUE.shift();
+      const chunk = highlightQueue.shift();
       if (!chunk) return;
       highlightChunk(chunk);
-      if (HIGHLIGHT_QUEUE.length > 0) scheduleHighlight();
+      if (highlightQueue.length > 0) scheduleHighlight();
     };
     const idle = (window as Window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
@@ -202,7 +210,7 @@ export function mountSource(): void {
     }
     if (!window.hljs) return;
     chunk.dataset.highlightQueued = '1';
-    HIGHLIGHT_QUEUE.push(chunk);
+    highlightQueue.push(chunk);
     scheduleHighlight();
   }
 

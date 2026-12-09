@@ -144,6 +144,7 @@ function mountFind(): void {
   }
 
   function close(): void {
+    window.clearTimeout(timer);
     panel!.hidden = true;
     clearMarks(root!);
     marks = [];
@@ -179,6 +180,14 @@ function mountFind(): void {
   });
   panel.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') close();
+  });
+
+  // highlight.js replaces the code contents wholesale; any marks from an open
+  // find panel are detached. Re-run after the late highlight settles.
+  root.addEventListener('mdview:highlighted', () => {
+    if (panel!.hidden || !input!.value.trim()) return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(run, 80);
   });
 
   paintCount();

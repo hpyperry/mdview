@@ -60,16 +60,16 @@
 |---|---|---|---|---|
 | F-28 | 非 Markdown 文档文本 / `?raw=1` | 服务端输出带行号的源码页；`.mdx` 默认走这里；头部显示检测编码 | 黑盒、浏览器探针 | ✅ 自动 |
 | F-29 | 源码页头 | 返回内容区独立页头岛；H1 文件名、类型/大小/编码/行数/修改时间徽标；操作只保留预览，不再提供下载 | 黑盒、浏览器探针；[复测文档](../../tests/fixtures/page-head/README.md) | ✅ 自动 |
-| F-30 | 行锚点与高亮 | `#L<n>` 锚点、gutter、highlight.js 着色；高亮包延迟到达时在 `load` 后补色，不因 island 先启动而跳过 | 黑盒、浏览器探针 | ✅ 自动 |
+| F-30 | 行锚点与高亮 | `#L<n>` 锚点、gutter、highlight.js 着色；高亮包延迟到达时在 `DOMContentLoaded` 后补色，不因 island 先启动或慢图而跳过 | 黑盒、浏览器探针 | ✅ 自动 |
 | F-31 | 大源码分块 | >256 KB 全文输出，500 行/块；`content-visibility: auto` 仅在支持 `contain-intrinsic-*` 的引擎启用，86–97 回退全量渲染 | 黑盒、性能脚本、浏览器探针；[复测文档](../../tests/fixtures/legacy-baseline-fallbacks/README.md) | ✅ 自动 |
 | F-32 | 无 JS 源码 | 无 JS 仍能读全文与行号 | 浏览器无 JS 基线 | ✅ 自动 |
 | F-33 | 超大代码块 | >256 KB 代码块不自动高亮，语言条提示“高亮已关闭” | 浏览器探针 | ✅ 自动 |
 | F-34 | 源码行定位 | 分块源码跳到目标行并高亮；小源码也高亮目标行号并叠加目标行底色 | 黑盒、浏览器探针、视觉 | ✅ 自动 |
-| F-101 | 大源码高亮调度 | 大源码仍按 500 行分块、可见块懒高亮；每轮 `requestIdleCallback` 只高亮一个块，快速滚过时跳过已离开视口的排队块；单块 >256KB 关闭高亮；滚动阶段不产生多块叠加的长任务 | 浏览器探针、CDP 长任务对比；[复测文档](../../tests/fixtures/large-source-highlight/README.md) · [测试报告](../testing/reports/test-report-2026-11-07-large-source-highlight.md) | ✅ 自动 |
+| F-101 | 大源码高亮调度 | 大源码仍按 500 行分块、可见块懒高亮；每轮 `requestIdleCallback` 只高亮一个块，快速滚过时跳过已离开视口的排队块；大块 Worker 串行执行，单块 3 秒超时只终止当前块；单块 >256KB 关闭高亮；滚动阶段不产生多块叠加的长任务 | 浏览器探针、CDP 长任务对比；[复测文档](../../tests/fixtures/large-source-highlight/README.md) · [测试报告](../testing/reports/test-report-2026-11-07-large-source-highlight.md) | ✅ 自动 |
 | F-102 | 资源按需加载与压缩 | 源码页/含代码文档才加载 highlight.js 与 highlight.css；文本响应 gzip/br、二进制不压缩并带 Vary；vendor CSS 构建时 minify；旧外壳 CSS 清理；meta description | 黑盒、浏览器探针、Lighthouse；[复测文档](../../tests/fixtures/performance/README.md) · [测试报告](../testing/reports/test-report-2026-11-11-performance.md) | ✅ 自动 |
 | F-106 | 非文档页无阴影与源码行号 | `source`/`dir`/`search`/`other` 的 `.content-card` 去掉投影只留描边；源码行号 12px、行高与代码统一 21px、等宽右对齐、无分隔线、`position: sticky; left: 0` 横向滚动时固定；行号是 `<pre>`，需显式 `border: 0` 抵消 `markdown.css` 的全局 `pre` 边框 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
 | F-107 | 源码页 minimap | 源码页右侧 120px canvas 缩略图（`--minimap-width` 默认 120px、`--minimap-gap` 默认 8px，从页头下方开始）：proportional 模式（对齐 VS Code 默认）：2px/行、1px 字符格、最多 120 列，长文件按 1024 行分块缓存并随滚动滑动窗口；源码列宽度在 CSS 中先预留，外壳随岛屿启动挂载，行模型与首个图块下一帧绘制；ASCII 用粗体字形采样、加权降采样与亮度归一绘制，CJK 等非 ASCII 按 VS Code 小字号规则映射到 ASCII 字形（全宽字符重复两格），读取高亮后的语法色；slider 高度=可视行数×2，悬停/滚动时显示，点击/拖动/滚轮定位；JS 挂载时隐藏原生滚动条，在正文区右侧（页头下方、缩略图右侧）绘制 10px 自定义滚动条，默认隐藏、悬停/滚动时显示，可拖动/滚轮；no-JS 保留原生滚动条；缩略图距主岛底边 8px 且不越过圆角；主题与外观风格切换重绘；页内查找框与回顶按钮在缩略图左侧留 14px；<900px 隐藏；只在源码页挂 `minimap` 岛 | 浏览器探针；[复测文档](../../tests/fixtures/source-minimap/README.md) · [源码页夹具](../../tests/fixtures/source-page-style/README.md) · [视觉验收](../testing/reports/browser-report-2026-12-08-source-minimap-vscode.md) | ✅ 自动 |
-| F-108 | 页内查找开关与保留 | 工具栏放大镜按钮切换：第一次点开、再次点收起；查询文本、结果次数在当前文件未切换时保留，重开按原查询重新高亮；Esc 与关闭按钮同样收起；切换文件后随页面重置 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
+| F-108 | 页内查找开关与保留 | 工具栏放大镜按钮切换：第一次点开、再次点收起；查询文本、结果次数在当前文件未切换时保留，重开按原查询重新高亮；Esc 与关闭按钮同样收起并清掉防抖；延迟高亮替换代码后自动重跑；切换文件后随页面重置 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
 | F-109 | Markdown 源码高亮与长行边界 | Markdown 源码按行调用 highlight.js，强调不会跨行配对；`**加粗**` 按行识别；源码内容区在缩略图左侧结束（留 8px），超长行在源码区内部横向滚动，不画到缩略图下面 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
 | F-110 | 单列正文宽度与宽表格 | <1280px 单列时正文铺满主岛，左右留白对称；宽表格在正文列内横向滚动，窄屏不被主岛裁切；≥1280px 仍居中并限制最大 1200px 阅读行 | 浏览器探针；[复测文档](../../tests/fixtures/doc-width-table/README.md) | ✅ 自动 |
 | F-111 | 主岛自定义滚动条 | JS 挂载时隐藏原生滚动条，在 `.content-card` 右边缘绘制 10px 轨道；文档页从 sticky 页头下方开始，目录/搜索页从主岛顶部内侧 8px 开始（避开圆角）；默认隐藏，悬停/滚动时显示，支持拖动与滚轮；源码页由 minimap 岛管理同款轨道；no-JS 回退原生滚动条；≤900px 不显示 | 浏览器探针；[复测文档](../../tests/fixtures/card-scrollbar/README.md) · [视觉验收](../testing/reports/browser-report-2026-12-08-card-scrollbar.md) | ✅ 自动 |
