@@ -1,6 +1,6 @@
 # 缓存竞态复测
 
-- 关联：Issue #97 / F-26 / F-82
+- 关联：Issue #97 / PR #98 / F-26 / F-82
 - 关联测试报告：`docs/testing/reports/test-report-2026-12-09-cache-races.md`
 - 证据：报告内命令输出与单测名（非可视化改动）
 - 夹具根：无新增静态夹具；使用服务端单测与现有 `tests/fixtures/archives/`

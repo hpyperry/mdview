@@ -1,6 +1,6 @@
 # 缓存竞态（压缩包驱逐 / render rel） 测试报告（2026-12-09）
 
-- 关联：Issue #97 / F-26 / F-82
+- 关联：Issue #97 / PR #98 / F-26 / F-82
 - 夹具：[`cache-races`](../../../tests/fixtures/cache-races/README.md)
 - 类型：test（服务端缓存与安全，非视觉）
 
