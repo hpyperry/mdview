@@ -1,6 +1,6 @@
 # minimap 生命周期复测
 
-- 关联：Issue #99 / F-107 / F-111
+- 关联：Issue #99 / PR #100 / F-107 / F-111
 - 关联测试报告：`docs/testing/reports/test-report-2026-12-09-minimap-lifecycle.md`
 - 证据：报告内命令输出与断言名（非视觉）
 - 夹具根：无新增静态夹具；使用浏览器探针临时根

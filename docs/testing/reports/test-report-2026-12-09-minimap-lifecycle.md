@@ -1,6 +1,6 @@
 # minimap 生命周期（dpr/主题/rAF） 测试报告（2026-12-09）
 
-- 关联：Issue #99 / F-107 / F-111
+- 关联：Issue #99 / PR #100 / F-107 / F-111
 - 夹具：[`minimap-lifecycle`](../../../tests/fixtures/minimap-lifecycle/README.md)
 - 类型：test（浏览器行为，非视觉）
 
