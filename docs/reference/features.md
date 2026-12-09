@@ -88,7 +88,7 @@
 | F-42 | 搜索弹层与快捷键 | `/` 打开、Enter 提交、Esc 关闭、统一键帽提示 | 浏览器探针 | ✅ 自动 |
 | F-43 | 空结果/截断 | 空结果与结果过多提示使用用户语言 | 服务端单测、黑盒 | ✅ 自动 |
 | F-44 | 搜索过滤 | 跳过隐藏目录、`SKIP_DIRS`、超 `--max-preview` 文件 | 黑盒搜索 | ✅ 自动 |
-| F-99 | 渐进搜索与扫描上限 | 每批最多扫描 2000 个文件或约 1.2 秒、40 个文件组、200 条结果、单文件 5 条；有更多结果时显示「继续搜索」；JS 追加结果并更新计数，无 JS 链接到下一批 cursor；大目录不会一次扫完整棵树 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/search-progressive/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-07-search-progressive.md) | ✅ 自动 |
+| F-99 | 渐进搜索与扫描上限 | 每批最多扫描 2000 个文件或约 1.2 秒、40 个文件组、200 条结果、单文件 5 条；有更多结果时显示「继续搜索」；JS 追加结果前移除空状态、8 秒超时、`pageshow` 清理 loading，无 JS 链接到下一批 cursor；大目录不会一次扫完整棵树 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/search-progressive/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-07-search-progressive.md) | ✅ 自动 |
 
 ## F. 外壳、导航、TOC 与主题
 
@@ -200,8 +200,8 @@
 | F-94 | 引用块留白 | 底色引用块上下内边距对称（8px）；块内首/末子元素的外边距收口，列表末项也不残留空带；块后间距 16px、多段引用段间距 16px；嵌套引用同样对称 | 浏览器探针；[复测文档](../../tests/fixtures/blockquote-spacing/README.md) | ✅ 自动 |
 | F-100 | 干净顶栏与页头岛 | 顶栏最左是首页 logo 与导航、右侧搜索/主题；logo 24×24 链接 `/`；SVG/PNG favicon 走 `/_assets/favicon.*?__mdview=asset`；页面身份与操作回到内容区 sticky 页头岛；长面包屑在页头内换行；顶栏/主岛/TOC 间距 24px；源码/目录/搜索页头结构一致；顶栏按钮提示浮层贴按钮右侧，窄屏不伸出视口、不撑宽页面 | 服务端单测、浏览器探针；[视觉验收](../testing/reports/browser-report-2026-11-11-logo-favicon.md) · [窄屏提示复测](../../tests/fixtures/mobile-topbar-tooltip/README.md) · [本轮报告](../testing/reports/browser-report-2026-12-08-audit-mobile-and-doc-width.md) | ✅ 自动 |
 | F-98 | 固定主岛与岛内滚动 | ≥901px 桌面端顶栏、主岛与 TOC 岛固定；`.content-card` 是唯一滚动容器，body 不滚动；纵向关闭弹性回弹（`overscroll-behavior-y: none`），横向保持 `auto` 以放行浏览器后退/前进手势；正文、目录、源码与搜索结果在岛内滚动；≤900px 保留普通文档滚动；回顶、TOC 跳转与 scroll-spy、大源码懒加载都感知滚动容器 | 浏览器探针；[复测文档](../../tests/fixtures/overscroll/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-11-overscroll.md) | ✅ 自动 |
-| F-95 | 导出图片 / PDF | 文档页导出 PNG 长图（白底、2x、超长自动降级并提示）；PDF 走浏览器打印，打印样式隐藏顶栏、岛页头、面包屑、TOC、代码条与卡片外框，只留正文；导出图片时底部显示进度条（阶段 + 百分比），完成后收起；下载/导出完成后图标变绿色对勾并禁用约 500ms，随后恢复；导出过程与成功都不显示状态文案；无 JS 隐藏按钮 | 浏览器探针、Rust 服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
-| F-104 | 单文件 HTML 导出 | 导出正文、样式、已高亮代码与图片（data URI）为单个自包含 `.html`；不依赖服务器与网络；主题跟随当前外观；只含正文，不含文件名、路径、TOC、文件信息与操作按钮；导出前剥离 `script`/`iframe`/事件属性与非图片 `data:`/`javascript:` 目标；文件内相对链接改写为绝对 URL；覆盖整站 `height:100%; overflow:hidden`，打开后可直接滚动 | 浏览器探针、服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
+| F-95 | 导出图片 / PDF | 文档页导出 PNG 长图（白底、2x、超长自动降级并提示）；PDF 走浏览器打印，打印样式隐藏顶栏、岛页头、面包屑、TOC、代码条与卡片外框，只留正文；导出前等待图片 load/error（3 秒上限），失败兜底绝对 URL；导出图片时底部显示进度条（阶段 + 百分比），完成后收起；下载/导出完成后图标变绿色对勾并禁用约 500ms，随后恢复；导出过程与成功都不显示状态文案；无 JS 隐藏按钮 | 浏览器探针、Rust 服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
+| F-104 | 单文件 HTML 导出 | 导出正文、样式、已高亮代码与图片（data URI，未加载完先等待，失败兜底绝对 URL）为单个自包含 `.html`；不依赖服务器与网络；主题跟随当前外观；只含正文，不含文件名、路径、TOC、文件信息与操作按钮；导出前剥离 `script`/`iframe`/事件属性与非图片 `data:`/`javascript:` 目标；文件内相对链接改写为绝对 URL；覆盖整站 `height:100%; overflow:hidden`，打开后可直接滚动 | 浏览器探针、服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
 
 ## 变更规则
 

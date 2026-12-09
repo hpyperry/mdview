@@ -1,6 +1,9 @@
+import { showToast } from '../utils';
+
 const MAX_SIDE = 16000;
 const MAX_AREA = 120_000_000;
 const MAX_SCALE = 2;
+const IMAGE_WAIT_MS = 3000;
 
 function collectCss(): string {
   const parts: string[] = [];
@@ -98,7 +101,8 @@ function resolvedTheme(): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-function buildStandaloneHtml(article: HTMLElement, title: string): string {
+async function buildStandaloneHtml(article: HTMLElement, title: string): Promise<string> {
+  await waitForImages(article);
   const clone = article.cloneNode(true) as HTMLElement;
   clone.querySelectorAll('.copy-btn, .media-viewer, .totop').forEach((node) => node.remove());
   sanitizeExport(clone);
@@ -107,6 +111,18 @@ function buildStandaloneHtml(article: HTMLElement, title: string): string {
   const theme = resolvedTheme();
   const style = document.documentElement.dataset.style === 'classic' ? 'classic' : 'xcode';
   const base = window.location.origin + window.location.pathname;
+  // Images that are still not decodable stay as absolute URLs instead of
+  // breaking the self-contained file with a relative path.
+  clone.querySelectorAll<HTMLImageElement>('img[src]').forEach((img) => {
+    const src = img.getAttribute('src') || '';
+    if (!src || src.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(src)) return;
+    try {
+      img.setAttribute('src', new URL(src, base).href);
+    } catch {
+      // keep the original
+    }
+    img.removeAttribute('srcset');
+  });
   clone.querySelectorAll('a[href]').forEach((node) => {
     const href = node.getAttribute('href') || '';
     if (!href || href.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(href)) return;
@@ -139,6 +155,28 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (ch) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[ch] as string));
+}
+
+function waitForImages(root: HTMLElement): Promise<void> {
+  const images = Array.from(root.querySelectorAll('img'));
+  return Promise.all(images.map((img) => new Promise<void>((resolve) => {
+    if (img.complete) {
+      resolve();
+      return;
+    }
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      img.removeEventListener('load', finish);
+      img.removeEventListener('error', finish);
+      resolve();
+    };
+    const timeout = window.setTimeout(finish, IMAGE_WAIT_MS);
+    img.addEventListener('load', finish);
+    img.addEventListener('error', finish);
+  }))).then(() => undefined);
 }
 
 function inlineImages(source: HTMLElement, clone: HTMLElement): void {
@@ -243,6 +281,8 @@ async function renderCanvas(
 ): Promise<Rendered> {
   progress(0.02, '准备字体');
   await document.fonts.ready;
+  progress(0.04, '等待图片');
+  await waitForImages(article);
 
   const rect = article.getBoundingClientRect();
   const width = Math.ceil(rect.width);
@@ -323,17 +363,10 @@ export function mountExport(): void {
   const htmlButton = document.getElementById('export-html') as HTMLButtonElement | null;
   if (!pngButton && !pdfButton && !htmlButton) return;
 
-  const status = document.createElement('span');
-  status.className = 'export-status';
-  status.setAttribute('role', 'status');
-  status.setAttribute('aria-live', 'polite');
-  (pdfButton ?? htmlButton ?? pngButton)?.parentElement?.appendChild(status);
-
   const name = pngButton?.dataset.exportName || document.title.replace(/ · mdview$/, '');
   const downloadLink = document.querySelector<HTMLAnchorElement>(
     '.island-actions a.action[href*="?download=1"], .more-panel a.action[href*="?download=1"]',
   );
-  let timer = 0;
   const buttons = [pngButton, pdfButton, htmlButton].filter(Boolean) as HTMLButtonElement[];
   let busy = false;
   let bar: HTMLElement | null = null;
@@ -395,12 +428,6 @@ export function mountExport(): void {
     endProgress();
   };
 
-  const say = (message: string, duration = 4000): void => {
-    status.textContent = message;
-    window.clearTimeout(timer);
-    if (message) timer = window.setTimeout(() => { status.textContent = ''; }, duration);
-  };
-
   downloadLink?.addEventListener('click', (event) => {
     if (downloadLink.classList.contains('is-done')) {
       event.preventDefault();
@@ -414,17 +441,17 @@ export function mountExport(): void {
     window.print();
   });
 
-  htmlButton?.addEventListener('click', () => {
+  htmlButton?.addEventListener('click', async () => {
     const article = document.querySelector<HTMLElement>('.markdown-body');
     if (!article || !begin('打包文件')) return;
     try {
-      const html = buildStandaloneHtml(article, name);
+      const html = await buildStandaloneHtml(article, name);
       updateProgress(0.8, '写入文件');
       download(new Blob([html], { type: 'text/html;charset=utf-8' }), `${safeName(name)}.html`);
       flashDone(htmlButton);
     } catch (error) {
       console.error('[mdview] export html failed', error);
-      say('导出失败，请重试');
+      showToast('导出失败，请重试');
     } finally {
       finish();
     }
@@ -438,7 +465,7 @@ export function mountExport(): void {
       flashDone(pngButton);
     } catch (error) {
       console.error('[mdview] export png failed', error);
-      say(error instanceof Error && error.message === '文档过长'
+      showToast(error instanceof Error && error.message === '文档过长'
         ? '文档太长，请改用导出 PDF'
         : '导出失败，请重试');
     } finally {

@@ -38,7 +38,11 @@ export function mountSearch(): void {
   function setOpen(open: boolean): void {
     pop!.hidden = !open;
     link!.setAttribute('aria-expanded', String(open));
-    if (open) window.setTimeout(() => input!.focus(), 0);
+    if (open) {
+      window.setTimeout(() => {
+        if (!pop!.hidden) input!.focus();
+      }, 0);
+    }
   }
 
   link.addEventListener('click', (event) => {
@@ -68,6 +72,14 @@ export function mountSearch(): void {
   form.addEventListener('submit', () => setOpen(false));
 
   if (document.body.dataset.page === 'search') {
+    window.addEventListener('pageshow', () => {
+      document.querySelectorAll<HTMLAnchorElement>('a.search-more.is-loading').forEach((more) => {
+        more.classList.remove('is-loading');
+        more.removeAttribute('aria-disabled');
+        const label = more.querySelector('span');
+        if (label) label.textContent = '继续搜索';
+      });
+    });
     const query = (new URLSearchParams(window.location.search).get('q') || '').trim().toLowerCase();
     if (!query) return;
     document.querySelectorAll<HTMLElement>('.hit-snippet').forEach((snippet) => markNode(snippet, query));
@@ -83,12 +95,18 @@ export function mountSearch(): void {
       link.classList.add('is-loading');
       link.setAttribute('aria-disabled', 'true');
       if (label) label.textContent = '正在加载…';
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 8000);
       try {
-        const response = await fetch(link.href, { headers: { Accept: 'text/html' } });
+        const response = await fetch(link.href, {
+          headers: { Accept: 'text/html' },
+          signal: controller.signal,
+        });
         if (!response.ok) throw new Error(String(response.status));
         const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
         const body = document.querySelector('.page-body');
         const incoming = Array.from(doc.querySelectorAll('.result-group'));
+        if (incoming.length > 0) body?.querySelector('.empty-state')?.remove();
         for (const group of incoming) {
           const imported = document.importNode(group, true);
           body?.insertBefore(imported, wrap);
@@ -110,6 +128,8 @@ export function mountSearch(): void {
         if (label) label.textContent = '加载失败，重试';
         link.classList.remove('is-loading');
         link.removeAttribute('aria-disabled');
+      } finally {
+        window.clearTimeout(timer);
       }
     });
   }

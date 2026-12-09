@@ -8,13 +8,16 @@ function mountMenu(wrap: HTMLElement, closers: Array<() => void>): void {
   const panel = wrap.querySelector<HTMLElement>('.more-panel');
   if (!button || !panel) return;
 
+  let closeTimer = 0;
   function close(): void {
+    window.clearTimeout(closeTimer);
     closeMenu(button!, panel!);
   }
   closers.push(close);
 
   button.addEventListener('click', (event) => {
     event.stopPropagation();
+    window.clearTimeout(closeTimer);
     panel!.hidden = !panel!.hidden;
     button!.setAttribute('aria-expanded', String(!panel!.hidden));
   });
@@ -24,7 +27,8 @@ function mountMenu(wrap: HTMLElement, closers: Array<() => void>): void {
     if (!action) return;
     if (action.id === 'export-png') return; // keep open for the completion check
     if ((action.getAttribute('href') || '').includes('?download=1')) {
-      window.setTimeout(close, 650);
+      window.clearTimeout(closeTimer);
+      closeTimer = window.setTimeout(close, 650);
       return;
     }
     close();
