@@ -233,6 +233,28 @@ impl Default for ArchiveStore {
     }
 }
 
+impl CacheState {
+    /// Return a cached tree only while its extraction directory still exists.
+    /// A stale entry (temp cleaner, another process, interrupted cleanup) is
+    /// dropped so the caller re-extracts instead of serving permanent 404s.
+    fn lookup(&mut self, key: &CacheKey, tick: u64) -> Option<Arc<Extracted>> {
+        let live = self
+            .entries
+            .get(key)
+            .is_some_and(|entry| entry.root.is_dir());
+        if live {
+            let entry = self.entries.get(key).unwrap();
+            entry.touch(tick);
+            return Some(entry.clone());
+        }
+        if let Some(stale) = self.entries.remove(key) {
+            self.total_bytes = self.total_bytes.saturating_sub(stale.bytes);
+            fs::remove_dir_all(&stale.root).ok();
+        }
+        None
+    }
+}
+
 impl ArchiveStore {
     pub fn new() -> Self {
         Self {
@@ -255,10 +277,9 @@ impl ArchiveStore {
         let tick = self.inner.tick.fetch_add(1, Ordering::Relaxed);
 
         {
-            let cache = self.inner.cache.lock().unwrap();
-            if let Some(entry) = cache.entries.get(&key) {
-                entry.touch(tick);
-                return Ok(entry.clone());
+            let mut cache = self.inner.cache.lock().unwrap();
+            if let Some(entry) = cache.lookup(&key, tick) {
+                return Ok(entry);
             }
         }
 
@@ -266,10 +287,9 @@ impl ArchiveStore {
         // avoids two requests racing on the same archive.
         let _extract_guard = self.inner.extract_lock.lock().unwrap();
         {
-            let cache = self.inner.cache.lock().unwrap();
-            if let Some(entry) = cache.entries.get(&key) {
-                entry.touch(tick);
-                return Ok(entry.clone());
+            let mut cache = self.inner.cache.lock().unwrap();
+            if let Some(entry) = cache.lookup(&key, tick) {
+                return Ok(entry);
             }
         }
 
@@ -330,6 +350,7 @@ fn evict(cache: &mut CacheState) {
         let victim = cache
             .entries
             .iter()
+            .filter(|(_, entry)| Arc::strong_count(entry) == 1)
             .min_by_key(|(_, entry)| entry.last_used())
             .map(|(key, _)| key.clone());
         let Some(key) = victim else {
@@ -804,6 +825,78 @@ mod tests {
         assert!(cache.total_bytes <= MAX_CACHE_BYTES);
         assert!(!old_root.exists());
         assert!(new_root.exists());
+    }
+
+    #[test]
+    fn evict_skips_entry_with_live_reader() {
+        let dir = tempfile::tempdir().unwrap();
+        let old_root = dir.path().join("old");
+        let new_root = dir.path().join("new");
+        fs::create_dir_all(&old_root).unwrap();
+        fs::create_dir_all(&new_root).unwrap();
+        let key = |name: &str| CacheKey {
+            path: PathBuf::from(name),
+            mtime_secs: 0,
+            mtime_nanos: 0,
+            size: 1,
+        };
+        let bytes = MAX_CACHE_BYTES / 2 + 1;
+        let old = Arc::new(Extracted {
+            root: old_root.clone(),
+            bytes,
+            entries: 0,
+            kind: ArchiveKind::Zip,
+            last_used: AtomicU64::new(1),
+        });
+        let live = old.clone();
+        let mut cache = CacheState::default();
+        cache.entries.insert(key("old.zip"), old);
+        cache.entries.insert(
+            key("new.zip"),
+            Arc::new(Extracted {
+                root: new_root.clone(),
+                bytes,
+                entries: 0,
+                kind: ArchiveKind::Zip,
+                last_used: AtomicU64::new(2),
+            }),
+        );
+        cache.total_bytes = bytes * 2;
+        evict(&mut cache);
+        assert!(cache.entries.contains_key(&key("old.zip")));
+        assert!(!cache.entries.contains_key(&key("new.zip")));
+        assert!(old_root.exists());
+        assert!(!new_root.exists());
+        drop(live);
+    }
+
+    #[test]
+    fn cache_hit_drops_missing_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("gone");
+        fs::create_dir_all(&root).unwrap();
+        let key = CacheKey {
+            path: PathBuf::from("a.zip"),
+            mtime_secs: 0,
+            mtime_nanos: 0,
+            size: 1,
+        };
+        let entry = Arc::new(Extracted {
+            root: root.clone(),
+            bytes: 123,
+            entries: 1,
+            kind: ArchiveKind::Zip,
+            last_used: AtomicU64::new(1),
+        });
+        let mut cache = CacheState {
+            total_bytes: entry.bytes,
+            ..CacheState::default()
+        };
+        cache.entries.insert(key.clone(), entry);
+        fs::remove_dir_all(&root).unwrap();
+        assert!(cache.lookup(&key, 2).is_none());
+        assert!(cache.entries.is_empty());
+        assert_eq!(cache.total_bytes, 0);
     }
 
     #[test]

@@ -211,6 +211,7 @@ struct TokenEntry {
 struct CacheEntry {
     mtime: SystemTime,
     size: u64,
+    rel: String,
     encoding: String,
     lines: usize,
     html: String,
@@ -2909,7 +2910,7 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
         let cache = state.cache.lock().unwrap();
         cache
             .get(path)
-            .filter(|entry| entry.mtime == mtime && entry.size == size)
+            .filter(|entry| entry.mtime == mtime && entry.size == size && entry.rel == rel)
             .map(|entry| (entry.html.clone(), entry.encoding.clone(), entry.lines))
     };
     let (rendered, encoding_label, line_count) = if let Some(cached) = cached {
@@ -2947,6 +2948,7 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
             CacheEntry {
                 mtime,
                 size,
+                rel: rel.to_string(),
                 encoding: encoding_label.clone(),
                 lines: line_count,
                 html: html.clone(),
@@ -6156,6 +6158,34 @@ mod tests {
 
         let (status, _, _) = call(app, Method::GET, "/escape-dir/secret.txt").await;
         assert_eq!(status, StatusCode::FORBIDDEN);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn render_cache_keeps_rel_for_symlink_aliases() {
+        use std::os::unix::fs::symlink;
+        let dir = fixture();
+        std::fs::write(
+            dir.path().join("sub").join("pic.md"),
+            "# pic\n\n![p](pic.png)\n",
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("sub").join("pic.png"), b"png").unwrap();
+        symlink(
+            dir.path().join("sub").join("pic.md"),
+            dir.path().join("alias.md"),
+        )
+        .unwrap();
+        let app = app(state(dir.path(), false, 0, 0));
+        let (status, _, body) = call(app.clone(), Method::GET, "/sub/pic.md").await;
+        assert_eq!(status, StatusCode::OK);
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("src=\"/sub/pic.png\""), "{html}");
+        let (status, _, body) = call(app, Method::GET, "/alias.md").await;
+        assert_eq!(status, StatusCode::OK);
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("src=\"/pic.png\""), "{html}");
+        assert!(!html.contains("src=\"/sub/pic.png\""), "{html}");
     }
 
     #[cfg(unix)]

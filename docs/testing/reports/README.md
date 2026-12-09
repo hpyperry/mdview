@@ -46,3 +46,4 @@
 | 2026-12-09 | highlight.js 延迟就绪与高亮竞态 | [test-report-2026-12-09-highlight-readiness.md](test-report-2026-12-09-highlight-readiness.md) | 无截图（命令输出与断言） | F-30 / F-109 / F-101 |
 | 2026-12-09 | 异步竞态与超时缺失（worker/查找/导航/压缩） | [test-report-2026-12-09-async-races.md](test-report-2026-12-09-async-races.md) | 无截图（命令输出与断言） | F-30 / F-101 / F-108 |
 | 2026-12-09 | minimap 生命周期（dpr/主题/rAF） | [test-report-2026-12-09-minimap-lifecycle.md](test-report-2026-12-09-minimap-lifecycle.md) | 无截图（命令输出与断言） | F-107 / F-111 |
+| 2026-12-09 | 缓存竞态（压缩包驱逐 / render rel） | [test-report-2026-12-09-cache-races.md](test-report-2026-12-09-cache-races.md) | 无截图（命令输出与单测） | F-26 / F-82 |
