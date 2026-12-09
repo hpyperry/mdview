@@ -1,6 +1,6 @@
 # 异步竞态与超时缺失 测试报告（2026-12-09）
 
-- 关联：Issue #95 / F-30 / F-101 / F-108
+- 关联：Issue #95 / PR #96 / F-30 / F-101 / F-108
 - 夹具：[`async-races`](../../../tests/fixtures/async-races/README.md)
 - 类型：test（浏览器行为，非视觉）
 
