@@ -10,6 +10,10 @@ export function mountDirZip(): void {
   if (!overlay || !message || !close) return;
 
   let busy = false;
+  let controller: AbortController | null = null;
+  let timer = 0;
+  let currentRun = 0;
+  const ZIP_TIMEOUT = 120000;
 
   function show(text: string, closable: boolean): void {
     message!.textContent = text;
@@ -22,21 +26,37 @@ export function mountDirZip(): void {
     close!.hidden = true;
   }
 
-  close.addEventListener('click', hide);
+  function cancel(): void {
+    currentRun += 1;
+    controller?.abort();
+    controller = null;
+    window.clearTimeout(timer);
+    timer = 0;
+    busy = false;
+    hide();
+  }
+
+  close.addEventListener('click', cancel);
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !close!.hidden) hide();
+    if (event.key === 'Escape' && !close!.hidden) cancel();
   });
 
   document.addEventListener('click', (event) => {
     const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[data-zip]');
-    if (!link || busy) return;
+    if (!link) return;
     event.preventDefault();
+    if (busy) return;
     busy = true;
-    show('正在压缩文件夹…', false);
+    const run = ++currentRun;
+    const active = new AbortController();
+    controller = active;
+    const runTimer = window.setTimeout(() => active.abort(), ZIP_TIMEOUT);
+    timer = runTimer;
+    show('正在压缩文件夹…', true);
 
     const prepare = new URL(link.href, location.href);
     prepare.searchParams.set('prepare', '1');
-    void fetch(prepare.toString(), { credentials: 'same-origin' })
+    void fetch(prepare.toString(), { credentials: 'same-origin', signal: active.signal })
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok || typeof body.token !== 'string') {
@@ -55,12 +75,20 @@ export function mountDirZip(): void {
         anchor.remove();
       })
       .catch((error: unknown) => {
+        if (active.signal.aborted || run !== currentRun) {
+          hide();
+          return;
+        }
         show(
           error instanceof Error ? error.message : '压缩失败，请稍后重试',
           true,
         );
       })
       .finally(() => {
+        window.clearTimeout(runTimer);
+        if (run !== currentRun) return;
+        controller = null;
+        timer = 0;
         busy = false;
       });
   });

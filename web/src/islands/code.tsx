@@ -60,11 +60,13 @@ export function mountMarkdownCode(): void {
 
     if (skipped || !hasExplicitLanguage(code)) continue;
     const highlight = () => {
+      if (!window.hljs) return;
       try {
-        window.hljs?.highlightElement(code);
+        window.hljs.highlightElement(code);
       } catch {
         // keep plain text
       }
+      code.dispatchEvent(new CustomEvent('mdview:highlighted', { bubbles: true }));
     };
     if ('IntersectionObserver' in window) {
       const card = document.querySelector<HTMLElement>('.content-card');

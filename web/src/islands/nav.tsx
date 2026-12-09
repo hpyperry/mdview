@@ -24,6 +24,23 @@ interface NavDirPayload {
   nodes: NavNode[];
 }
 
+const NAV_TIMEOUT = 8000;
+
+async function fetchNav<T>(url: string): Promise<T> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), NAV_TIMEOUT);
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return (await response.json()) as T;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 interface NavProps {
   panel: HTMLElement;
   toggle: HTMLElement;
@@ -258,11 +275,7 @@ function NavApp({ panel, toggle, rootName, currentPath, currentIsDir }: NavProps
       const promise = (async () => {
         try {
           const params = new URLSearchParams({ __mdview: 'nav', dir: path });
-          const response = await fetch(`/_nav?${params.toString()}`, {
-            headers: { Accept: 'application/json' },
-          });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const data = (await response.json()) as NavDirPayload;
+          const data = await fetchNav<NavDirPayload>(`/_nav?${params.toString()}`);
           storeChildren(path, Array.isArray(data.nodes) ? data.nodes : []);
           if (data.partial) setPartial(true);
           setDirStatus((current) => {
@@ -305,11 +318,7 @@ function NavApp({ panel, toggle, rootName, currentPath, currentIsDir }: NavProps
     try {
       const params = new URLSearchParams({ __mdview: 'nav' });
       if (currentPath) params.set('active', currentPath);
-      const response = await fetch(`/_nav?${params.toString()}`, {
-        headers: { Accept: 'application/json' },
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = (await response.json()) as NavPayload;
+      const data = await fetchNav<NavPayload>(`/_nav?${params.toString()}`);
       setPayload(data);
       setPartial(Boolean(data.partial));
       applyExpanded(readExpanded(currentPath, currentIsDir));

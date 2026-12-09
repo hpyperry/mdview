@@ -84,5 +84,14 @@ export function whenHljsReady(run: () => void): void {
     return;
   }
   if (document.readyState === 'complete') return;
-  window.addEventListener('load', run, { once: true });
+  // Deferred scripts execute before DOMContentLoaded, so this fires as soon as
+  // the bundle is available without waiting for slow images (`load`).
+  let done = false;
+  const fire = (): void => {
+    if (done || !window.hljs) return;
+    done = true;
+    run();
+  };
+  document.addEventListener('DOMContentLoaded', fire, { once: true });
+  window.addEventListener('load', fire, { once: true });
 }
