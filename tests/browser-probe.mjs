@@ -585,6 +585,22 @@ async function main() {
     check('highlight.js 延迟加载后代码块仍着色', await waitFor('document.querySelectorAll("pre code.hljs span").length > 0', 4000));
     await goto('/page.md?raw=1');
     check('highlight.js 延迟加载后源码仍着色', await waitFor('document.querySelectorAll(".source .code code.hljs span").length > 0', 4000));
+    await page.send('Page.navigate', { url: `${base}/page.md` });
+    await waitFor('window.__mdviewIslands?.mounted.includes("filetools")', 3000);
+    await evaluate('document.getElementById("find-open")?.click()');
+    await evaluate(`(() => {
+      const input = document.getElementById('find-input');
+      input.value = 'return';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    check(
+      '延迟高亮后查找仍保留命中',
+      await waitFor(
+        'document.querySelectorAll("mark.find-hit").length > 0 && document.querySelectorAll("pre code.hljs span").length > 0',
+        6000,
+      ),
+    );
     slowHljs = false;
     await page.send('Fetch.disable');
     await page.send('Network.setCacheDisabled', { cacheDisabled: false });
