@@ -370,22 +370,130 @@ function collectExportCss(filter: CssFilter): string {
   return parts.join('\n');
 }
 
-/// 导出的文件没有 CSP，必须自己拿掉可执行内容。
-function sanitizeExport(root: HTMLElement): void {
-  root.querySelectorAll('script, iframe, object, embed, link, meta, base, form').forEach((node) => node.remove());
-  for (const element of [root, ...Array.from(root.querySelectorAll('*'))]) {
-    if (!(element instanceof HTMLElement)) continue;
-    for (const attribute of Array.from(element.attributes)) {
-      if (/^on/i.test(attribute.name) || attribute.name === 'srcdoc') {
-        element.removeAttribute(attribute.name);
+const CODE_LANG_ICON =
+  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 9-3 3 3 3"/><path d="m16 9 3 3-3 3"/></svg>';
+const COPY_ICON =
+  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+
+const EXPORT_COPY_SCRIPT = `<script>(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  document.documentElement.classList.remove('no-export-js');
+  function legacyCopy(text) {
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-1000px';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    var copied = false;
+    try { copied = typeof document.execCommand === 'function' && document.execCommand('copy'); } catch (error) { copied = false; }
+    area.remove();
+    if (!copied) throw new Error('copy failed');
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      try {
+        return navigator.clipboard.writeText(text).catch(function () { legacyCopy(text); });
+      } catch (error) {
+        return Promise.reject(error);
       }
     }
-    for (const name of ['href', 'src', 'xlink:href']) {
-      const value = element.getAttribute(name) || '';
-      if (/^\s*(javascript|vbscript|file|data):/i.test(value) && !/^\s*data:image\//i.test(value)) {
-        element.removeAttribute(name);
-      }
+    return new Promise(function (resolve, reject) {
+      try { legacyCopy(text); resolve(); } catch (error) { reject(error); }
+    });
+  }
+  function setIcon(button, state) {
+    var svg = button.querySelector('svg');
+    if (!svg) return;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    if (state === 'done') {
+      var check = document.createElementNS(NS, 'path');
+      check.setAttribute('d', 'M20 6 9 17l-5-5');
+      svg.appendChild(check);
+      return;
     }
+    if (state === 'fail') {
+      var cross = document.createElementNS(NS, 'path');
+      cross.setAttribute('d', 'M4 4l16 16M20 4 4 20');
+      svg.appendChild(cross);
+      return;
+    }
+    var rect = document.createElementNS(NS, 'rect');
+    rect.setAttribute('x', '9');
+    rect.setAttribute('y', '9');
+    rect.setAttribute('width', '11');
+    rect.setAttribute('height', '11');
+    rect.setAttribute('rx', '2');
+    svg.appendChild(rect);
+    var path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1');
+    svg.appendChild(path);
+  }
+  function setState(button, state) {
+    var label = button.querySelector('.copy-label');
+    if (label) label.textContent = state === 'done' ? '已复制' : state === 'fail' ? '复制失败' : '复制';
+    setIcon(button, state);
+    if (button.__mdviewCopyTimer) window.clearTimeout(button.__mdviewCopyTimer);
+    if (state === 'idle') {
+      button.__mdviewCopyTimer = 0;
+      return;
+    }
+    button.__mdviewCopyTimer = window.setTimeout(function () { setState(button, 'idle'); }, 1200);
+  }
+  document.addEventListener('click', function (event) {
+    var target = event.target;
+    var button = target && target.closest ? target.closest('.copy-btn') : null;
+    if (!button) return;
+    var block = button.closest('.code-block');
+    var code = block ? block.querySelector('pre > code') : null;
+    if (!code) return;
+    event.preventDefault();
+    var text = code.textContent || '';
+    copyText(text).then(function () { setState(button, 'done'); }, function () { setState(button, 'fail'); });
+  });
+})();</script>`;
+
+function codeLanguage(code: HTMLElement): string {
+  const match = (code.className || '').match(/(?:^|\s)language-([\w-]+)/);
+  return match ? match[1] : '代码';
+}
+
+/// 导出页没有 mdview 的 code island，给每个代码块补上语言条与复制按钮结构。
+function prepareCodeBlocks(root: HTMLElement): void {
+  const codes = Array.from(root.querySelectorAll<HTMLElement>('pre > code'));
+  for (const code of codes) {
+    const pre = code.parentElement;
+    if (!pre) continue;
+    let block = pre.closest<HTMLElement>('.code-block');
+    if (!block) {
+      block = document.createElement('div');
+      block.className = 'code-block';
+      pre.parentNode?.insertBefore(block, pre);
+      block.appendChild(pre);
+    }
+    let bar = Array.from(block.children).find(
+      (child): child is HTMLElement => child instanceof HTMLElement && child.classList.contains('code-bar'),
+    ) || null;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'code-bar';
+      block.insertBefore(bar, pre);
+    }
+    const skipped = code.dataset.highlightSkipped === '1'
+      || Boolean(code.textContent && code.textContent.length > 256 * 1024);
+    const lang = document.createElement('span');
+    lang.className = 'lang';
+    lang.innerHTML = CODE_LANG_ICON;
+    lang.appendChild(document.createTextNode(`${codeLanguage(code)}${skipped ? ' · 高亮已关闭' : ''}`));
+    const button = document.createElement('button');
+    button.className = 'copy-btn';
+    button.type = 'button';
+    button.setAttribute('aria-label', '复制代码');
+    button.innerHTML = `${COPY_ICON}<span class="copy-label">复制</span>`;
+    bar.textContent = '';
+    bar.append(lang, button);
   }
 }
 
@@ -397,8 +505,8 @@ function resolvedTheme(): 'light' | 'dark' {
 
 async function buildStandaloneHtml(article: HTMLElement, title: string, maxBytes: number): Promise<string> {
   const clone = article.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll('.copy-btn, .media-viewer, .totop').forEach((node) => node.remove());
-  sanitizeExport(clone);
+  clone.querySelectorAll('.media-viewer, .totop').forEach((node) => node.remove());
+  prepareCodeBlocks(clone);
 
   const theme = resolvedTheme();
   const style = document.documentElement.dataset.style === 'classic' ? 'classic' : 'xcode';
@@ -426,16 +534,18 @@ html { background: var(--surface); }
 body { margin: 0; background: var(--surface); color: var(--fg); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body > .doc-prose { padding: 0 16px 48px; }
 .doc-prose .markdown-body { max-width: min(1200px, calc(100vw - 32px)); margin: 0 auto; padding: 25px 30px 40px; }
+html.no-export-js .copy-btn { display: none; }
 @media print {
   @page { margin: 16mm 14mm; }
+  .code-bar, .copy-btn { display: none; }
   body > .doc-prose { padding: 0; }
   .doc-prose .markdown-body { max-width: none; padding: 0; }
 }`;
 
-  return `<!doctype html><html lang="zh-CN" data-style="${style}" data-theme="${theme}">` +
+  return `<!doctype html><html lang="zh-CN" class="no-export-js" data-style="${style}" data-theme="${theme}">` +
     `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<title>${escapeHtml(title)}</title><style>${css}\n${extra}</style></head>` +
-    `<body>${scope.outerHTML}</body></html>`;
+    `<body>${scope.outerHTML}${EXPORT_COPY_SCRIPT}</body></html>`;
 }
 
 function escapeHtml(value: string): string {
