@@ -165,6 +165,8 @@ const PATH_SEGMENT_SET: &AsciiSet = &CONTROLS
 /// and paint. Line anchors and syntax highlighting are added lazily per chunk.
 const CHUNKED_SOURCE_THRESHOLD: u64 = 256 * 1024;
 const SOURCE_CHUNK_LINES: usize = 500;
+const DEFAULT_EXPORT_MAX_BYTES: u64 = 50 * 1024 * 1024;
+const DEFAULT_EXPORT_MAX_PAGES: u32 = 50;
 
 /// The standalone HTML preview runs in an opaque origin: scripts may execute,
 /// but they cannot read the mdview origin, local files or storage.
@@ -178,6 +180,8 @@ pub struct AppState {
     pub safe: bool,
     pub no_search: bool,
     pub max_preview: u64,
+    pub export_max_bytes: u64,
+    pub export_max_pages: u32,
     pub trust: TrustState,
     pub verbose: bool,
     /// Port of the read-only HTML origin used for untrusted HTML. `None` means
@@ -230,6 +234,8 @@ impl AppState {
             safe,
             no_search,
             max_preview,
+            export_max_bytes: DEFAULT_EXPORT_MAX_BYTES,
+            export_max_pages: DEFAULT_EXPORT_MAX_PAGES,
             trust,
             verbose: false,
             html_port: None,
@@ -242,6 +248,12 @@ impl AppState {
 
     pub fn with_verbose(mut self, verbose: bool) -> Self {
         self.verbose = verbose;
+        self
+    }
+
+    pub fn with_export_limits(mut self, max_bytes: u64, max_pages: u32) -> Self {
+        self.export_max_bytes = max_bytes;
+        self.export_max_pages = max_pages;
         self
     }
 
@@ -553,10 +565,12 @@ pub async fn run(
     cli: Cli,
     root: PathBuf,
     max_preview: u64,
+    export_max_bytes: u64,
     trust: TrustState,
 ) -> anyhow::Result<()> {
-    let mut state =
-        AppState::new(root, cli.safe, cli.no_search, max_preview, trust).with_verbose(cli.verbose);
+    let mut state = AppState::new(root, cli.safe, cli.no_search, max_preview, trust)
+        .with_verbose(cli.verbose)
+        .with_export_limits(export_max_bytes, cli.export_max_pages);
 
     let mut bound = None;
     let mut last_err = None;
@@ -3027,7 +3041,9 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
         .action(
             PageAction::button("export-html", "导出 HTML", "file-code")
                 .class("export-action")
-                .aria("导出 HTML"),
+                .aria("导出 HTML")
+                .data("export-max-bytes", state.export_max_bytes.to_string())
+                .data("export-max-pages", state.export_max_pages.to_string()),
         )
         .topbar_title()
         .island()
@@ -4926,6 +4942,8 @@ mod tests {
         assert!(html.contains("data-export-name=\"a\""));
         assert!(html.contains("id=\"export-pdf\""));
         assert!(html.contains("id=\"export-html\""));
+        assert!(html.contains("data-export-max-bytes=\"52428800\""));
+        assert!(html.contains("data-export-max-pages=\"50\""));
         assert!(html.contains("id=\"nav-toggle\""));
         assert!(html.contains("id=\"nav-panel\""));
         assert!(!html.contains("sidebar-toggle"));

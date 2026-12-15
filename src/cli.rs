@@ -37,6 +37,14 @@ pub struct Cli {
     #[arg(long = "max-preview", default_value = "20M")]
     pub max_preview: String,
 
+    /// 单文件 HTML 导出可内嵌资源总量上限；支持 K/M/G；0 = 不限制
+    #[arg(long = "export-max-bytes", default_value = "50M")]
+    pub export_max_bytes: String,
+
+    /// 单文件 HTML 导出最多内嵌多少篇链接文档；0 = 不限制
+    #[arg(long = "export-max-pages", default_value_t = 50)]
+    pub export_max_pages: u32,
+
     /// 关闭全文搜索页
     #[arg(long = "no-search")]
     pub no_search: bool,
@@ -75,14 +83,24 @@ impl Cli {
 
     /// Parse `--max-preview` into bytes. Supports bare bytes, K, M, G (case-insensitive).
     pub fn max_preview_bytes(&self) -> Result<u64> {
-        parse_size(&self.max_preview)
+        parse_size_for(&self.max_preview, "--max-preview")
+    }
+
+    /// Parse `--export-max-bytes` into bytes. Supports bare bytes, K, M, G; 0 = unlimited.
+    pub fn export_max_bytes_value(&self) -> Result<u64> {
+        parse_size_for(&self.export_max_bytes, "--export-max-bytes")
     }
 }
 
+#[cfg(test)]
 fn parse_size(raw: &str) -> Result<u64> {
+    parse_size_for(raw, "--max-preview")
+}
+
+fn parse_size_for(raw: &str, flag: &str) -> Result<u64> {
     let text = raw.trim();
     if text.is_empty() {
-        bail!("--max-preview 不能为空");
+        bail!("{flag} 不能为空");
     }
     if text == "0" {
         return Ok(0);
@@ -96,10 +114,10 @@ fn parse_size(raw: &str) -> Result<u64> {
     let value: u64 = number
         .trim()
         .parse()
-        .with_context(|| format!("无效的 --max-preview: {raw}"))?;
+        .with_context(|| format!("无效的 {flag}: {raw}"))?;
     value
         .checked_mul(multiplier)
-        .with_context(|| format!("--max-preview 溢出: {raw}"))
+        .with_context(|| format!("{flag} 溢出: {raw}"))
 }
 
 #[cfg(test)]
@@ -114,6 +132,15 @@ mod tests {
         assert_eq!(parse_size("20M").unwrap(), 20 * 1024 * 1024);
         assert_eq!(parse_size("2G").unwrap(), 2 * 1024 * 1024 * 1024);
         assert_eq!(parse_size(" 20m ").unwrap(), 20 * 1024 * 1024);
+        let cli = Cli::try_parse_from(["mdview", "--export-max-bytes", "8M"]).unwrap();
+        assert_eq!(cli.export_max_bytes_value().unwrap(), 8 * 1024 * 1024);
+        assert_eq!(cli.export_max_pages, 50);
+        assert!(
+            Cli::try_parse_from(["mdview", "--export-max-bytes", "bad"])
+                .unwrap()
+                .export_max_bytes_value()
+                .is_err()
+        );
     }
 
     #[test]
@@ -141,6 +168,8 @@ mod tests {
         assert_eq!(cli.port, 8000);
         assert_eq!(cli.port_tries, 10);
         assert_eq!(cli.max_preview, "20M");
+        assert_eq!(cli.export_max_bytes, "50M");
+        assert_eq!(cli.export_max_pages, 50);
         assert!(cli.root.is_none());
         assert!(!cli.safe);
         assert!(!cli.no_search);
