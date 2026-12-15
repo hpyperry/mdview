@@ -1489,7 +1489,8 @@ export function mountExport(): void {
   const pngButton = document.getElementById('export-png') as HTMLButtonElement | null;
   const pdfButton = document.getElementById('export-pdf') as HTMLButtonElement | null;
   const htmlButton = document.getElementById('export-html') as HTMLButtonElement | null;
-  if (!pngButton && !pdfButton && !htmlButton) return;
+  const offlineButton = document.getElementById('export-offline') as HTMLButtonElement | null;
+  if (!pngButton && !pdfButton && !htmlButton && !offlineButton) return;
 
   const name = pngButton?.dataset.exportName || document.title.replace(/ · mdview$/, '');
   const exportMaxBytes = readExportMaxBytes(htmlButton);
@@ -1499,7 +1500,7 @@ export function mountExport(): void {
   const downloadLink = document.querySelector<HTMLAnchorElement>(
     '.island-actions a.action[href*="?download=1"], .more-panel a.action[href*="?download=1"]',
   );
-  const buttons = [pngButton, pdfButton, htmlButton].filter(Boolean) as HTMLButtonElement[];
+  const buttons = [pngButton, pdfButton, htmlButton, offlineButton].filter(Boolean) as HTMLButtonElement[];
   let busy = false;
   let bar: HTMLElement | null = null;
   let fill: HTMLElement | null = null;
@@ -1592,6 +1593,54 @@ export function mountExport(): void {
     } catch (error) {
       console.error('[mdview] export html failed', error);
       showToast('导出失败，请重试');
+    } finally {
+      finish();
+    }
+  });
+
+  offlineButton?.addEventListener('click', async () => {
+    const article = document.querySelector<HTMLElement>('.markdown-body');
+    if (!article || !begin('生成离线包')) return;
+    try {
+      const baseUrl = offlineButton.dataset.exportOfflineUrl;
+      if (!baseUrl) throw new Error('导出离线包失败，请重试');
+      const prepare = new URL(baseUrl, location.href);
+      prepare.searchParams.set('__mdview', 'offline');
+      prepare.searchParams.set('prepare', '1');
+      prepare.searchParams.set('style', document.documentElement.dataset.style === 'classic' ? 'classic' : 'xcode');
+      prepare.searchParams.set('theme', resolvedTheme());
+      const openToken = offlineButton.dataset.exportOfflineOpen;
+      if (openToken) prepare.searchParams.set('open', openToken);
+      updateProgress(0.1, '生成离线包');
+      const response = await fetch(prepare.toString(), { credentials: 'same-origin' });
+      const data = await response.json().catch(() => ({})) as {
+        token?: unknown;
+        name?: unknown;
+        size?: unknown;
+        error?: unknown;
+      };
+      if (!response.ok || typeof data.token !== 'string') {
+        throw new Error(typeof data.error === 'string' ? data.error : '导出离线包失败，请重试');
+      }
+      const size = typeof data.size === 'number' ? data.size : 0;
+      if (size > 1024 * 1024 * 1024) {
+        const gb = (size / (1024 * 1024 * 1024)).toFixed(1);
+        if (!window.confirm(`离线包约 ${gb} GB，是否继续导出？`)) return;
+      }
+      updateProgress(0.9, '下载离线包');
+      const target = new URL(baseUrl, location.href);
+      target.searchParams.set('__mdview', 'offline');
+      target.searchParams.set('token', data.token);
+      const link = document.createElement('a');
+      link.href = target.toString();
+      link.download = typeof data.name === 'string' ? data.name : '';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      flashDone(offlineButton);
+    } catch (error) {
+      console.error('[mdview] export offline failed', error);
+      showToast(error instanceof Error ? error.message : '导出离线包失败，请重试');
     } finally {
       finish();
     }

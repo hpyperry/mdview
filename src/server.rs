@@ -1000,6 +1000,22 @@ async fn handle_file(
         )
         .await;
     }
+    if query
+        .get("__mdview")
+        .is_some_and(|value| value == "offline")
+    {
+        if info.kind != Kind::Markdown {
+            return mode_error(
+                state,
+                mode,
+                StatusCode::NOT_FOUND,
+                "这个文件不存在，或已被移动",
+                is_head,
+            )
+            .await;
+        }
+        return offline_package(state, rel, query, is_head).await;
+    }
 
     // `--max-preview` limits documents, not the CSS/JS/images those documents
     // load. A 30 MB image inside a preview must still render, and a relative
@@ -1165,6 +1181,107 @@ async fn mode_error(
         ServeMode::Preview => error_page(state, status, message, is_head).await,
         ServeMode::Static => plain_error(status, message, is_head),
     }
+}
+
+async fn offline_package(
+    state: &AppState,
+    rel: &str,
+    query: &HashMap<String, String>,
+    is_head: bool,
+) -> Response {
+    if state.safe {
+        return error_page(
+            state,
+            StatusCode::FORBIDDEN,
+            "当前模式下不能导出离线包",
+            is_head,
+        )
+        .await;
+    }
+    if let Some(token) = query.get("token") {
+        return serve_dir_zip_token(state, rel, token, is_head).await;
+    }
+    let allowed = state.trust.trusted
+        || query
+            .get("open")
+            .is_some_and(|token| state.consume_token(token, rel));
+    if !allowed {
+        return error_page(
+            state,
+            StatusCode::FORBIDDEN,
+            "当前模式下不能导出离线包",
+            is_head,
+        )
+        .await;
+    }
+    if query.get("prepare").map(|value| value == "1") != Some(true) {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            serde_json::json!({ "error": "缺少 prepare 参数" }),
+        );
+    }
+    if is_head {
+        return plain_error(StatusCode::METHOD_NOT_ALLOWED, "Method Not Allowed", true);
+    }
+    let root = state.root.clone();
+    let entry_rel = rel.to_string();
+    let follow_links = state.trust.trusted;
+    let style = query
+        .get("style")
+        .cloned()
+        .unwrap_or_else(|| "xcode".to_string());
+    let theme = query
+        .get("theme")
+        .cloned()
+        .unwrap_or_else(|| "light".to_string());
+    let built = match tokio::task::spawn_blocking(move || {
+        crate::offline::build_zip(&root, &entry_rel, follow_links, &style, &theme)
+    })
+    .await
+    {
+        Ok(Ok(built)) => built,
+        Ok(Err(error)) => {
+            eprintln!("offline_package: 打包失败: {error}");
+            return json_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                serde_json::json!({ "error": "无法生成离线包，请稍后重试" }),
+            );
+        }
+        Err(_) => {
+            return json_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                serde_json::json!({ "error": "无法生成离线包，请稍后重试" }),
+            );
+        }
+    };
+    let token = random_nonce();
+    let stem = rel
+        .rsplit('/')
+        .next()
+        .unwrap_or("document")
+        .trim_end_matches(".markdown")
+        .trim_end_matches(".md");
+    let name = format!("{stem}.zip");
+    let now = Instant::now();
+    let size = built.size;
+    let files = built.files;
+    {
+        let mut tokens = state.zip_tokens.lock().unwrap();
+        tokens.retain(|_, entry| entry.expires > now);
+        tokens.insert(
+            token.clone(),
+            ZipToken {
+                rel: rel.to_string(),
+                name: name.clone(),
+                path: built.temp,
+                expires: now + ZIP_TOKEN_TTL,
+            },
+        );
+    }
+    json_response(
+        StatusCode::OK,
+        serde_json::json!({ "token": token, "name": name, "size": size, "files": files }),
+    )
 }
 
 async fn directory_zip(
@@ -3023,6 +3140,21 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
     } else {
         name
     };
+    let offline_open_token = if state.trust.trusted || state.safe {
+        None
+    } else {
+        Some(state.store_token(rel))
+    };
+    let offline_action = {
+        let action = PageAction::button("export-offline", "导出离线包", "download")
+            .class("export-action")
+            .aria("导出离线包")
+            .data("export-offline-url", format!("/{encoded}?__mdview=offline"));
+        match offline_open_token {
+            Some(token) => action.data("export-offline-open", token),
+            None => action,
+        }
+    };
     let head = PageHead::new("doc-head", &crumbs, name)
         .meta(PageMeta::with_icon("book", "Markdown").class("doc-kind"))
         .meta(PageMeta::text(format_size(size)))
@@ -3072,6 +3204,7 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
                     },
                 ),
         )
+        .action(offline_action)
         .topbar_title()
         .island()
         .file_tools();
@@ -5646,6 +5779,75 @@ mod tests {
         // The token is single use.
         let (status, _, _) = call(app, Method::GET, &uri).await;
         assert_eq!(status, StatusCode::GONE);
+    }
+
+    #[tokio::test]
+    async fn offline_package_builds_zip_and_requires_trust() {
+        let dir = fixture();
+        std::fs::write(
+            dir.path().join("doc.md"),
+            "# Offline\n\n[other](other.md)\n\n![img](pic.png)\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("other.md"),
+            "# Other\n\nBack [doc](doc.md)\n",
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("pic.png"), b"fake-png-bytes").unwrap();
+        let trusted = app(state(dir.path(), false, 0, 0));
+        let (status, _, body) = call(
+            trusted.clone(),
+            Method::GET,
+            "/doc.md?__mdview=offline&prepare=1",
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let token = json["token"].as_str().unwrap().to_string();
+        assert!(json["size"].as_u64().unwrap() > 0);
+        let (status, _, body) = call(
+            trusted,
+            Method::GET,
+            &format!("/doc.md?__mdview=offline&token={token}"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(body.starts_with(b"PK"), "zip magic");
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(body)).unwrap();
+        let names: Vec<String> = (0..archive.len())
+            .map(|index| archive.by_index(index).unwrap().name().unwrap().to_string())
+            .collect();
+        assert!(names.iter().any(|name| name == "index.html"), "{names:?}");
+        assert!(
+            names.iter().any(|name| name == "other.md.html"),
+            "{names:?}"
+        );
+        assert!(names.iter().any(|name| name == "pic.png"), "{names:?}");
+        assert!(
+            names.iter().any(|name| name == "_mdview/offline.css"),
+            "{names:?}"
+        );
+        let mut index_html = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("index.html").unwrap(), &mut index_html)
+            .unwrap();
+        assert!(
+            index_html.contains("href=\"other.md.html\""),
+            "{index_html}"
+        );
+        assert!(index_html.contains("src=\"pic.png\""), "{index_html}");
+
+        let untrusted = app(state_untrusted(dir.path(), false, 0, 0));
+        let (status, _, _) = call(
+            untrusted.clone(),
+            Method::GET,
+            "/doc.md?__mdview=offline&prepare=1",
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        let safe = app(state(dir.path(), true, 0, 0));
+        let (status, _, _) = call(safe, Method::GET, "/doc.md?__mdview=offline&prepare=1").await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
     }
 
     #[tokio::test]

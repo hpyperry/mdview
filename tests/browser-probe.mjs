@@ -588,7 +588,7 @@ async function main() {
         return text.includes('Markdown') && text.includes('KB') && text.includes('行') && !text.includes('更新于');
       })()`)) === true,
     );
-    check('主岛操作齐全', (await evaluate('[...document.querySelectorAll(".island-actions .action")].map((a) => a.getAttribute("data-tip")).join(",")')) === '搜索,复制,下载,源码,导出图片,导出 PDF,导出 HTML');
+    check('主岛操作齐全', (await evaluate('[...document.querySelectorAll(".island-actions .action")].map((a) => a.getAttribute("data-tip")).join(",")')) === '搜索,复制,下载,源码,导出图片,导出 PDF,导出 HTML,导出离线包');
     check('主岛功能区为 sticky 顶栏', (await evaluate(`(() => {
       const cardEl = document.querySelector('.content-card');
       const card = cardEl.getBoundingClientRect();
@@ -866,7 +866,7 @@ async function main() {
 
     console.log('== export ==');
     await goto('/export.md');
-    check('导出按钮存在', (await evaluate('document.querySelectorAll(".export-action").length')) === 3);
+    check('导出按钮存在', (await evaluate('document.querySelectorAll(".export-action").length')) === 4);
     check('导出岛已水合', await waitFor('window.__mdviewIslands?.mounted.includes("export")', 3000));
     const printed = await evaluate(`(() => {
       let count = 0;
@@ -1036,6 +1036,31 @@ async function main() {
     check('深色导出保留深色色板', darkHtmlExport.cssDark === true && darkHtmlExport.cssLightOnly === true, JSON.stringify(darkHtmlExport));
     check('深色导出只留当前预设', darkHtmlExport.cssClassicOnly === true, JSON.stringify(darkHtmlExport));
     check('深色导出不再保留浅色色板', darkHtmlExport.bodyDark === true, JSON.stringify(darkHtmlExport));
+    await sleep(650);
+    const offlineExport = await evaluate(`(async () => {
+      const originalClick = HTMLAnchorElement.prototype.click;
+      let captured = null;
+      HTMLAnchorElement.prototype.click = function () { captured = { href: this.href, download: this.download }; };
+      try {
+        document.getElementById('export-offline').click();
+        const deadline = Date.now() + 15000;
+        while (!captured && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      } finally {
+        HTMLAnchorElement.prototype.click = originalClick;
+      }
+      if (!captured) return { ok: false };
+      const response = await fetch(captured.href);
+      const bytes = new Uint8Array((await response.arrayBuffer()).slice(0, 2));
+      return {
+        ok: true,
+        download: captured.download,
+        status: response.status,
+        magic: bytes[0] === 0x50 && bytes[1] === 0x4b,
+        toast: document.getElementById('mdview-toast')?.textContent || '',
+      };
+    })()`);
+    check('导出离线包下载 zip', offlineExport.ok === true && offlineExport.status === 200 && offlineExport.magic === true, JSON.stringify(offlineExport));
+    check('导出离线包文件名', String(offlineExport.download || '').endsWith('.zip'), JSON.stringify(offlineExport));
     await sleep(650);
     const downloadDone = await evaluate(`(() => {
       const link = [...document.querySelectorAll('.island-actions a.action')].find((a) => a.href.includes('?download=1'));
