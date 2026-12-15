@@ -245,6 +245,10 @@ async function writeFixture(root) {
   await copyFile(join(REPO, 'tests', 'fixtures', 'blockquote-spacing', 'quote.md'), join(root, 'quote.md'));
   await copyFile(join(REPO, 'tests', 'fixtures', 'export-artifact', 'doc.md'), join(root, 'export.md'));
   await copyFile(join(REPO, 'tests', 'fixtures', 'export-artifact', 'pic.png'), join(root, 'pic.png'));
+  await copyFile(
+    join(REPO, 'tests', 'fixtures', 'export-html-raw-behavior', 'doc.md'),
+    join(root, 'raw-behavior.md'),
+  );
   const imageInline = join(REPO, 'tests', 'fixtures', 'export-html-image-inline');
   await copyFile(join(imageInline, 'doc.md'), join(root, 'image-export.md'));
   await copyFile(join(imageInline, 'fallback.md'), join(root, 'image-fallback.md'));
@@ -954,6 +958,10 @@ async function main() {
         theme: (text.match(/data-theme="([^"]+)"/) || [])[1],
         shell: /<[a-z]+[^>]*class="[^"]*\bisland-head\b/.test(text) || /<header[^>]*class="topbar"/.test(text),
         script: /<script/i.test(text),
+        scriptCount: (text.match(/<script\\b/gi) || []).length,
+        scriptSrc: /<script\\b[^>]*\\bsrc\\s*=/i.test(text),
+        copyButton: text.includes('class="copy-btn"') && text.includes('class="copy-label"'),
+        copyJs: text.includes('no-export-js') && text.includes('__mdviewCopyTimer'),
         image: text.includes('data:image/'),
         code: text.includes('class="code-block"'),
         sourcepos: text.includes('data-sourcepos='),
@@ -968,7 +976,8 @@ async function main() {
     check('导出 HTML 保留主题变量', htmlExport.cssVars === true, JSON.stringify(htmlExport));
     check('导出 HTML 保留代码高亮样式', htmlExport.cssHighlight === true, JSON.stringify(htmlExport));
     check('导出 HTML 只有正文', htmlExport.shell === false, JSON.stringify(htmlExport));
-    check('导出 HTML 不含脚本', htmlExport.script === false, JSON.stringify(htmlExport));
+    check('导出 HTML 只含导出器脚本', htmlExport.scriptCount === 1 && htmlExport.scriptSrc === false && htmlExport.copyJs === true, JSON.stringify(htmlExport));
+    check('导出 HTML 含复制按钮', htmlExport.copyButton === true, JSON.stringify(htmlExport));
     check('导出 HTML 内联图片', htmlExport.image === true, JSON.stringify(htmlExport));
     check('导出 HTML 保留代码块', htmlExport.code === true, JSON.stringify(htmlExport));
     check('导出 HTML 可直接滚动', htmlExport.scrollable === true, JSON.stringify(htmlExport));
@@ -1168,6 +1177,144 @@ async function main() {
     check('外链图片失败保留绝对 URL', fallbackHtml.externalAbsolute === true, JSON.stringify(fallbackHtml));
     check('超预算图片保留绝对 URL', fallbackHtml.hugeAbsolute === true, JSON.stringify(fallbackHtml));
     check('超预算后后续图片仍内嵌', fallbackHtml.afterEmbedded === true, JSON.stringify(fallbackHtml));
+
+    console.log('== export raw behavior ==');
+    await goto('/raw-behavior.md');
+    const rawPreview = await evaluate(`({
+      rawScript: window.__mdviewRawScript,
+      copyButtons: document.querySelectorAll('.markdown-body .copy-btn').length,
+    })`);
+    check('预览裸 HTML 脚本不执行', rawPreview.rawScript === undefined, JSON.stringify(rawPreview));
+    const rawExport = await evaluate(`(async () => {
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let captured = null;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
+      document.getElementById('export-html').click();
+      const deadline = Date.now() + 10000;
+      while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      HTMLAnchorElement.prototype.click = originalClick;
+      URL.createObjectURL = originalCreate;
+      if (!captured || !blob) return { ok: false };
+      return { ok: true, text: await blob.text() };
+    })()`);
+    check('原始行为导出完成', rawExport.ok === true, JSON.stringify({ ok: rawExport.ok }));
+    const rawExportPath = join(tmp, 'raw-export.html');
+    await writeFile(rawExportPath, rawExport.text);
+    const openExported = async (disableScripts) => {
+      const { targetId: newTargetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
+      const { sessionId: newSessionId } = await browser.send('Target.attachToTarget', { targetId: newTargetId, flatten: true });
+      const send = (method, params = {}) => browser.send(method, params, newSessionId);
+      await send('Page.enable');
+      await send('Runtime.enable');
+      if (disableScripts) await send('Emulation.setScriptExecutionDisabled', { value: true });
+      await send('Page.navigate', { url: `file://${rawExportPath}` });
+      const evalIn = async (expression) => {
+        const result = await send('Runtime.evaluate', {
+          expression,
+          returnByValue: true,
+          awaitPromise: true,
+          userGesture: true,
+        });
+        if (result.exceptionDetails) {
+          throw new Error(result.exceptionDetails.exception?.description || 'eval failed');
+        }
+        return result.result.value;
+      };
+      const deadline = Date.now() + 8000;
+      while (Date.now() < deadline) {
+        if ((await evalIn('document.readyState')) === 'complete') break;
+        await sleep(50);
+      }
+      await sleep(200);
+      return { send, evalIn, close: () => browser.send('Target.closeTarget', { targetId: newTargetId }) };
+    };
+    const rawPage = await openExported(false);
+    const rawCheck = await rawPage.evalIn(`(async () => {
+      const clickable = document.getElementById('raw-onclick');
+      const clickHref = document.getElementById('raw-js-link')?.getAttribute('href');
+      if (clickable) clickable.click();
+      const buttons = Array.from(document.querySelectorAll('.markdown-body .copy-btn'));
+      const codeBlocks = Array.from(document.querySelectorAll('.markdown-body pre > code'));
+      const firstCode = codeBlocks[0]?.textContent || '';
+      const secondCode = codeBlocks[1]?.textContent || '';
+      const scriptTags = Array.from(document.querySelectorAll('script'));
+      const result = {
+        rawScript: window.__mdviewRawScript,
+        clicked: clickable?.dataset.clicked || '',
+        frame: Boolean(document.getElementById('raw-frame')),
+        form: Boolean(document.getElementById('raw-form')),
+        jsHref: clickHref,
+        hasNoJsClass: document.documentElement.classList.contains('no-export-js'),
+        scriptCount: scriptTags.length,
+        externalScript: scriptTags.some((script) => script.hasAttribute('src')),
+        copyCount: buttons.length,
+        initialLabel: buttons[0]?.querySelector('.copy-label')?.textContent || '',
+      };
+      if (!buttons[0]) return result;
+      Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (text) => { window.__copiedClipboard = text; } },
+        configurable: true,
+      });
+      buttons[0].click();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      result.clipboardCopied = window.__copiedClipboard === firstCode && firstCode.length > 0;
+      result.doneLabel = buttons[0].querySelector('.copy-label')?.textContent || '';
+      await new Promise((resolve) => setTimeout(resolve, 1300));
+      result.restoredLabel = buttons[0].querySelector('.copy-label')?.textContent || '';
+      if (!buttons[1]) return result;
+      Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+      let fallbackText = '';
+      const originalExec = document.execCommand;
+      document.execCommand = function (command) {
+        const area = document.activeElement;
+        fallbackText = area && area.value ? area.value : '';
+        return command === 'copy';
+      };
+      buttons[1].click();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      result.fallbackCopied = fallbackText === secondCode && secondCode.length > 0;
+      result.fallbackLabel = buttons[1].querySelector('.copy-label')?.textContent || '';
+      await new Promise((resolve) => setTimeout(resolve, 1300));
+      document.execCommand = function () { return false; };
+      buttons[1].click();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      result.failLabel = buttons[1].querySelector('.copy-label')?.textContent || '';
+      document.execCommand = originalExec;
+      return result;
+    })()`);
+    check('原始 HTML 脚本执行', rawCheck.rawScript === 'raw-ok', JSON.stringify(rawCheck));
+    check('原始事件属性保留并生效', rawCheck.clicked === 'yes', JSON.stringify(rawCheck));
+    check('原始 iframe/form/javascript 链接保留', rawCheck.frame && rawCheck.form && rawCheck.jsHref === 'javascript:void(0)', JSON.stringify(rawCheck));
+    check('导出 HTML 只额外注入导出器脚本', rawCheck.scriptCount === 2 && rawCheck.externalScript === false && rawCheck.hasNoJsClass === false, JSON.stringify(rawCheck));
+    check('导出 HTML 重建代码复制按钮', rawCheck.copyCount === 2 && rawCheck.initialLabel === '复制', JSON.stringify(rawCheck));
+    check('导出 HTML 剪贴板复制代码', rawCheck.clipboardCopied === true && rawCheck.doneLabel === '已复制', JSON.stringify(rawCheck));
+    check('导出 HTML 复制状态恢复', rawCheck.restoredLabel === '复制', JSON.stringify(rawCheck));
+    check('导出 HTML execCommand 回退复制', rawCheck.fallbackCopied === true && rawCheck.fallbackLabel === '已复制', JSON.stringify(rawCheck));
+    check('导出 HTML 复制失败反馈', rawCheck.failLabel === '复制失败', JSON.stringify(rawCheck));
+    await rawPage.send('Emulation.setEmulatedMedia', { media: 'print' });
+    const rawPrint = await rawPage.evalIn(`({
+      codeBar: getComputedStyle(document.querySelector('.code-bar')).display,
+      copyButton: getComputedStyle(document.querySelector('.copy-btn')).display,
+    })`);
+    check('导出 HTML 打印隐藏代码栏', rawPrint.codeBar === 'none' && rawPrint.copyButton === 'none', JSON.stringify(rawPrint));
+    await rawPage.close();
+    const noJsPage = await openExported(true);
+    const noJsCheck = await noJsPage.evalIn(`(() => {
+      const button = document.querySelector('.markdown-body .copy-btn');
+      return {
+        bodyReadable: (document.querySelector('.markdown-body')?.textContent || '').includes('Python 代码'),
+        noJsClass: document.documentElement.classList.contains('no-export-js'),
+        rawScript: typeof window.__mdviewRawScript,
+        copyDisplay: button ? getComputedStyle(button).display : '',
+        rawDom: Boolean(document.getElementById('raw-onclick')),
+      };
+    })()`);
+    check('导出 HTML 无 JS 正文可读且复制按钮隐藏', noJsCheck.bodyReadable && noJsCheck.noJsClass && noJsCheck.copyDisplay === 'none' && noJsCheck.rawScript === 'undefined' && noJsCheck.rawDom, JSON.stringify(noJsCheck));
+    await noJsPage.close();
     await goto('/page.md');
 
     console.log('== appearance ==');
