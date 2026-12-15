@@ -38,18 +38,21 @@ mdview 的源码是自有代码；交付二进制嵌入了以下第三方资产/
 | `mime_guess` | MIT |
 | `percent-encoding` | MIT OR Apache-2.0 |
 | `rand` | MIT OR Apache-2.0 |
+| `rustls` | MIT OR Apache-2.0 |
 | `serde` | MIT OR Apache-2.0 |
 | `sevenz-rust2` | Apache-2.0 |
 | `tar` | MIT OR Apache-2.0 |
 | `tempfile` | MIT OR Apache-2.0 |
 | `time` | MIT OR Apache-2.0 |
 | `tokio` | MIT |
+| `tokio-rustls` | MIT OR Apache-2.0 |
 | `tokio-util` | MIT |
 | `toml` | MIT OR Apache-2.0 |
 | `walkdir` | MIT OR Unlicense |
 | `zip` | MIT |
 
-开发依赖：`tower`（MIT，仅测试）。压缩包传递依赖包含
+开发依赖：`tower`（MIT，仅测试）。TLS 传递依赖包含 `ring`（Apache-2.0 AND ISC）、
+`rustls-webpki`（ISC）与 `untrusted`（ISC）。压缩包传递依赖包含
 `libbz2-rs-sys`（bzip2-1.0.6 License）与 `ppmd-rust`（CC0-1.0 OR MIT-0）等宽松
 许可证；`.tar.zst`/RAR 不在当前格式范围内。
 

@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.1.0（2026-12-15）
+
+### 新增
+
+- 导出 HTML 增强：图片原始字节 data URI（保留 GIF/SVG/JPEG/WebP，超限/失败回退绝对 URL）；
+  保留原始 HTML 可执行内容并为 Markdown 代码块重建离线复制按钮；递归内嵌同源
+  md/html 链接文档，不透明 `#pN` 文件内导航/后退/深链，HTML 静态子资源离线内嵌；
+  新增 `--export-max-bytes`（默认 `50M`）、`--export-max-pages`（默认 `200`）、
+  `--export-max-depth`（默认 `16`）。
+- 新增完整离线包导出：服务端生成当前文档可达集合 zip（Markdown 生成离线 HTML、
+  HTML/静态资源按原路径复制并改写链接），>1 GiB 确认、一次性 token 下载与清理。
+- 导出 CSS 按正文裁剪未使用规则；新增 HTTPS 服务：`--tls-cert` + `--tls-key`
+  （必须成对提供，未信任 HTML 第二 origin 同证书 HTTPS）。
+
+### 修复
+
+- 单文件导出链接文档后退到空 hash 时正确切回根文档；导出根页不再在 body 与
+  runtime 数据中重复存放。
+- 导出图片/链接内容较大时提示改用导出离线包。
+
+### 维护
+
+- 引入纯 Rust `rustls`（ring）/`tokio-rustls`，使用 `rustls-pki-types` `PemObject`
+  解析 PEM，`deny.toml` 放行 ISC 许可证。
+
+### 测试
+
+- 111 单元 + 137 渲染兼容 + 32 golden；黑盒 HTTP 315、TTY 9、浏览器探针 538、
+  artifact 7、源码页性能 4；`bash tests/run-all.sh` 全绿。
+
 ## 3.0.4（2026-12-09）
 
 ### 修复
