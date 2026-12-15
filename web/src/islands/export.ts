@@ -4,6 +4,193 @@ const MAX_SIDE = 16000;
 const MAX_AREA = 120_000_000;
 const MAX_SCALE = 2;
 const IMAGE_WAIT_MS = 3000;
+const DEFAULT_EXPORT_MAX_BYTES = 50 * 1024 * 1024;
+const EXPORT_FETCH_TIMEOUT_MS = 3000;
+
+interface ExportBudget {
+  limit: number;
+  used: number;
+}
+
+function createExportBudget(limit: number): ExportBudget {
+  return { limit, used: 0 };
+}
+
+function reserveExportBytes(budget: ExportBudget, bytes: number): boolean {
+  if (budget.limit > 0 && budget.used + bytes > budget.limit) return false;
+  budget.used += Math.max(0, bytes);
+  return true;
+}
+
+function releaseExportBytes(budget: ExportBudget, bytes: number): void {
+  budget.used = Math.max(0, budget.used - Math.max(0, bytes));
+}
+
+function readExportMaxBytes(button: HTMLButtonElement | null): number {
+  const raw = button?.dataset.exportMaxBytes;
+  if (raw === undefined || raw.trim() === '') return DEFAULT_EXPORT_MAX_BYTES;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : DEFAULT_EXPORT_MAX_BYTES;
+}
+
+const IMAGE_EXTENSION_MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  ico: 'image/x-icon',
+};
+
+function normalizeImageMime(value: string | null | undefined): string {
+  if (!value) return '';
+  const mime = value.split(';')[0].trim().toLowerCase();
+  return /^image\/[a-z0-9.+-]+$/.test(mime) ? mime : '';
+}
+
+function imageMimeFromUrl(url: string): string {
+  try {
+    const match = /\.([a-z0-9]+)$/i.exec(new URL(url).pathname);
+    return match ? IMAGE_EXTENSION_MIME[match[1].toLowerCase()] || '' : '';
+  } catch {
+    return '';
+  }
+}
+
+function sniffImageMime(bytes: Uint8Array): string {
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+    && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return 'image/png';
+  if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return 'image/gif';
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46
+    && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
+  if (bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d) return 'image/bmp';
+  if (bytes.length >= 4 && bytes[0] === 0x00 && bytes[1] === 0x00 && bytes[2] === 0x01 && bytes[3] === 0x00) return 'image/x-icon';
+  if (bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+    const brand = String.fromCharCode(...bytes.slice(8, 12));
+    if (brand === 'avif' || brand === 'avis') return 'image/avif';
+  }
+  const head = new TextDecoder('utf-8', { fatal: false }).decode(bytes.slice(0, 1024)).trimStart().toLowerCase();
+  if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) return 'image/svg+xml';
+  return '';
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(reader.error || new Error('read failed'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function fetchImageAsDataUri(url: string, budget: ExportBudget): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), EXPORT_FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { credentials: 'same-origin', signal: controller.signal });
+    if (!response.ok) return null;
+    const rawBlob = await response.blob();
+    let bytes: ArrayBuffer | null = null;
+    let mime = normalizeImageMime(rawBlob.type) || imageMimeFromUrl(url);
+    if (!mime) {
+      bytes = await rawBlob.arrayBuffer();
+      mime = sniffImageMime(new Uint8Array(bytes));
+    }
+    if (!mime) return null;
+    const prefix = `data:${mime};base64,`;
+    const estimate = prefix.length + 4 * Math.ceil(rawBlob.size / 3);
+    if (!reserveExportBytes(budget, estimate)) return null;
+    try {
+      const typed = rawBlob.type === mime
+        ? rawBlob
+        : new Blob([bytes ?? await rawBlob.arrayBuffer()], { type: mime });
+      const dataUrl = await blobToDataUrl(typed);
+      if (!dataUrl.startsWith(prefix)) throw new Error('unexpected data uri');
+      if (dataUrl.length > estimate) {
+        if (!reserveExportBytes(budget, dataUrl.length - estimate)) {
+          releaseExportBytes(budget, estimate);
+          return null;
+        }
+      } else if (dataUrl.length < estimate) {
+        releaseExportBytes(budget, estimate - dataUrl.length);
+      }
+      return dataUrl;
+    } catch {
+      releaseExportBytes(budget, estimate);
+      return null;
+    }
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function rewriteImageUrl(value: string, base: string, budget: ExportBudget): Promise<string> {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.startsWith('#') || /^data:/i.test(trimmed)) return value;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:/i.test(trimmed)) return value;
+  let resolved: string;
+  try {
+    resolved = new URL(trimmed, base).href;
+  } catch {
+    return value;
+  }
+  const embedded = await fetchImageAsDataUri(resolved, budget);
+  return embedded ?? resolved;
+}
+
+interface SrcsetCandidate {
+  url: string;
+  descriptor: string;
+}
+
+function parseSrcset(value: string): SrcsetCandidate[] | null {
+  const candidates: SrcsetCandidate[] = [];
+  let index = 0;
+  const length = value.length;
+  while (index < length) {
+    while (index < length && (/[\s,]/.test(value[index]))) index += 1;
+    if (index >= length) break;
+    const start = index;
+    const isData = value.slice(index, index + 5).toLowerCase() === 'data:';
+    while (index < length && !(isData ? /\s/.test(value[index]) : /[\s,]/.test(value[index]))) index += 1;
+    const url = value.slice(start, index);
+    if (!url) return null;
+    while (index < length && /\s/.test(value[index])) index += 1;
+    const descriptorStart = index;
+    while (index < length && value[index] !== ',') index += 1;
+    const descriptor = value.slice(descriptorStart, index).trim();
+    if (index < length && value[index] === ',') index += 1;
+    candidates.push({ url, descriptor });
+  }
+  return candidates.length > 0 ? candidates : null;
+}
+
+async function rewriteSrcset(value: string, base: string, budget: ExportBudget): Promise<string> {
+  const candidates = parseSrcset(value);
+  if (!candidates) return value;
+  const rewritten: string[] = [];
+  for (const candidate of candidates) {
+    const url = await rewriteImageUrl(candidate.url, base, budget);
+    rewritten.push(candidate.descriptor ? `${url} ${candidate.descriptor}` : url);
+  }
+  return rewritten.join(', ');
+}
+
+async function embedImages(root: HTMLElement, base: string, budget: ExportBudget): Promise<void> {
+  const nodes = Array.from(root.querySelectorAll<HTMLElement>('img[src], img[srcset], picture source[srcset]'));
+  for (const node of nodes) {
+    const src = node.getAttribute('src');
+    if (src !== null) node.setAttribute('src', await rewriteImageUrl(src, base, budget));
+    const srcset = node.getAttribute('srcset');
+    if (srcset !== null) node.setAttribute('srcset', await rewriteSrcset(srcset, base, budget));
+  }
+}
 
 function collectCss(): string {
   const parts: string[] = [];
@@ -208,28 +395,16 @@ function resolvedTheme(): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-async function buildStandaloneHtml(article: HTMLElement, title: string): Promise<string> {
-  await waitForImages(article);
+async function buildStandaloneHtml(article: HTMLElement, title: string, maxBytes: number): Promise<string> {
   const clone = article.cloneNode(true) as HTMLElement;
   clone.querySelectorAll('.copy-btn, .media-viewer, .totop').forEach((node) => node.remove());
   sanitizeExport(clone);
-  inlineImages(article, clone);
 
   const theme = resolvedTheme();
   const style = document.documentElement.dataset.style === 'classic' ? 'classic' : 'xcode';
   const base = window.location.origin + window.location.pathname;
-  // Images that are still not decodable stay as absolute URLs instead of
-  // breaking the self-contained file with a relative path.
-  clone.querySelectorAll<HTMLImageElement>('img[src]').forEach((img) => {
-    const src = img.getAttribute('src') || '';
-    if (!src || src.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(src)) return;
-    try {
-      img.setAttribute('src', new URL(src, base).href);
-    } catch {
-      // keep the original
-    }
-    img.removeAttribute('srcset');
-  });
+  const budget = createExportBudget(maxBytes);
+  await embedImages(clone, base, budget);
   clone.querySelectorAll('a[href]').forEach((node) => {
     const href = node.getAttribute('href') || '';
     if (!href || href.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(href)) return;
@@ -476,6 +651,7 @@ export function mountExport(): void {
   if (!pngButton && !pdfButton && !htmlButton) return;
 
   const name = pngButton?.dataset.exportName || document.title.replace(/ · mdview$/, '');
+  const exportMaxBytes = readExportMaxBytes(htmlButton);
   const downloadLink = document.querySelector<HTMLAnchorElement>(
     '.island-actions a.action[href*="?download=1"], .more-panel a.action[href*="?download=1"]',
   );
@@ -557,7 +733,7 @@ export function mountExport(): void {
     const article = document.querySelector<HTMLElement>('.markdown-body');
     if (!article || !begin('打包文件')) return;
     try {
-      const html = await buildStandaloneHtml(article, name);
+      const html = await buildStandaloneHtml(article, name, exportMaxBytes);
       updateProgress(0.8, '写入文件');
       download(new Blob([html], { type: 'text/html;charset=utf-8' }), `${safeName(name)}.html`);
       flashDone(htmlButton);

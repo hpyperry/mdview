@@ -50,6 +50,8 @@ mdview --root docs --port 8000
 | `--root` | 当前目录 | 服务根目录 |
 | `--safe` | 关 | 只放行 `.md` 与图片 |
 | `--max-preview` | `20M` | 超过此大小改为下载；`0` 不限制 |
+| `--export-max-bytes` | `50M` | 单文件 HTML 导出可内嵌资源总量上限；`0` 不限制 |
+| `--export-max-pages` | `50` | 单文件 HTML 导出最多内嵌链接文档篇数；`0` 不限制（配合链接文档内嵌） |
 | `--no-search` | 关 | 关闭全文搜索 |
 | `--trust` / `--untrusted` | — | 本次运行强制信任/不信任（不写入配置） |
 | `--security-level` | 配置或 `0` | CSP 级别 0–3 |

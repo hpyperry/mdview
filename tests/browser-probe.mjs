@@ -245,6 +245,12 @@ async function writeFixture(root) {
   await copyFile(join(REPO, 'tests', 'fixtures', 'blockquote-spacing', 'quote.md'), join(root, 'quote.md'));
   await copyFile(join(REPO, 'tests', 'fixtures', 'export-artifact', 'doc.md'), join(root, 'export.md'));
   await copyFile(join(REPO, 'tests', 'fixtures', 'export-artifact', 'pic.png'), join(root, 'pic.png'));
+  const imageInline = join(REPO, 'tests', 'fixtures', 'export-html-image-inline');
+  await copyFile(join(imageInline, 'doc.md'), join(root, 'image-export.md'));
+  await copyFile(join(imageInline, 'fallback.md'), join(root, 'image-fallback.md'));
+  for (const name of ['anim.gif', 'photo.jpg', 'vector.svg']) {
+    await copyFile(join(imageInline, name), join(root, name));
+  }
   for (const name of ['wide.png', 'tone.wav', 'clip.mp4']) {
     await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', name), join(root, name));
   }
@@ -1035,6 +1041,133 @@ async function main() {
     check('打印隐藏顶栏与页头', printState.topbar === 'none' && printState.head === 'none', JSON.stringify(printState));
     check('打印强制浅色', printState.background === 'rgb(255, 255, 255)', JSON.stringify(printState));
     check('打印正文不限宽', printState.maxWidth === 'none', JSON.stringify(printState));
+
+    console.log('== export image inline ==');
+    await goto('/image-export.md');
+    const imageHtml = await evaluate(`(async () => {
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let captured = null;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
+      document.getElementById('export-html').click();
+      const deadline = Date.now() + 10000;
+      while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      HTMLAnchorElement.prototype.click = originalClick;
+      URL.createObjectURL = originalCreate;
+      if (!captured || !blob) return { ok: false };
+      const text = await blob.text();
+      const doc = new DOMParser().parseFromString(text, 'text/html');
+      const article = doc.querySelector('.markdown-body');
+      if (!article) return { ok: false, noArticle: true };
+      const imgs = Array.from(article.querySelectorAll('img'));
+      const byAlt = Object.fromEntries(imgs.map((img) => [img.getAttribute('alt') || '', img]));
+      const srcOf = (alt) => byAlt[alt]?.getAttribute('src') || '';
+      const pureDataUri = (src) => src.startsWith('data:') && !src.includes('http://') && !src.includes('https://');
+      async function matchesOriginal(src, path) {
+        if (!src.startsWith('data:') || !src.includes(';base64,')) return false;
+        const comma = src.indexOf(',');
+        const binary = atob(src.slice(comma + 1));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        const expected = new Uint8Array(await (await fetch(path)).arrayBuffer());
+        if (bytes.length !== expected.length) return false;
+        for (let i = 0; i < bytes.length; i += 1) if (bytes[i] !== expected[i]) return false;
+        return true;
+      }
+      const pngSrc = srcOf('PNG 原图');
+      const gifSrc = srcOf('GIF 动画');
+      const svgSrc = srcOf('SVG 矢量');
+      const jpegSrc = srcOf('JPEG 照片');
+      const svgText = svgSrc.startsWith('data:image/svg+xml;base64,')
+        ? atob(svgSrc.slice('data:image/svg+xml;base64,'.length))
+        : '';
+      const gifHeader = gifSrc.startsWith('data:image/gif;base64,')
+        ? atob(gifSrc.slice('data:image/gif;base64,'.length, 'data:image/gif;base64,'.length + 16))
+        : '';
+      const srcset = byAlt['srcset img']?.getAttribute('srcset') || '';
+      const sourceSrcset = article.querySelector('picture source')?.getAttribute('srcset') || '';
+      const dataUriImg = byAlt['data URI']?.getAttribute('src') || '';
+      const rawPic = srcOf('裸 HTML img');
+      const pictureImg = srcOf('picture img');
+      return {
+        ok: true,
+        pngMime: pngSrc.startsWith('data:image/png;base64,'),
+        gifMime: gifSrc.startsWith('data:image/gif;base64,'),
+        svgMime: svgSrc.startsWith('data:image/svg+xml;base64,'),
+        jpegMime: jpegSrc.startsWith('data:image/jpeg;base64,'),
+        pngBytes: await matchesOriginal(pngSrc, '/pic.png'),
+        gifBytes: await matchesOriginal(gifSrc, '/anim.gif'),
+        svgBytes: await matchesOriginal(svgSrc, '/vector.svg'),
+        jpegBytes: await matchesOriginal(jpegSrc, '/photo.jpg'),
+        gifHeader,
+        svgHasTag: svgText.includes('<svg'),
+        rawPicData: rawPic.startsWith('data:image/png;base64,'),
+        pictureImgData: pictureImg.startsWith('data:image/png;base64,'),
+        srcsetData: srcset.includes('data:image/png;base64,') && srcset.includes('data:image/svg+xml;base64,'),
+        srcsetDescriptors: srcset.includes(' 1x') && srcset.includes(' 2x'),
+        sourceSrcsetData: sourceSrcset.includes('data:image/svg+xml;base64,') && sourceSrcset.includes('data:image/png;base64,'),
+        dataUriUnchanged: dataUriImg === 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        allImagesLocal: imgs.every((img) => pureDataUri(img.getAttribute('src') || '')),
+      };
+    })()`);
+    check('图片导出完成', imageHtml.ok === true, JSON.stringify(imageHtml));
+    check('PNG 原字节内嵌', imageHtml.pngMime && imageHtml.pngBytes, JSON.stringify(imageHtml));
+    check('GIF 保留动画字节与 MIME', imageHtml.gifMime && imageHtml.gifBytes && imageHtml.gifHeader.includes('GIF8'), JSON.stringify(imageHtml));
+    check('SVG 保留矢量文本', imageHtml.svgMime && imageHtml.svgBytes && imageHtml.svgHasTag, JSON.stringify(imageHtml));
+    check('JPEG 保留原 MIME 与字节', imageHtml.jpegMime && imageHtml.jpegBytes, JSON.stringify(imageHtml));
+    check('裸 HTML img 与 picture 内嵌', imageHtml.rawPicData && imageHtml.pictureImgData, JSON.stringify(imageHtml));
+    check('srcset 与 source 候选内嵌并保留描述符', imageHtml.srcsetData && imageHtml.srcsetDescriptors && imageHtml.sourceSrcsetData, JSON.stringify(imageHtml));
+    check('data URI 图片原样保留', imageHtml.dataUriUnchanged === true, JSON.stringify(imageHtml));
+    check('导出图片不指向原服务器', imageHtml.allImagesLocal === true, JSON.stringify(imageHtml));
+
+    await goto('/image-fallback.md');
+    const fallbackHtml = await evaluate(`(async () => {
+      const originalFetch = window.fetch;
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      window.fetch = async (url, init) => {
+        if (String(url).endsWith('/huge.svg')) {
+          return { ok: true, blob: async () => ({ type: 'image/svg+xml', size: 51 * 1024 * 1024 }) };
+        }
+        return originalFetch.call(window, url, init);
+      };
+      let captured = null;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
+      try {
+        document.getElementById('export-html').click();
+        const deadline = Date.now() + 10000;
+        while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      } finally {
+        window.fetch = originalFetch;
+        HTMLAnchorElement.prototype.click = originalClick;
+        URL.createObjectURL = originalCreate;
+      }
+      if (!captured || !blob) return { ok: false };
+      const text = await blob.text();
+      const doc = new DOMParser().parseFromString(text, 'text/html');
+      const article = doc.querySelector('.markdown-body');
+      const imgs = Array.from(article?.querySelectorAll('img') || []);
+      const missing = imgs.find((img) => (img.getAttribute('alt') || '') === '缺失图片');
+      const external = imgs.find((img) => (img.getAttribute('alt') || '') === '外链图片');
+      const huge = doc.getElementById('oversized-image');
+      const after = imgs.find((img) => (img.getAttribute('alt') || '') === '后续图片');
+      return {
+        ok: true,
+        missingAbsolute: (missing?.getAttribute('src') || '').startsWith('http://127.0.0.1:') && (missing?.getAttribute('src') || '').endsWith('/missing.png'),
+        externalAbsolute: (external?.getAttribute('src') || '') === 'https://example.invalid/offline.png',
+        hugeAbsolute: (huge?.getAttribute('src') || '').endsWith('/huge.svg') && (huge?.getAttribute('src') || '').startsWith('http://'),
+        afterEmbedded: (after?.getAttribute('src') || '').startsWith('data:image/png;base64,'),
+      };
+    })()`);
+    check('导出图片失败回退完成', fallbackHtml.ok === true, JSON.stringify(fallbackHtml));
+    check('缺失图片保留绝对 URL', fallbackHtml.missingAbsolute === true, JSON.stringify(fallbackHtml));
+    check('外链图片失败保留绝对 URL', fallbackHtml.externalAbsolute === true, JSON.stringify(fallbackHtml));
+    check('超预算图片保留绝对 URL', fallbackHtml.hugeAbsolute === true, JSON.stringify(fallbackHtml));
+    check('超预算后后续图片仍内嵌', fallbackHtml.afterEmbedded === true, JSON.stringify(fallbackHtml));
     await goto('/page.md');
 
     console.log('== appearance ==');
