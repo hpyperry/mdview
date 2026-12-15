@@ -515,11 +515,12 @@ mkdir -p "$MP"
 printf 'small big hit\n' >"$MP/small.md"
 for i in $(seq 1 40); do printf 'big huge %s\n' "$i"; done >"$MP/huge.md"
 MP_PORT="$((BASE_PORT + 3))"
-start_server_at "$MP_PORT" "$MP" --trust --max-preview 100 --export-max-bytes 1K --export-max-pages 3 --port-tries 0
+start_server_at "$MP_PORT" "$MP" --trust --max-preview 100 --export-max-bytes 1K --export-max-pages 3 --export-max-depth 2 --port-tries 0
 wait_http "$MP_PORT" || { echo "max-preview server failed"; exit 2; }
 MPB="http://127.0.0.1:$MP_PORT"
 chk "export 字节上限注入页面" "$(curl -s "$MPB/small.md")" 'data-export-max-bytes="1024"'
 chk "export 篇数上限注入页面" "$(curl -s "$MPB/small.md")" 'data-export-max-pages="3"'
+chk "export 层数上限注入页面" "$(curl -s "$MPB/small.md")" 'data-export-max-depth="2"'
 chk "trusted 根可跟随导出链接" "$(curl -s "$MPB/small.md")" 'data-export-follow-links="1"'
 chk "上限内仍渲染" "$(curl -s "$MPB/small.md")" "small big hit"
 chk "超限强制下载" "$(header "$MPB/huge.md" content-disposition)" "attachment"

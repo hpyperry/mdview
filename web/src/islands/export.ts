@@ -40,9 +40,16 @@ function readExportMaxBytes(button: HTMLButtonElement | null): number {
 
 function readExportMaxPages(button: HTMLButtonElement | null): number {
   const raw = button?.dataset.exportMaxPages;
-  if (raw === undefined || raw.trim() === '') return 50;
+  if (raw === undefined || raw.trim() === '') return 200;
   const value = Number(raw);
-  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : 50;
+  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : 200;
+}
+
+function readExportMaxDepth(button: HTMLButtonElement | null): number {
+  const raw = button?.dataset.exportMaxDepth;
+  if (raw === undefined || raw.trim() === '') return 16;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : 16;
 }
 
 const IMAGE_EXTENSION_MIME: Record<string, string> = {
@@ -517,6 +524,14 @@ function resolvedTheme(): 'light' | 'dark' {
 
 const EXPORT_NAVIGATION_SCRIPT = `(function () {
   document.documentElement.classList.remove('no-export-js');
+  var rootMarkdown = document.querySelector('[data-mdview-markdown] .markdown-body');
+  if (rootMarkdown) {
+    for (var rp = 0; rp < __MDVIEW_PAGES_LIST.length; rp += 1) {
+      if (__MDVIEW_PAGES_LIST[rp].id === 1 && !__MDVIEW_PAGES_LIST[rp].html) {
+        __MDVIEW_PAGES_LIST[rp].html = rootMarkdown.outerHTML;
+      }
+    }
+  }
   var PAGES = {};
   for (var p = 0; p < __MDVIEW_PAGES_LIST.length; p += 1) {
     PAGES[String(__MDVIEW_PAGES_LIST[p].id)] = __MDVIEW_PAGES_LIST[p];
@@ -696,6 +711,7 @@ interface ExportDoc {
   key: string;
   kind: ExportDocKind;
   base: string;
+  depth: number;
   markdown?: HTMLElement;
   htmlDoc?: Document;
 }
@@ -1128,6 +1144,7 @@ async function buildStandaloneHtml(
   title: string,
   maxBytes: number,
   maxPages: number,
+  maxDepth: number,
   followLinks: boolean,
 ): Promise<BuildResult> {
   let warning = false;
@@ -1146,6 +1163,7 @@ async function buildStandaloneHtml(
     key: rootKey,
     kind: 'markdown',
     base,
+    depth: 0,
     markdown: rootClone,
   }];
   const pageIds = new Map<string, number>([[rootKey, 1]]);
@@ -1160,6 +1178,12 @@ async function buildStandaloneHtml(
     const links = collectDocLinks(rootNode, current.base);
     for (const link of links) {
       if (pageIds.has(link.key) || skipped.has(link.key)) continue;
+      const nextDepth = current.depth + 1;
+      if (maxDepth > 0 && nextDepth > maxDepth) {
+        markWarning();
+        skipped.add(link.key);
+        continue;
+      }
       if (maxPages > 0 && pages.length - 1 >= maxPages) {
         markWarning();
         skipped.add(link.key);
@@ -1173,6 +1197,7 @@ async function buildStandaloneHtml(
         key: link.key,
         kind: link.kind,
         base: fetched.base,
+        depth: nextDepth,
         markdown: fetched.markdown,
         htmlDoc: fetched.htmlDoc,
       };
@@ -1218,7 +1243,7 @@ async function buildStandaloneHtml(
 
   const runtimePages = pages.map((page) => (
     page.kind === 'markdown'
-      ? { id: page.id, kind: 'markdown', html: page.markdown!.outerHTML }
+      ? { id: page.id, kind: 'markdown', html: page.id === 1 ? '' : page.markdown!.outerHTML }
       : { id: page.id, kind: 'html', html: serializeHtmlDocument(page.htmlDoc!) }
   ));
 
@@ -1469,6 +1494,7 @@ export function mountExport(): void {
   const name = pngButton?.dataset.exportName || document.title.replace(/ · mdview$/, '');
   const exportMaxBytes = readExportMaxBytes(htmlButton);
   const exportMaxPages = readExportMaxPages(htmlButton);
+  const exportMaxDepth = readExportMaxDepth(htmlButton);
   const followExportLinks = htmlButton?.dataset.exportFollowLinks === '1';
   const downloadLink = document.querySelector<HTMLAnchorElement>(
     '.island-actions a.action[href*="?download=1"], .more-panel a.action[href*="?download=1"]',
@@ -1551,7 +1577,14 @@ export function mountExport(): void {
     const article = document.querySelector<HTMLElement>('.markdown-body');
     if (!article || !begin('打包文件')) return;
     try {
-      const result = await buildStandaloneHtml(article, name, exportMaxBytes, exportMaxPages, followExportLinks);
+      const result = await buildStandaloneHtml(
+        article,
+        name,
+        exportMaxBytes,
+        exportMaxPages,
+        exportMaxDepth,
+        followExportLinks,
+      );
       updateProgress(0.8, '写入文件');
       download(new Blob([result.html], { type: 'text/html;charset=utf-8' }), `${safeName(name)}.html`);
       if (result.warning) showToast('内容较大，建议改用导出离线包', 4000);

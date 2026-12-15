@@ -266,11 +266,16 @@ async function writeFixture(root) {
       await copyFile(join(linkedDocs, dir, name), join(root, dir, name));
     }
   }
-  const manyLinks = Array.from({ length: 51 }, (_, i) => `[m${String(i).padStart(2, '0')}](many-${String(i).padStart(2, '0')}.md)`).join('\n');
+  const manyLinks = Array.from({ length: 201 }, (_, i) => `[m${String(i).padStart(3, '0')}](many-${String(i).padStart(3, '0')}.md)`).join('\n');
   await writeFile(join(root, 'many.md'), `# Many Links\n\n${manyLinks}\n`);
-  for (let i = 0; i < 51; i += 1) {
-    await writeFile(join(root, `many-${String(i).padStart(2, '0')}.md`), `# Many ${i}\n\nbody ${i}\n`);
+  for (let i = 0; i < 201; i += 1) {
+    await writeFile(join(root, `many-${String(i).padStart(3, '0')}.md`), `# Many ${i}\n\nbody ${i}\n`);
   }
+  for (let i = 1; i <= 18; i += 1) {
+    const next = i < 18 ? `[next](deep-${String(i + 1).padStart(2, '0')}.md)` : '';
+    await writeFile(join(root, `deep-${String(i).padStart(2, '0')}.md`), `# Deep ${i}\n\n${next}\n`);
+  }
+  await writeFile(join(root, 'deep.md'), '# Deep Root\n\n[first](deep-01.md)\n');
   for (const name of ['wide.png', 'tone.wav', 'clip.mp4']) {
     await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', name), join(root, name));
   }
@@ -1535,21 +1540,55 @@ async function main() {
       if (!captured || !blob) return { ok: false };
       const text = await blob.text();
       const doc = new DOMParser().parseFromString(text, 'text/html');
-      const first = [...doc.querySelectorAll('a')].find((a) => a.textContent.trim() === 'm00');
-      const last = [...doc.querySelectorAll('a')].find((a) => a.textContent.trim() === 'm50');
+      const first = [...doc.querySelectorAll('a')].find((a) => a.textContent.trim() === 'm000');
+      const last = [...doc.querySelectorAll('a')].find((a) => a.textContent.trim() === 'm200');
       const data = text.includes('__MDVIEW_PAGES_LIST');
       return {
         ok: true,
         toast,
         data,
         firstHash: first?.getAttribute('href') || '',
-        lastAbsolute: (last?.getAttribute('href') || '').endsWith('/many-50.md') && (last?.getAttribute('href') || '').startsWith('http://'),
+        lastAbsolute: (last?.getAttribute('href') || '').endsWith('/many-200.md') && (last?.getAttribute('href') || '').startsWith('http://'),
         firstEmbedded: (doc.body.textContent || '').includes('Many 0'),
       };
     })()`);
-    check('超过 50 篇链接文档降级绝对 URL', manyExport.ok === true && manyExport.firstHash.startsWith('#p')
+    check('超过 200 篇链接文档降级绝对 URL', manyExport.ok === true && manyExport.firstHash.startsWith('#p')
       && manyExport.lastAbsolute === true, JSON.stringify(manyExport));
     check('超篇数给出离线包提示', manyExport.toast.includes('建议改用导出离线包'), JSON.stringify(manyExport));
+
+    await goto('/deep.md');
+    const deepExport = await evaluate(`(async () => {
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let captured = null;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
+      document.getElementById('export-html').click();
+      const deadline = Date.now() + 15000;
+      while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      HTMLAnchorElement.prototype.click = originalClick;
+      URL.createObjectURL = originalCreate;
+      const toast = document.getElementById('mdview-toast')?.textContent || '';
+      if (!captured || !blob) return { ok: false };
+      const text = await blob.text();
+      const marker = 'var __MDVIEW_PAGES_LIST = ';
+      const startIdx = text.indexOf(marker);
+      const endIdx = text.indexOf(';\\n(function', startIdx);
+      let pages = [];
+      if (startIdx >= 0 && endIdx > startIdx) { try { pages = JSON.parse(text.slice(startIdx + marker.length, endIdx)); } catch {} }
+      const doc16 = pages.find((page) => (page.html || '').includes('Deep 16'));
+      const lastLink = doc16 ? [...new DOMParser().parseFromString(doc16.html, 'text/html').querySelectorAll('a')].find((a) => a.textContent.trim() === 'next') : null;
+      return {
+        ok: true,
+        pageCount: pages.length,
+        toast,
+        lastLink: lastLink?.getAttribute('href') || '',
+      };
+    })()`);
+    check('默认 16 层深度上限生效', deepExport.ok === true && deepExport.pageCount === 17
+      && deepExport.lastLink.endsWith('/deep-17.md') && deepExport.lastLink.startsWith('http://'), JSON.stringify(deepExport));
+    check('超深度给出离线包提示', deepExport.toast.includes('建议改用导出离线包'), JSON.stringify(deepExport));
     await goto('/page.md');
 
     console.log('== appearance ==');

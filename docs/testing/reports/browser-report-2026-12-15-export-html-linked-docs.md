@@ -22,8 +22,8 @@
 |---|---|---|
 | 类型检查 | `npm --prefix web run typecheck` | 通过 |
 | Rust 测试 | `cargo test` | 109 单元 + 137 渲染兼容 + golden 全过 |
-| 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=314 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=533 FAIL=0 |
+| 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=315 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=535 FAIL=0 |
 | 全量验收 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |
 
 新增浏览器探针断言（`== export linked docs ==` / `== export linked limits ==`）：
@@ -32,8 +32,9 @@
 保留且无外壳；跨页锚点跳转返回根文档；内嵌 HTML 完整文档呈现（head 样式、`@import`、
 CSS `url()` 字体/图片、经典脚本执行与 DOMContentLoaded/load 回调、img/srcset/picture
 离线加载），音视频不内嵌，无 `.code-bar`/`.copy-btn`/`.markdown-body`；HTML 内链改写成
-内部 hash；从 HTML 切回 Markdown 恢复样式与复制；head/body 脚本都执行；51 个链接
-只内嵌前 50 篇、第 51 篇保持绝对 URL 并出现离线包提示；禁用 JS 根正文可读。
+内部 hash；从 HTML 切回 Markdown 恢复样式与复制；head/body 脚本都执行；201 个链接
+只内嵌前 200 篇、第 201 篇保持绝对 URL 并出现离线包提示；18 层链默认只内嵌到第
+16 层（根第 0 层），第 17 层保持绝对 URL 并提示；禁用 JS 根正文可读。
 
 服务端/黑盒新增：`?__mdview=export` 仅已信任且非 safe 根返回 Markdown 渲染页；
 `data-export-follow-links` trusted 为 `1`、untrusted 为 `0`；`export_markdown_render_requires_trusted_root` 单测。
@@ -47,8 +48,9 @@ CSS `url()` 字体/图片、经典脚本执行与 DOMContentLoaded/load 回调�
 | F-114 | 深色内嵌 Markdown | 深色导出直接打开 `#p2-section-a` | 深色背景 `#262628`，代码高亮/复制按钮正常 | 通过 | [`F-114_export-linked-markdown-dark.png`](../evidence/2026-12-15/F-114_export-linked-markdown-dark.png) |
 | F-114 | 跨页/深链/切回 | 点击根锚点、HTML 回链 A、直接打开 `#p2-section-a`/`#p3-html-section` | 目标页与锚点定位正确；切回 Markdown 样式恢复；hash 不含路径 | 通过 | 脚本输出（见下） |
 | F-114 | 经典预设 | 经典浅色导出打开 `#p2-section-a` | `data-style="classic"`、body 浅色、A 页正常 | 通过 | 脚本输出（见下） |
-| F-114 | 50 篇上限/离线包提示 | `/many.md`（51 个链接）导出 | 前 50 篇内嵌，第 51 篇绝对 URL，toast 提示改用离线包 | 通过 | 探针输出（`PASS=533 FAIL=0`） |
-| F-114 | 未信任根边界 | `--untrusted` 启动打开 `/doc.md` 令牌页 | `data-export-follow-links="0"`，导出不抓链接文档；`?__mdview=export` 404 | 通过 | `selftest-rust.sh` PASS=314 与 server 单测 |
+| F-114 | 默认 200 篇上限/离线包提示 | `/many.md`（201 个链接）导出 | 前 200 篇内嵌，第 201 篇绝对 URL，toast 提示改用离线包 | 通过 | 探针输出（`PASS=535 FAIL=0`） |
+| F-114 | 默认 16 层深度上限 | `/deep.md`（18 层链）导出 | 第 16 层内嵌，第 17 层起绝对 URL，toast 提示 | 通过 | 探针输出 |
+| F-114 | 未信任根边界 | `--untrusted` 启动打开 `/doc.md` 令牌页 | `data-export-follow-links="0"`，导出不抓链接文档；`?__mdview=export` 404 | 通过 | `selftest-rust.sh` PASS=315 与 server 单测 |
 
 离线断网脚本关键输出：
 
@@ -86,6 +88,32 @@ CSS `url()` 字体/图片、经典脚本执行与 DOMContentLoaded/load 回调�
 
 检查时通过 CDP `Network.setBlockedURLs` 阻断全部 `http://*`/`https://*`，从 `file://`
 打开导出文件，Markdown 与 HTML 内嵌页面、样式、脚本、图片/CSS 背景均离线可用。
+
+## 压力测试与默认值
+
+合成夹具 + 仓库真实 docs 图（无头 Chrome，文档导出点击到 blob 完成、JS heap 为
+`performance.memory.usedJSHeapSize`，已修复根页在 body 与 runtime 数据中重复存放后）：
+
+| 用例 | 参数 | 页面数 | 最大深度 | 耗时 | HTML 大小 | 导出后 heap | 结果 |
+|---|---|---|---|---|---|---|---|
+| chain-50 | 默认 | 51 | 50 | 85 ms | 0.04 MB | 2.2 MB | 无提示 |
+| chain-200 | pages/bytes=0 | 201 | 200 | 271 ms | 0.13 MB | 4.7 MB | 无提示 |
+| wide-50 | 默认 | 51 | 1 | 107 ms | 0.06 MB | 2.3 MB | toast |
+| wide-200 | pages/bytes=0 | 201 | 1 | 275 ms | 0.21 MB | 5.1 MB | 无提示 |
+| repo docs | pages/bytes=0 | 173 | 11（静态图） | 699 ms | 5.36 MB | 0.0 MB* | 无提示 |
+| 20 MB 图片 | 默认 50M | 1 | 0 | 334 ms | 26.68 MB | 27.9 MB | 内嵌 |
+| 40 MB 图片 | 默认 50M | 1 | 0 | 214 ms | 0.02 MB | 1.9 MB | 超预算回退 + toast |
+| 40 MB 图片 | bytes=100M | 1 | 0 | 632 ms | 53.35 MB | 54.5 MB | 内嵌 |
+| 75 MB 图片 | bytes=100M | 1 | 0 | 381 ms | 0.02 MB | 1.9 MB | 超预算回退 + toast |
+
+\* repo docs 浏览器用例未读取 `performance.memory`；页面数/大小来自导出产物。真实 docs
+可达图静态统计为 174 篇、最大 11 层（大部分在 8 层），50 篇默认值会截断在 8 层附近。
+
+结论与默认值：深度本身很便宜（200 层 ≈ 0.27 s），不必用低层数限制经典递归；但为
+防止异常深层站点，默认 **`--export-max-depth 16`**（覆盖真实 docs 最大 11 层并留余量），
+默认 **`--export-max-pages 200`**（一轮可完整导出仓库 173 篇真实 docs，约 0.7 s / 5.4 MB），
+默认 **`--export-max-bytes 50M`**（修复重复根页后输出约等于预算，最大约 50 MB / 55 MB heap /
+<1 s，安全且覆盖常见文档站）。三者均可用 `0` 取消限制。
 
 ## 发现
 

@@ -38,13 +38,14 @@ cargo build --release
 4. 操作：切深色/经典预设导出并打开。
    预期：Markdown 页跟随当前主题/预设；内嵌 HTML 页按自身 head 样式呈现；切回
    Markdown 后恢复导出主题。
-5. 操作：打开 `/many.md`（无头探针夹具，51 个链接）导出。
-   预期：最多内嵌 50 篇链接文档，第 51 篇链接保留绝对 URL，导出仍成功，并出现
-   toast「内容较大，建议改用导出离线包」；不自动切换模式。
+5. 操作：无头探针夹具 `/many.md`（201 个链接）导出；或打开 `/deep.md` 的 18 层链。
+   预期：默认最多内嵌 200 篇链接文档，第 201 篇保留绝对 URL；默认最大 16 层
+   （根为第 0 层），第 17 层及之后保留绝对 URL；导出仍成功并出现 toast
+   「内容较大，建议改用导出离线包」；不自动切换模式。
 6. 操作：用 `--untrusted` 启动，打开 `/doc.md` 通过一次性令牌进入后导出；
-   或用 `--trust --export-max-pages 1 --export-max-bytes 1K` 启动导出。
+   或用 `--trust --export-max-pages 1 --export-max-depth 1 --export-max-bytes 1K` 启动导出。
    预期：未信任根只导出当前文档，所有链接目标保留绝对 URL，不抓取链接文档或第二
-   origin；超出篇数/字节预算的范围保留绝对 URL 并提示离线包。
+   origin；超出篇数/层数/字节预算的范围保留绝对 URL 并提示离线包。
 7. 操作：禁用 JS 打开导出的 `doc.html`。
    预期：根 Markdown 正文可读，复制按钮隐藏；跨页切换与 HTML 脚本来依赖 JS，不在
    无 JS 保证范围，浏览器原生锚点 `#pN-anchor` 可跳到根页对应元素。
@@ -53,7 +54,8 @@ cargo build --release
 
 - 仅递归同源根内 `.md`/`.markdown`/`.html`/`.htm`；`.mdx`、`.xhtml`/`.xht`/`.mf`、
   文本源码、PDF、图片链接、目录和外站链接不内嵌，同源非文档链接改写成绝对 URL。
-- 未信任根不跟随链接；`--export-max-pages`/`--export-max-bytes` 为 `0` 表示不限制。
+- 未信任根不跟随链接；`--export-max-pages`/`--export-max-depth`/`--export-max-bytes`
+  为 `0` 表示不限制；默认 200 篇 / 16 层 / 50 MB。
 - 内嵌 HTML 只内嵌静态可解析子资源；同源 iframe 页面、ES module 相对 import、Worker
   脚本、JS 运行时 fetch/XHR/动态创建资源不保证离线；音视频保留绝对 URL。
 - 完整文档切换复用同一 Document（替换 head/body 并重新挂载脚本），不同页面挂到
