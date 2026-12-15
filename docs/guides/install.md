@@ -56,6 +56,10 @@ mdview --root docs --port 8000
 | `--no-search` | 关 | 关闭全文搜索 |
 | `--trust` / `--untrusted` | — | 本次运行强制信任/不信任（不写入配置） |
 | `--security-level` | 配置或 `0` | CSP 级别 0–3 |
+| `--tls-cert` | — | TLS 证书链 PEM 文件；必须与 `--tls-key` 同时提供 |
+| `--tls-key` | — | TLS 私钥 PEM 文件；必须与 `--tls-cert` 同时提供 |
+
+启用 `--tls-cert` + `--tls-key` 后主端口只监听 HTTPS；未信任根启动的 HTML 第二 origin 使用同一证书监听独立 HTTPS 端口，重定向地址也是 `https://`。只传其中一个参数会报错退出：`TLS 启动信息不完整：必须同时指定 --tls-cert 和 --tls-key，只提供其中一个无法启动`。
 
 ## Trust：为什么第一次打开会问一次
 

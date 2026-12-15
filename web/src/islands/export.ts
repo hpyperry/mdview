@@ -675,7 +675,11 @@ const EXPORT_NAVIGATION_SCRIPT = `(function () {
   }
   function syncFromHash() {
     var route = parseRoute(window.location.hash);
-    if (route) renderPage(route.id, route.anchor);
+    if (route) {
+      renderPage(route.id, route.anchor);
+    } else if (!window.location.hash || window.location.hash === '#') {
+      renderPage(1, '');
+    }
   }
   window.addEventListener('hashchange', syncFromHash);
   var initialRoute = parseRoute(window.location.hash);

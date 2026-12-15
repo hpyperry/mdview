@@ -1432,6 +1432,18 @@ async function main() {
         copyCount: document.querySelectorAll('.markdown-body .copy-btn').length,
         shell: Boolean(document.querySelector('.topbar, .island-head, .toc-island')),
       };
+      history.back();
+      await wait(250);
+      const backToRoot = {
+        heading: document.querySelector('.markdown-body h1')?.textContent || '',
+        hash: location.hash,
+      };
+      history.forward();
+      await wait(250);
+      const forwardToA = {
+        heading: document.querySelector('.markdown-body h1')?.textContent || '',
+        hash: location.hash,
+      };
       linkByText('根锚点').click();
       await wait(250);
       const backRootState = {
@@ -1485,7 +1497,7 @@ async function main() {
         headScript: window.__cHtmlScript,
         bodyScript: window.__cBodyScript,
       };
-      return { rootState, aState, backRootState, bState, backMarkdown, cState, bLinkExists: Boolean(b) };
+      return { rootState, aState, backToRoot, forwardToA, backRootState, bState, backMarkdown, cState, bLinkExists: Boolean(b) };
     })()`);
     check('根文档链接在文件内跳转', linkedCheck.rootState.heading === '根文档'
       && linkedCheck.rootState.links['A 文档'].startsWith('#p')
@@ -1502,6 +1514,10 @@ async function main() {
       && linkedCheck.aState.links['B HTML'].startsWith('#p'), JSON.stringify(linkedCheck.aState));
     check('内嵌 Markdown 图片与高亮复制', linkedCheck.aState.imageLocal === true
       && linkedCheck.aState.highlighted === true && linkedCheck.aState.copyCount === 1, JSON.stringify(linkedCheck.aState));
+    check('内嵌文档浏览器后退前进', linkedCheck.backToRoot.heading === '根文档'
+      && linkedCheck.backToRoot.hash === ''
+      && linkedCheck.forwardToA.heading === 'A 文档'
+      && linkedCheck.forwardToA.hash.startsWith('#p'), JSON.stringify({ backToRoot: linkedCheck.backToRoot, forwardToA: linkedCheck.forwardToA }));
     check('跨页锚点跳转与返回根文档', linkedCheck.backRootState.heading === '根文档'
       && linkedCheck.backRootState.rootSection === true
       && linkedCheck.backRootState.hash.endsWith('-root-section'), JSON.stringify(linkedCheck.backRootState));
