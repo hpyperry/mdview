@@ -60,7 +60,7 @@ GET https://127.0.0.1:8453/b.html -> 200
 
 ## 发现
 
-- 采用纯 Rust `rustls` 0.23（ring provider，关闭默认 aws-lc）+ `tokio-rustls` + `rustls-pemfile`，不引入系统 OpenSSL 动态库，保持单文件与 musl 交叉编译友好。
+- 采用纯 Rust `rustls` 0.23（ring provider，关闭默认 aws-lc）+ `tokio-rustls`，证书/私钥 PEM 解析直接用 `rustls-pki-types` 的 `PemObject`（避免已停止维护的 `rustls-pemfile`）；不引入系统 OpenSSL 动态库，保持单文件与 musl 交叉编译友好；`deny.toml` 放行 ISC 许可证。
 - `axum::serve` 通过自定义 `TlsListener` 适配 tokio-rustls，主端口与第二 HTML origin 复用同一 `TlsAcceptor`；`AppState.tls` 控制 `html_origin()` 生成 `https://` Location，并影响启动横幅。
 - `--tls-cert`/`--tls-key` 成对校验放在 `Cli::tls_files()`，`main` 在绑定端口前加载证书/私钥；只传一个、文件不存在、非 PEM、证书私钥不匹配都会直接报错退出。
 - 用户确认只支持 PEM 证书 + 私钥，不考虑 P12/JKS/加密私钥；启用后仅 HTTPS，不监听 HTTP。

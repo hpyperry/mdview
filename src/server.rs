@@ -21,6 +21,7 @@ use percent_encoding::{
     AsciiSet, CONTROLS, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode,
 };
 use rand::RngCore;
+use rustls::pki_types::pem::PemObject;
 use serde::Serialize;
 use time::OffsetDateTime;
 use tokio::io::{AsyncRead, AsyncReadExt, ReadBuf};
@@ -577,8 +578,7 @@ fn asset_response(bytes: &'static [u8], content_type: &'static str) -> Response 
 pub fn load_tls(cert_path: &Path, key_path: &Path) -> anyhow::Result<tokio_rustls::TlsAcceptor> {
     let cert_bytes = std::fs::read(cert_path)
         .with_context(|| format!("无法读取 TLS 证书: {}", cert_path.display()))?;
-    let mut cert_reader = &cert_bytes[..];
-    let certs = rustls_pemfile::certs(&mut cert_reader)
+    let certs = rustls::pki_types::CertificateDer::pem_slice_iter(&cert_bytes)
         .collect::<Result<Vec<_>, _>>()
         .with_context(|| format!("无法解析 TLS 证书: {}", cert_path.display()))?;
     if certs.is_empty() {
@@ -586,10 +586,8 @@ pub fn load_tls(cert_path: &Path, key_path: &Path) -> anyhow::Result<tokio_rustl
     }
     let key_bytes = std::fs::read(key_path)
         .with_context(|| format!("无法读取 TLS 私钥: {}", key_path.display()))?;
-    let mut key_reader = &key_bytes[..];
-    let key = rustls_pemfile::private_key(&mut key_reader)
-        .with_context(|| format!("无法解析 TLS 私钥: {}", key_path.display()))?
-        .ok_or_else(|| anyhow::anyhow!("TLS 私钥文件不包含有效私钥: {}", key_path.display()))?;
+    let key = rustls::pki_types::PrivateKeyDer::from_pem_slice(&key_bytes)
+        .with_context(|| format!("无法解析 TLS 私钥: {}", key_path.display()))?;
     #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let config = rustls::ServerConfig::builder_with_provider(provider)
