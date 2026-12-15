@@ -255,6 +255,27 @@ async function writeFixture(root) {
   for (const name of ['anim.gif', 'photo.jpg', 'vector.svg']) {
     await copyFile(join(imageInline, name), join(root, name));
   }
+  const linkedDocs = join(REPO, 'tests', 'fixtures', 'export-html-linked-docs');
+  await copyFile(join(linkedDocs, 'doc.md'), join(root, 'doc.md'));
+  for (const name of ['a.md', 'b.html', 'c.html']) {
+    await copyFile(join(linkedDocs, name), join(root, name));
+  }
+  for (const dir of ['img', 'assets', 'media']) {
+    await mkdir(join(root, dir), { recursive: true });
+    for (const name of await readdir(join(linkedDocs, dir))) {
+      await copyFile(join(linkedDocs, dir, name), join(root, dir, name));
+    }
+  }
+  const manyLinks = Array.from({ length: 201 }, (_, i) => `[m${String(i).padStart(3, '0')}](many-${String(i).padStart(3, '0')}.md)`).join('\n');
+  await writeFile(join(root, 'many.md'), `# Many Links\n\n${manyLinks}\n`);
+  for (let i = 0; i < 201; i += 1) {
+    await writeFile(join(root, `many-${String(i).padStart(3, '0')}.md`), `# Many ${i}\n\nbody ${i}\n`);
+  }
+  for (let i = 1; i <= 18; i += 1) {
+    const next = i < 18 ? `[next](deep-${String(i + 1).padStart(2, '0')}.md)` : '';
+    await writeFile(join(root, `deep-${String(i).padStart(2, '0')}.md`), `# Deep ${i}\n\n${next}\n`);
+  }
+  await writeFile(join(root, 'deep.md'), '# Deep Root\n\n[first](deep-01.md)\n');
   for (const name of ['wide.png', 'tone.wav', 'clip.mp4']) {
     await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', name), join(root, name));
   }
@@ -1315,6 +1336,259 @@ async function main() {
     })()`);
     check('导出 HTML 无 JS 正文可读且复制按钮隐藏', noJsCheck.bodyReadable && noJsCheck.noJsClass && noJsCheck.copyDisplay === 'none' && noJsCheck.rawScript === 'undefined' && noJsCheck.rawDom, JSON.stringify(noJsCheck));
     await noJsPage.close();
+
+    console.log('== export linked docs ==');
+    await goto('/doc.md');
+    const linkedExport = await evaluate(`(async () => {
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let captured = null;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
+      document.getElementById('export-html').click();
+      const deadline = Date.now() + 15000;
+      while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      HTMLAnchorElement.prototype.click = originalClick;
+      URL.createObjectURL = originalCreate;
+      if (!captured || !blob) return { ok: false };
+      return { ok: true, text: await blob.text() };
+    })()`);
+    check('链接内嵌导出完成', linkedExport.ok === true, JSON.stringify({ ok: linkedExport.ok }));
+    const linkedExportPath = join(tmp, 'linked-export.html');
+    await writeFile(linkedExportPath, linkedExport.text);
+    const openLinkedTarget = async (disableScripts) => {
+      const { targetId: newTargetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
+      const { sessionId: newSessionId } = await browser.send('Target.attachToTarget', { targetId: newTargetId, flatten: true });
+      const send = (method, params = {}) => browser.send(method, params, newSessionId);
+      await send('Page.enable');
+      await send('Runtime.enable');
+      if (disableScripts) await send('Emulation.setScriptExecutionDisabled', { value: true });
+      await send('Page.navigate', { url: `file://${linkedExportPath}` });
+      const evalIn = async (expression) => {
+        const result = await send('Runtime.evaluate', {
+          expression,
+          returnByValue: true,
+          awaitPromise: true,
+          userGesture: true,
+        });
+        if (result.exceptionDetails) {
+          throw new Error(result.exceptionDetails.exception?.description || 'eval failed');
+        }
+        return result.result.value;
+      };
+      const deadline = Date.now() + 8000;
+      while (Date.now() < deadline) {
+        if ((await evalIn('document.readyState')) === 'complete') break;
+        await sleep(50);
+      }
+      await sleep(250);
+      return { send, evalIn, close: () => browser.send('Target.closeTarget', { targetId: newTargetId }) };
+    };
+    const linkedPage = await openLinkedTarget(false);
+    const linkedCheck = await linkedPage.evalIn(`(async () => {
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const linkByText = (text) => [...document.querySelectorAll('.markdown-body a')].find((a) => a.textContent.trim() === text);
+      const rootLinks = Object.fromEntries([...document.querySelectorAll('.markdown-body a')].map((a) => [a.textContent.trim(), a.getAttribute('href') || '']));
+      const rootState = {
+        heading: document.querySelector('.markdown-body h1')?.textContent || '',
+        links: rootLinks,
+        sameAnchorHref: rootLinks['A 文档'] === rootLinks['A 根相对'],
+        codeCopyCount: document.querySelectorAll('.markdown-body .copy-btn').length,
+      };
+      linkByText('A 文档').click();
+      await wait(250);
+      const aState = {
+        hash: location.hash,
+        heading: document.querySelector('.markdown-body h1')?.textContent || '',
+        links: Object.fromEntries([...document.querySelectorAll('.markdown-body a')].map((a) => [a.textContent.trim(), a.getAttribute('href') || ''])),
+        imageLocal: (document.querySelector('.markdown-body img')?.getAttribute('src') || '').startsWith('data:image/png;base64,'),
+        highlighted: Boolean(document.querySelector('.markdown-body pre > code')?.classList.contains('hljs')),
+        copyCount: document.querySelectorAll('.markdown-body .copy-btn').length,
+        shell: Boolean(document.querySelector('.topbar, .island-head, .toc-island')),
+      };
+      linkByText('根锚点').click();
+      await wait(250);
+      const backRootState = {
+        hash: location.hash,
+        heading: document.querySelector('.markdown-body h1')?.textContent || '',
+        rootSection: Boolean(document.getElementById('root-section')),
+      };
+      linkByText('B HTML').click();
+      await wait(300);
+      const b = document.getElementById('html-to-a');
+      const bState = {
+        hash: location.hash,
+        heading: document.querySelector('h1')?.textContent || '',
+        bodyBg: getComputedStyle(document.body).backgroundColor,
+        localColor: getComputedStyle(document.querySelector('.local-rule')).color,
+        importedPad: getComputedStyle(document.querySelector('.imported')).paddingLeft,
+        heroBg: getComputedStyle(document.querySelector('.hero')).backgroundImage,
+        pageScript: window.__htmlPageScript,
+        domReady: window.__htmlPageDomReady,
+        loadReady: window.__htmlPageLoad,
+        imgSrc: document.getElementById('html-img')?.getAttribute('src') || '',
+        imgSrcset: document.getElementById('html-img')?.getAttribute('srcset') || '',
+        sourceSrcset: document.querySelector('picture source')?.getAttribute('srcset') || '',
+        pictureSrc: document.getElementById('html-picture')?.getAttribute('src') || '',
+        audioSrc: document.getElementById('html-audio')?.getAttribute('src') || '',
+        videoSrc: document.getElementById('html-video')?.getAttribute('src') || '',
+        frame: Boolean(document.getElementById('html-frame')),
+        codeBarCount: document.querySelectorAll('.code-bar').length,
+        copyCount: document.querySelectorAll('.copy-btn').length,
+        markdownBodies: document.querySelectorAll('.markdown-body').length,
+        links: {
+          toA: document.getElementById('html-to-a')?.getAttribute('href') || '',
+          toRoot: document.getElementById('html-to-root')?.getAttribute('href') || '',
+          toAnchor: document.getElementById('html-to-anchor')?.getAttribute('href') || '',
+          external: document.getElementById('html-external')?.getAttribute('href') || '',
+        },
+      };
+      document.getElementById('html-to-a').click();
+      await wait(300);
+      const backMarkdown = {
+        hash: location.hash,
+        heading: document.querySelector('.markdown-body h1')?.textContent || '',
+        copyCount: document.querySelectorAll('.markdown-body .copy-btn').length,
+        bodyBg: getComputedStyle(document.body).backgroundColor,
+        hasHtmlHeading: Boolean(document.getElementById('html-section')),
+      };
+      location.hash = rootLinks['C HTML'];
+      await wait(300);
+      const cState = {
+        heading: document.querySelector('h1')?.textContent || '',
+        headScript: window.__cHtmlScript,
+        bodyScript: window.__cBodyScript,
+      };
+      return { rootState, aState, backRootState, bState, backMarkdown, cState, bLinkExists: Boolean(b) };
+    })()`);
+    check('根文档链接在文件内跳转', linkedCheck.rootState.heading === '根文档'
+      && linkedCheck.rootState.links['A 文档'].startsWith('#p')
+      && linkedCheck.rootState.sameAnchorHref === true
+      && linkedCheck.rootState.links['B HTML'].startsWith('#p'), JSON.stringify(linkedCheck.rootState));
+    check('非文档缺失外链保持绝对 URL', linkedCheck.rootState.links['缺失文档'].endsWith('/missing.md')
+      && linkedCheck.rootState.links['外链'] === 'https://example.com/'
+      && linkedCheck.rootState.links['非文档图片'].endsWith('/img/pixel.png'), JSON.stringify(linkedCheck.rootState));
+    check('内嵌 Markdown 保留正文样式与锚点', linkedCheck.aState.heading === 'A 文档'
+      && linkedCheck.aState.hash.startsWith('#p')
+      && !linkedCheck.aState.hash.includes('/') && !linkedCheck.aState.hash.includes('a.md')
+      && linkedCheck.aState.shell === false
+      && linkedCheck.aState.links['根文档'] === '#p1'
+      && linkedCheck.aState.links['B HTML'].startsWith('#p'), JSON.stringify(linkedCheck.aState));
+    check('内嵌 Markdown 图片与高亮复制', linkedCheck.aState.imageLocal === true
+      && linkedCheck.aState.highlighted === true && linkedCheck.aState.copyCount === 1, JSON.stringify(linkedCheck.aState));
+    check('跨页锚点跳转与返回根文档', linkedCheck.backRootState.heading === '根文档'
+      && linkedCheck.backRootState.rootSection === true
+      && linkedCheck.backRootState.hash.endsWith('-root-section'), JSON.stringify(linkedCheck.backRootState));
+    check('内嵌 HTML 完整文档与脚本执行', linkedCheck.bState.heading === '内嵌 HTML 页'
+      && linkedCheck.bState.bodyBg === 'rgb(244, 247, 251)'
+      && linkedCheck.bState.localColor === 'rgb(12, 88, 144)'
+      && linkedCheck.bState.importedPad === '70px'
+      && linkedCheck.bState.heroBg.includes('data:image/svg+xml')
+      && linkedCheck.bState.pageScript === 'html-script-ok'
+      && linkedCheck.bState.domReady === 'ready'
+      && linkedCheck.bState.loadReady === 'load'
+      && linkedCheck.bState.frame === true, JSON.stringify(linkedCheck.bState));
+    check('内嵌 HTML 子资源离线内嵌', linkedCheck.bState.imgSrc.startsWith('data:image/png;base64,')
+      && linkedCheck.bState.imgSrcset.includes('data:image/png;base64,')
+      && linkedCheck.bState.imgSrcset.includes('data:image/svg+xml;base64,')
+      && linkedCheck.bState.sourceSrcset.includes('data:image/svg+xml;base64,')
+      && linkedCheck.bState.pictureSrc.startsWith('data:image/png;base64,'), JSON.stringify(linkedCheck.bState));
+    check('内嵌 HTML 音视频不内嵌且无复制 UI', linkedCheck.bState.audioSrc.endsWith('/media/tone.wav')
+      && linkedCheck.bState.audioSrc.startsWith('http://')
+      && linkedCheck.bState.videoSrc.endsWith('/media/clip.mp4')
+      && linkedCheck.bState.videoSrc.startsWith('http://')
+      && linkedCheck.bState.codeBarCount === 0
+      && linkedCheck.bState.copyCount === 0
+      && linkedCheck.bState.markdownBodies === 0, JSON.stringify(linkedCheck.bState));
+    check('内嵌 HTML 链接改写为内部 hash', linkedCheck.bState.links['toA'].startsWith('#p')
+      && linkedCheck.bState.links['toA'].endsWith('-section-a')
+      && linkedCheck.bState.links['toRoot'] === '#p1'
+      && linkedCheck.bState.links['toAnchor'].endsWith('-html-section')
+      && linkedCheck.bState.links['external'] === 'https://example.com/', JSON.stringify(linkedCheck.bState.links));
+    check('从 HTML 页切回 Markdown 恢复样式与复制', linkedCheck.backMarkdown.heading === 'A 文档'
+      && linkedCheck.backMarkdown.copyCount === 1
+      && linkedCheck.backMarkdown.bodyBg === 'rgb(255, 255, 255)'
+      && linkedCheck.backMarkdown.hasHtmlHeading === false, JSON.stringify(linkedCheck.backMarkdown));
+    check('内嵌 HTML 的 head 与 body 脚本都执行', linkedCheck.cState.heading === 'C 内嵌页'
+      && linkedCheck.cState.headScript === 'c-ok'
+      && linkedCheck.cState.bodyScript === 'c-body-ok', JSON.stringify(linkedCheck.cState));
+    await linkedPage.close();
+    const linkedNoJs = await openLinkedTarget(true);
+    const linkedNoJsState = await linkedNoJs.evalIn(`({
+      rootReadable: (document.querySelector('.markdown-body')?.textContent || '').includes('根文档'),
+      noJsClass: document.documentElement.classList.contains('no-export-js'),
+    })`);
+    check('链接内嵌导出无 JS 根正文可读', linkedNoJsState.rootReadable && linkedNoJsState.noJsClass, JSON.stringify(linkedNoJsState));
+    await linkedNoJs.close();
+
+    console.log('== export linked limits ==');
+    await goto('/many.md');
+    const manyExport = await evaluate(`(async () => {
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let captured = null;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
+      document.getElementById('export-html').click();
+      const deadline = Date.now() + 15000;
+      while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      HTMLAnchorElement.prototype.click = originalClick;
+      URL.createObjectURL = originalCreate;
+      const toast = document.getElementById('mdview-toast')?.textContent || '';
+      if (!captured || !blob) return { ok: false };
+      const text = await blob.text();
+      const doc = new DOMParser().parseFromString(text, 'text/html');
+      const first = [...doc.querySelectorAll('a')].find((a) => a.textContent.trim() === 'm000');
+      const last = [...doc.querySelectorAll('a')].find((a) => a.textContent.trim() === 'm200');
+      const data = text.includes('__MDVIEW_PAGES_LIST');
+      return {
+        ok: true,
+        toast,
+        data,
+        firstHash: first?.getAttribute('href') || '',
+        lastAbsolute: (last?.getAttribute('href') || '').endsWith('/many-200.md') && (last?.getAttribute('href') || '').startsWith('http://'),
+        firstEmbedded: (doc.body.textContent || '').includes('Many 0'),
+      };
+    })()`);
+    check('超过 200 篇链接文档降级绝对 URL', manyExport.ok === true && manyExport.firstHash.startsWith('#p')
+      && manyExport.lastAbsolute === true, JSON.stringify(manyExport));
+    check('超篇数给出离线包提示', manyExport.toast.includes('建议改用导出离线包'), JSON.stringify(manyExport));
+
+    await goto('/deep.md');
+    const deepExport = await evaluate(`(async () => {
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let captured = null;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
+      document.getElementById('export-html').click();
+      const deadline = Date.now() + 15000;
+      while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      HTMLAnchorElement.prototype.click = originalClick;
+      URL.createObjectURL = originalCreate;
+      const toast = document.getElementById('mdview-toast')?.textContent || '';
+      if (!captured || !blob) return { ok: false };
+      const text = await blob.text();
+      const marker = 'var __MDVIEW_PAGES_LIST = ';
+      const startIdx = text.indexOf(marker);
+      const endIdx = text.indexOf(';\\n(function', startIdx);
+      let pages = [];
+      if (startIdx >= 0 && endIdx > startIdx) { try { pages = JSON.parse(text.slice(startIdx + marker.length, endIdx)); } catch {} }
+      const doc16 = pages.find((page) => (page.html || '').includes('Deep 16'));
+      const lastLink = doc16 ? [...new DOMParser().parseFromString(doc16.html, 'text/html').querySelectorAll('a')].find((a) => a.textContent.trim() === 'next') : null;
+      return {
+        ok: true,
+        pageCount: pages.length,
+        toast,
+        lastLink: lastLink?.getAttribute('href') || '',
+      };
+    })()`);
+    check('默认 16 层深度上限生效', deepExport.ok === true && deepExport.pageCount === 17
+      && deepExport.lastLink.endsWith('/deep-17.md') && deepExport.lastLink.startsWith('http://'), JSON.stringify(deepExport));
+    check('超深度给出离线包提示', deepExport.toast.includes('建议改用导出离线包'), JSON.stringify(deepExport));
     await goto('/page.md');
 
     console.log('== appearance ==');

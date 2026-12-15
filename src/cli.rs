@@ -42,8 +42,12 @@ pub struct Cli {
     pub export_max_bytes: String,
 
     /// 单文件 HTML 导出最多内嵌多少篇链接文档；0 = 不限制
-    #[arg(long = "export-max-pages", default_value_t = 50)]
+    #[arg(long = "export-max-pages", default_value_t = 200)]
     pub export_max_pages: u32,
+
+    /// 单文件 HTML 导出链接递归最大层数（根文档为第 0 层）；0 = 不限制
+    #[arg(long = "export-max-depth", default_value_t = 16)]
+    pub export_max_depth: u32,
 
     /// 关闭全文搜索页
     #[arg(long = "no-search")]
@@ -134,7 +138,8 @@ mod tests {
         assert_eq!(parse_size(" 20m ").unwrap(), 20 * 1024 * 1024);
         let cli = Cli::try_parse_from(["mdview", "--export-max-bytes", "8M"]).unwrap();
         assert_eq!(cli.export_max_bytes_value().unwrap(), 8 * 1024 * 1024);
-        assert_eq!(cli.export_max_pages, 50);
+        assert_eq!(cli.export_max_pages, 200);
+        assert_eq!(cli.export_max_depth, 16);
         assert!(
             Cli::try_parse_from(["mdview", "--export-max-bytes", "bad"])
                 .unwrap()
@@ -169,7 +174,8 @@ mod tests {
         assert_eq!(cli.port_tries, 10);
         assert_eq!(cli.max_preview, "20M");
         assert_eq!(cli.export_max_bytes, "50M");
-        assert_eq!(cli.export_max_pages, 50);
+        assert_eq!(cli.export_max_pages, 200);
+        assert_eq!(cli.export_max_depth, 16);
         assert!(cli.root.is_none());
         assert!(!cli.safe);
         assert!(!cli.no_search);

@@ -166,7 +166,8 @@ const PATH_SEGMENT_SET: &AsciiSet = &CONTROLS
 const CHUNKED_SOURCE_THRESHOLD: u64 = 256 * 1024;
 const SOURCE_CHUNK_LINES: usize = 500;
 const DEFAULT_EXPORT_MAX_BYTES: u64 = 50 * 1024 * 1024;
-const DEFAULT_EXPORT_MAX_PAGES: u32 = 50;
+const DEFAULT_EXPORT_MAX_PAGES: u32 = 200;
+const DEFAULT_EXPORT_MAX_DEPTH: u32 = 16;
 
 /// The standalone HTML preview runs in an opaque origin: scripts may execute,
 /// but they cannot read the mdview origin, local files or storage.
@@ -182,6 +183,7 @@ pub struct AppState {
     pub max_preview: u64,
     pub export_max_bytes: u64,
     pub export_max_pages: u32,
+    pub export_max_depth: u32,
     pub trust: TrustState,
     pub verbose: bool,
     /// Port of the read-only HTML origin used for untrusted HTML. `None` means
@@ -236,6 +238,7 @@ impl AppState {
             max_preview,
             export_max_bytes: DEFAULT_EXPORT_MAX_BYTES,
             export_max_pages: DEFAULT_EXPORT_MAX_PAGES,
+            export_max_depth: DEFAULT_EXPORT_MAX_DEPTH,
             trust,
             verbose: false,
             html_port: None,
@@ -251,9 +254,10 @@ impl AppState {
         self
     }
 
-    pub fn with_export_limits(mut self, max_bytes: u64, max_pages: u32) -> Self {
+    pub fn with_export_limits(mut self, max_bytes: u64, max_pages: u32, max_depth: u32) -> Self {
         self.export_max_bytes = max_bytes;
         self.export_max_pages = max_pages;
+        self.export_max_depth = max_depth;
         self
     }
 
@@ -570,7 +574,7 @@ pub async fn run(
 ) -> anyhow::Result<()> {
     let mut state = AppState::new(root, cli.safe, cli.no_search, max_preview, trust)
         .with_verbose(cli.verbose)
-        .with_export_limits(export_max_bytes, cli.export_max_pages);
+        .with_export_limits(export_max_bytes, cli.export_max_pages, cli.export_max_depth);
 
     let mut bound = None;
     let mut last_err = None;
@@ -982,6 +986,20 @@ async fn handle_file(
 
     let fetch = fetch_kind(headers, path);
     let explicit_download = query.get("download").map(|v| v == "1").unwrap_or(false);
+
+    if query.get("__mdview").is_some_and(|value| value == "export") {
+        if state.trust.trusted && !state.safe && info.kind == Kind::Markdown {
+            return render_page(state, path, rel, is_head).await;
+        }
+        return mode_error(
+            state,
+            mode,
+            StatusCode::NOT_FOUND,
+            "这个文件不存在，或已被移动",
+            is_head,
+        )
+        .await;
+    }
 
     // `--max-preview` limits documents, not the CSS/JS/images those documents
     // load. A 30 MB image inside a preview must still render, and a relative
@@ -3043,7 +3061,16 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
                 .class("export-action")
                 .aria("导出 HTML")
                 .data("export-max-bytes", state.export_max_bytes.to_string())
-                .data("export-max-pages", state.export_max_pages.to_string()),
+                .data("export-max-pages", state.export_max_pages.to_string())
+                .data("export-max-depth", state.export_max_depth.to_string())
+                .data(
+                    "export-follow-links",
+                    if state.trust.trusted && !state.safe {
+                        "1"
+                    } else {
+                        "0"
+                    },
+                ),
         )
         .topbar_title()
         .island()
@@ -4943,7 +4970,10 @@ mod tests {
         assert!(html.contains("id=\"export-pdf\""));
         assert!(html.contains("id=\"export-html\""));
         assert!(html.contains("data-export-max-bytes=\"52428800\""));
-        assert!(html.contains("data-export-max-pages=\"50\""));
+        assert!(html.contains("data-export-max-pages=\"200\""));
+        assert!(html.contains("data-export-max-depth=\"16\""));
+        assert!(html.contains("data-export-follow-links=\"1\""));
+        assert!(html.contains("class=\"markdown-body\""));
         assert!(html.contains("id=\"nav-toggle\""));
         assert!(html.contains("id=\"nav-panel\""));
         assert!(!html.contains("sidebar-toggle"));
@@ -4961,6 +4991,30 @@ mod tests {
         assert!(!html.contains(
             "data-islands=\"appearance nav search totop toc linetarget code media export\""
         ));
+    }
+
+    #[tokio::test]
+    async fn export_markdown_render_requires_trusted_root() {
+        let dir = fixture();
+        let trusted = app(state(dir.path(), false, 0, 0));
+        let (status, _, body) = call(trusted, Method::GET, "/a.md?__mdview=export").await;
+        assert_eq!(status, StatusCode::OK);
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("class=\"markdown-body\""), "{html}");
+
+        let untrusted = app(state_untrusted(dir.path(), false, 0, 0));
+        let (status, _, body) = call(untrusted, Method::GET, "/a.md?__mdview=export").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let html = String::from_utf8(body).unwrap();
+        assert!(!html.contains("class=\"markdown-body\""), "{html}");
+        assert!(
+            html.contains("data-export-follow-links=\"0\"")
+                || !html.contains("data-export-follow-links")
+        );
+
+        let safe = app(state(dir.path(), true, 0, 0));
+        let (status, _, _) = call(safe, Method::GET, "/a.md?__mdview=export").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

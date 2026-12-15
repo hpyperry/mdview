@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>内嵌 HTML 页</title>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/app.js"></script>
+<style>.local-rule { color: rgb(12, 88, 144); }</style>
+</head>
+<body>
+<h1 id="html-section">内嵌 HTML 页</h1>
+<p class="local-rule imported">HTML 原始文档</p>
+<p><img id="html-img" src="img/pixel.png" alt="html png" srcset="img/pixel.png 1x, img/vector.svg 2x"></p>
+<picture>
+  <source srcset="img/vector.svg 1x, img/pixel.png 2x">
+  <img id="html-picture" src="img/pixel.png" alt="html picture">
+</picture>
+<div class="hero">hero</div>
+<audio id="html-audio" controls src="media/tone.wav"></audio>
+<video id="html-video" controls src="media/clip.mp4"></video>
+<iframe id="html-frame" srcdoc="<p id='inside'>frame</p>"></iframe>
+<p>
+  <a id="html-to-a" href="a.md#section-a">到 A 文档锚点</a>
+  <a id="html-to-root" href="doc.md">回到根文档</a>
+  <a id="html-to-anchor" href="#html-section">页内锚点</a>
+  <a id="html-external" href="https://example.com/">外链</a>
+</p>
+</body>
+</html>
