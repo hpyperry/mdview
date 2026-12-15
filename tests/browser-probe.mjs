@@ -933,12 +933,18 @@ async function main() {
       URL.createObjectURL = originalCreate;
       if (!captured || !blob) return { ok: false, status: document.querySelector('.export-status')?.textContent };
       const text = await blob.text();
+      const css = (text.split('<style>')[1] || '').split('</style>')[0];
       return {
         ok: true,
         download: captured.download,
         doctype: text.startsWith('<!doctype html>'),
         body: text.includes('class="markdown-body"'),
         css: text.includes('.markdown-body'),
+        cssShell: ['.topbar {', '.toc-island {', '.dir-row {', '.nav-panel {', '.source-chunk {', '.minimap {', '.export-progress {']
+          .some((rule) => css.includes(rule)),
+        cssThemeOnly: !css.includes('[data-theme="dark"]') && !css.includes('[data-style="classic"]'),
+        cssVars: css.includes('--fg:'),
+        cssHighlight: css.includes('.hljs'),
         theme: (text.match(/data-theme="([^"]+)"/) || [])[1],
         shell: /<[a-z]+[^>]*class="[^"]*\bisland-head\b/.test(text) || /<header[^>]*class="topbar"/.test(text),
         script: /<script/i.test(text),
@@ -951,12 +957,50 @@ async function main() {
     check('导出 HTML 下载文件', htmlExport.ok === true && String(htmlExport.download).endsWith('.html'), JSON.stringify(htmlExport));
     check('导出 HTML 是完整文档', htmlExport.doctype === true && htmlExport.body === true, JSON.stringify(htmlExport));
     check('导出 HTML 内嵌样式', htmlExport.css === true, JSON.stringify(htmlExport));
+    check('导出 HTML 剪掉外壳样式', htmlExport.cssShell === false, JSON.stringify(htmlExport));
+    check('导出 HTML 只留当前主题色板', htmlExport.cssThemeOnly === true, JSON.stringify(htmlExport));
+    check('导出 HTML 保留主题变量', htmlExport.cssVars === true, JSON.stringify(htmlExport));
+    check('导出 HTML 保留代码高亮样式', htmlExport.cssHighlight === true, JSON.stringify(htmlExport));
     check('导出 HTML 只有正文', htmlExport.shell === false, JSON.stringify(htmlExport));
     check('导出 HTML 不含脚本', htmlExport.script === false, JSON.stringify(htmlExport));
     check('导出 HTML 内联图片', htmlExport.image === true, JSON.stringify(htmlExport));
     check('导出 HTML 保留代码块', htmlExport.code === true, JSON.stringify(htmlExport));
     check('导出 HTML 可直接滚动', htmlExport.scrollable === true, JSON.stringify(htmlExport));
     check('导出 HTML 跟随主题', htmlExport.theme === 'light', JSON.stringify(htmlExport));
+    await sleep(650);
+    const darkHtmlExport = await evaluate(`(async () => {
+      const originalTheme = document.documentElement.dataset.theme;
+      document.documentElement.dataset.theme = 'dark';
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let captured = null;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
+      document.getElementById('export-html').click();
+      const deadline = Date.now() + 5000;
+      while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      HTMLAnchorElement.prototype.click = originalClick;
+      URL.createObjectURL = originalCreate;
+      if (originalTheme === undefined) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = originalTheme;
+      if (!captured || !blob) return { ok: false };
+      const text = await blob.text();
+      const css = (text.split('<style>')[1] || '').split('</style>')[0];
+      return {
+        ok: true,
+        theme: (text.match(/data-theme="([^"]+)"/) || [])[1],
+        cssDark: css.includes('[data-theme="dark"]'),
+        cssLightOnly: !css.includes('html[data-theme="light"]'),
+        cssClassicOnly: !css.includes('html[data-style="classic"]'),
+        bodyDark: css.includes('--surface: #262628') || css.includes('--surface:#262628'),
+      };
+    })()`);
+    check('深色导出 HTML 跟随主题', darkHtmlExport.ok === true && darkHtmlExport.theme === 'dark', JSON.stringify(darkHtmlExport));
+    check('深色导出保留深色色板', darkHtmlExport.cssDark === true && darkHtmlExport.cssLightOnly === true, JSON.stringify(darkHtmlExport));
+    check('深色导出只留当前预设', darkHtmlExport.cssClassicOnly === true, JSON.stringify(darkHtmlExport));
+    check('深色导出不再保留浅色色板', darkHtmlExport.bodyDark === true, JSON.stringify(darkHtmlExport));
+    await sleep(650);
     const downloadDone = await evaluate(`(() => {
       const link = [...document.querySelectorAll('.island-actions a.action')].find((a) => a.href.includes('?download=1'));
       link.addEventListener('click', (event) => event.preventDefault(), { once: true });

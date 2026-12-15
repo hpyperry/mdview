@@ -55,6 +55,9 @@ cargo build --release
   图片宽高大于 500、下载/导出完成后图标变对勾、约 500ms 内禁用重复点击并在
   恢复后图标还原、导出过程与成功均无右侧状态文案，以及打印媒体下
   顶栏/页头隐藏、背景为白色、正文不限宽。
+- 导出 HTML 的 CSS 裁剪复测见
+  [`tests/fixtures/export-html-css-prune/README.md`](../export-html-css-prune/README.md)
+  与 [`browser-report-2026-12-15-export-html-css-prune.md`](../../../docs/testing/reports/browser-report-2026-12-15-export-html-css-prune.md)。
 - `cargo test`：文档页 `data-islands` 含 `export` 且渲染两个按钮；`?raw=1` 源码页两者都不出现。
 - 人工视觉：PNG 内容完整性、深色主题导出、PDF 分页与页边距。
 

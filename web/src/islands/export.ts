@@ -58,8 +58,118 @@ function paletteFor(theme: 'light' | 'dark'): string {
   return vars.length > 0 ? `${vars.join(';')};` : '';
 }
 
-/// 导出 HTML 用的样式：跳过 `@media print`，避免页面打印规则把深色导出改成白底。
-function collectExportCss(): string {
+type ExportTheme = 'light' | 'dark';
+type ExportStyle = 'xcode' | 'classic';
+
+interface CssFilter {
+  root: HTMLElement;
+  theme: ExportTheme;
+  style: ExportStyle;
+}
+
+const DYNAMIC_PSEUDO =
+  /:(hover|focus-visible|focus-within|focus|active|visited|target|checked|disabled|enabled|indeterminate|valid|invalid|required|optional|read-only|read-write|placeholder-shown|autofill|link|any-link|default|fullscreen|user-invalid|user-valid)(?![-\w])(?:\([^)]*\))?/gi;
+const PSEUDO_ELEMENT =
+  /::[\w-]+(?:\([^)]*\))?|:(before|after|first-line|first-letter)\b/gi;
+
+/// 选择器可能带顶层逗号，但 :is()/:not() 内部也会出现逗号。
+function splitSelectorList(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let quote = '';
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const ch = text[index];
+    if (quote) {
+      if (ch === quote && text[index - 1] !== '\\') quote = '';
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    else if (ch === ',' && depth === 0) {
+      parts.push(text.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  parts.push(text.slice(start).trim());
+  return parts.filter(Boolean);
+}
+
+/// 只命中 html/body/:root 本身的选择器（不含后代/子元素组合）。
+function isRootSelector(selector: string): boolean {
+  const text = selector.trim();
+  if (!/^(?::root|html|body)(?=$|[.#[:])/.test(text)) return false;
+  let depth = 0;
+  let quote = '';
+  for (let index = 0; index < text.length; index += 1) {
+    const ch = text[index];
+    if (quote) {
+      if (ch === quote && text[index - 1] !== '\\') quote = '';
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    else if (depth === 0 && (/\s/.test(ch) || ch === '>' || ch === '+' || ch === '~')) return false;
+  }
+  return true;
+}
+
+function rootSelectorAllowed(selector: string, filter: CssFilter): boolean {
+  const base = selector.replace(/:not\([^)]*\)/g, '');
+  const style = /\[data-style=["']?([\w-]+)/.exec(base);
+  if (style && style[1] !== filter.style) return false;
+  const theme = /\[data-theme=["']?([\w-]+)/.exec(base);
+  if (theme && theme[1] !== filter.theme) return false;
+  return true;
+}
+
+function selectorMatches(selector: string, root: HTMLElement): boolean {
+  const cleaned = selector.replace(PSEUDO_ELEMENT, '').replace(DYNAMIC_PSEUDO, '').trim();
+  if (!cleaned) return false;
+  try {
+    return root.matches(cleaned) || root.querySelector(cleaned) !== null;
+  } catch {
+    // 旧内核不认识的选择器保留下来，交给浏览器自己忽略。
+    return true;
+  }
+}
+
+function keepExportRule(selectorText: string, filter: CssFilter): boolean {
+  return splitSelectorList(selectorText).some((selector) => {
+    if (isRootSelector(selector)) return rootSelectorAllowed(selector, filter);
+    return selectorMatches(selector, filter.root);
+  });
+}
+
+/// 导出 HTML 用的样式：跳过 `@media print`，并按导出正文与当前主题裁剪规则。
+function collectExportCss(filter: CssFilter): string {
+  const collect = (rules: CSSRuleList): string[] => {
+    const parts: string[] = [];
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSMediaRule) {
+        const media = rule.media.mediaText;
+        if (/print/i.test(media)) continue;
+        if (/prefers-color-scheme:\s*dark/i.test(media) && filter.theme !== 'dark') continue;
+        const inner = collect(rule.cssRules);
+        if (inner.length > 0) parts.push(`@media ${media} {\n${inner.join('\n')}\n}`);
+        continue;
+      }
+      if (rule instanceof CSSSupportsRule) {
+        const inner = collect(rule.cssRules);
+        if (inner.length > 0) parts.push(`@supports ${rule.conditionText} {\n${inner.join('\n')}\n}`);
+        continue;
+      }
+      if (rule instanceof CSSStyleRule) {
+        if (keepExportRule(rule.selectorText, filter)) parts.push(rule.cssText);
+        continue;
+      }
+      if (rule.cssText) parts.push(rule.cssText);
+    }
+    return parts;
+  };
+
   const parts: string[] = [];
   for (const sheet of Array.from(document.styleSheets)) {
     let rules: CSSRuleList;
@@ -68,10 +178,7 @@ function collectExportCss(): string {
     } catch {
       continue;
     }
-    for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSMediaRule && /print/i.test(rule.media.mediaText)) continue;
-      parts.push(rule.cssText);
-    }
+    parts.push(...collect(rules));
   }
   return parts.join('\n');
 }
@@ -133,6 +240,11 @@ async function buildStandaloneHtml(article: HTMLElement, title: string): Promise
     }
   });
 
+  const scope = document.createElement('div');
+  scope.className = 'doc-prose';
+  scope.appendChild(clone);
+  const css = collectExportCss({ root: scope, theme, style });
+
   const extra = `
 html, body { height: auto; overflow: visible; }
 html { background: var(--surface); }
@@ -147,8 +259,8 @@ body > .doc-prose { padding: 0 16px 48px; }
 
   return `<!doctype html><html lang="zh-CN" data-style="${style}" data-theme="${theme}">` +
     `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
-    `<title>${escapeHtml(title)}</title><style>${collectExportCss()}\n${extra}</style></head>` +
-    `<body><div class="doc-prose">${clone.outerHTML}</div></body></html>`;
+    `<title>${escapeHtml(title)}</title><style>${css}\n${extra}</style></head>` +
+    `<body>${scope.outerHTML}</body></html>`;
 }
 
 function escapeHtml(value: string): string {
