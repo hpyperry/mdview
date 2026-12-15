@@ -983,6 +983,20 @@ async fn handle_file(
     let fetch = fetch_kind(headers, path);
     let explicit_download = query.get("download").map(|v| v == "1").unwrap_or(false);
 
+    if query.get("__mdview").is_some_and(|value| value == "export") {
+        if state.trust.trusted && !state.safe && info.kind == Kind::Markdown {
+            return render_page(state, path, rel, is_head).await;
+        }
+        return mode_error(
+            state,
+            mode,
+            StatusCode::NOT_FOUND,
+            "这个文件不存在，或已被移动",
+            is_head,
+        )
+        .await;
+    }
+
     // `--max-preview` limits documents, not the CSS/JS/images those documents
     // load. A 30 MB image inside a preview must still render, and a relative
     // stylesheet must arrive as CSS even if it is large.
@@ -3043,7 +3057,15 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
                 .class("export-action")
                 .aria("导出 HTML")
                 .data("export-max-bytes", state.export_max_bytes.to_string())
-                .data("export-max-pages", state.export_max_pages.to_string()),
+                .data("export-max-pages", state.export_max_pages.to_string())
+                .data(
+                    "export-follow-links",
+                    if state.trust.trusted && !state.safe {
+                        "1"
+                    } else {
+                        "0"
+                    },
+                ),
         )
         .topbar_title()
         .island()
@@ -4944,6 +4966,8 @@ mod tests {
         assert!(html.contains("id=\"export-html\""));
         assert!(html.contains("data-export-max-bytes=\"52428800\""));
         assert!(html.contains("data-export-max-pages=\"50\""));
+        assert!(html.contains("data-export-follow-links=\"1\""));
+        assert!(html.contains("class=\"markdown-body\""));
         assert!(html.contains("id=\"nav-toggle\""));
         assert!(html.contains("id=\"nav-panel\""));
         assert!(!html.contains("sidebar-toggle"));
@@ -4961,6 +4985,30 @@ mod tests {
         assert!(!html.contains(
             "data-islands=\"appearance nav search totop toc linetarget code media export\""
         ));
+    }
+
+    #[tokio::test]
+    async fn export_markdown_render_requires_trusted_root() {
+        let dir = fixture();
+        let trusted = app(state(dir.path(), false, 0, 0));
+        let (status, _, body) = call(trusted, Method::GET, "/a.md?__mdview=export").await;
+        assert_eq!(status, StatusCode::OK);
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("class=\"markdown-body\""), "{html}");
+
+        let untrusted = app(state_untrusted(dir.path(), false, 0, 0));
+        let (status, _, body) = call(untrusted, Method::GET, "/a.md?__mdview=export").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let html = String::from_utf8(body).unwrap();
+        assert!(!html.contains("class=\"markdown-body\""), "{html}");
+        assert!(
+            html.contains("data-export-follow-links=\"0\"")
+                || !html.contains("data-export-follow-links")
+        );
+
+        let safe = app(state(dir.path(), true, 0, 0));
+        let (status, _, _) = call(safe, Method::GET, "/a.md?__mdview=export").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

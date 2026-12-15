@@ -1,4 +1,5 @@
 import { showToast } from '../utils';
+import { highlightInWorker } from '../worker-highlight';
 
 const MAX_SIDE = 16000;
 const MAX_AREA = 120_000_000;
@@ -10,14 +11,18 @@ const EXPORT_FETCH_TIMEOUT_MS = 3000;
 interface ExportBudget {
   limit: number;
   used: number;
+  onExceeded?: () => void;
 }
 
-function createExportBudget(limit: number): ExportBudget {
-  return { limit, used: 0 };
+function createExportBudget(limit: number, onExceeded?: () => void): ExportBudget {
+  return { limit, used: 0, onExceeded };
 }
 
 function reserveExportBytes(budget: ExportBudget, bytes: number): boolean {
-  if (budget.limit > 0 && budget.used + bytes > budget.limit) return false;
+  if (budget.limit > 0 && budget.used + bytes > budget.limit) {
+    budget.onExceeded?.();
+    return false;
+  }
   budget.used += Math.max(0, bytes);
   return true;
 }
@@ -31,6 +36,13 @@ function readExportMaxBytes(button: HTMLButtonElement | null): number {
   if (raw === undefined || raw.trim() === '') return DEFAULT_EXPORT_MAX_BYTES;
   const value = Number(raw);
   return Number.isFinite(value) && value >= 0 ? Math.floor(value) : DEFAULT_EXPORT_MAX_BYTES;
+}
+
+function readExportMaxPages(button: HTMLButtonElement | null): number {
+  const raw = button?.dataset.exportMaxPages;
+  if (raw === undefined || raw.trim() === '') return 50;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : 50;
 }
 
 const IMAGE_EXTENSION_MIME: Record<string, string> = {
@@ -182,7 +194,7 @@ async function rewriteSrcset(value: string, base: string, budget: ExportBudget):
   return rewritten.join(', ');
 }
 
-async function embedImages(root: HTMLElement, base: string, budget: ExportBudget): Promise<void> {
+async function embedImages(root: ParentNode, base: string, budget: ExportBudget): Promise<void> {
   const nodes = Array.from(root.querySelectorAll<HTMLElement>('img[src], img[srcset], picture source[srcset]'));
   for (const node of nodes) {
     const src = node.getAttribute('src');
@@ -445,7 +457,7 @@ const EXPORT_COPY_SCRIPT = `<script>(function () {
   document.addEventListener('click', function (event) {
     var target = event.target;
     var button = target && target.closest ? target.closest('.copy-btn') : null;
-    if (!button) return;
+    if (!button || !button.closest('[data-mdview-markdown]')) return;
     var block = button.closest('.code-block');
     var code = block ? block.querySelector('pre > code') : null;
     if (!code) return;
@@ -503,30 +515,723 @@ function resolvedTheme(): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-async function buildStandaloneHtml(article: HTMLElement, title: string, maxBytes: number): Promise<string> {
-  const clone = article.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll('.media-viewer, .totop').forEach((node) => node.remove());
-  prepareCodeBlocks(clone);
+const EXPORT_NAVIGATION_SCRIPT = `(function () {
+  document.documentElement.classList.remove('no-export-js');
+  var PAGES = {};
+  for (var p = 0; p < __MDVIEW_PAGES_LIST.length; p += 1) {
+    PAGES[String(__MDVIEW_PAGES_LIST[p].id)] = __MDVIEW_PAGES_LIST[p];
+  }
+  var currentPage = 1;
+  var currentKind = 'markdown';
+  function copyAttributes(target, source) {
+    while (target.attributes.length) target.removeAttribute(target.attributes[0].name);
+    for (var i = 0; i < source.length; i += 1) {
+      var attr = source[i];
+      var name = attr.name !== undefined ? attr.name : attr[0];
+      var value = attr.value !== undefined ? attr.value : attr[1];
+      target.setAttribute(name, value);
+    }
+  }
+  function attrPairs(element) {
+    var pairs = [];
+    for (var i = 0; i < element.attributes.length; i += 1) {
+      pairs.push([element.attributes[i].name, element.attributes[i].value]);
+    }
+    return pairs;
+  }
+  function cloneAttributes(target, sourceElement) {
+    while (target.attributes.length) target.removeAttribute(target.attributes[0].name);
+    for (var i = 0; i < sourceElement.attributes.length; i += 1) {
+      target.setAttribute(sourceElement.attributes[i].name, sourceElement.attributes[i].value);
+    }
+  }
+  var initialHtmlAttrs = attrPairs(document.documentElement);
+  var initialBodyAttrs = attrPairs(document.body);
+  var initialHeadNodes = [];
+  for (var h = 0; h < document.head.childNodes.length; h += 1) {
+    initialHeadNodes.push(document.head.childNodes[h].cloneNode(true));
+  }
+  function mountNode(parent, source) {
+    if (source.nodeType === 3 || source.nodeType === 8) {
+      parent.appendChild(source.cloneNode(false));
+      return;
+    }
+    if (source.nodeType !== 1) return;
+    var tag = source.tagName.toUpperCase();
+    if (tag === 'SCRIPT') {
+      var script = document.createElement('script');
+      for (var a = 0; a < source.attributes.length; a += 1) {
+        script.setAttribute(source.attributes[a].name, source.attributes[a].value);
+      }
+      script.textContent = source.textContent || '';
+      parent.appendChild(script);
+      return;
+    }
+    if (tag === 'TEMPLATE') {
+      parent.appendChild(source.cloneNode(true));
+      return;
+    }
+    var clone = source.cloneNode(false);
+    parent.appendChild(clone);
+    var children = source.childNodes;
+    for (var c = 0; c < children.length; c += 1) mountNode(clone, children[c]);
+  }
+  function mountChildren(parent, nodes) {
+    for (var i = 0; i < nodes.length; i += 1) mountNode(parent, nodes[i]);
+  }
+  function scrollToAnchor(anchor) {
+    if (!anchor) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    var target = document.getElementById(anchor);
+    if (!target) {
+      try { target = document.getElementById(decodeURIComponent(anchor)); } catch (error) { target = null; }
+    }
+    if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+  function parseRoute(hash) {
+    var raw = hash || '';
+    if (raw.charAt(0) === '#') raw = raw.slice(1);
+    if (!raw || raw.charAt(0) !== 'p') return null;
+    var rest = raw.slice(1);
+    var dash = rest.indexOf('-');
+    var digits = dash >= 0 ? rest.slice(0, dash) : rest;
+    if (!digits) return null;
+    for (var i = 0; i < digits.length; i += 1) {
+      var code = digits.charCodeAt(i);
+      if (code < 48 || code > 57) return null;
+    }
+    var anchor = dash >= 0 ? rest.slice(dash + 1) : '';
+    if (anchor) {
+      try { anchor = decodeURIComponent(anchor); } catch (error) {}
+    }
+    return { id: Number(digits), anchor: anchor };
+  }
+  function showMarkdown(page, anchor) {
+    copyAttributes(document.documentElement, initialHtmlAttrs);
+    copyAttributes(document.body, initialBodyAttrs);
+    document.head.textContent = '';
+    document.body.textContent = '';
+    for (var i = 0; i < initialHeadNodes.length; i += 1) {
+      document.head.appendChild(initialHeadNodes[i].cloneNode(true));
+    }
+    document.documentElement.classList.remove('no-export-js');
+    var wrapper = document.createElement('div');
+    wrapper.className = 'doc-prose';
+    wrapper.setAttribute('data-mdview-markdown', '1');
+    var parsed = new DOMParser().parseFromString(page.html, 'text/html');
+    mountChildren(wrapper, parsed.body.childNodes);
+    document.body.appendChild(wrapper);
+    currentPage = page.id;
+    currentKind = 'markdown';
+    try { document.dispatchEvent(new Event('DOMContentLoaded')); } catch (error) {}
+    scrollToAnchor(anchor);
+  }
+  function showHtml(page, anchor) {
+    var parsed = new DOMParser().parseFromString(page.html, 'text/html');
+    cloneAttributes(document.documentElement, parsed.documentElement);
+    document.head.textContent = '';
+    document.body.textContent = '';
+    cloneAttributes(document.body, parsed.body);
+    mountChildren(document.head, parsed.head.childNodes);
+    mountChildren(document.body, parsed.body.childNodes);
+    currentPage = page.id;
+    currentKind = 'html';
+    try {
+      document.dispatchEvent(new Event('DOMContentLoaded'));
+      var loadEvent = document.createEvent('Event');
+      loadEvent.initEvent('load', false, false);
+      window.dispatchEvent(loadEvent);
+    } catch (error) {}
+    scrollToAnchor(anchor);
+  }
+  function renderPage(id, anchor) {
+    var page = PAGES[String(id)];
+    if (!page) return false;
+    if (currentPage === id && currentKind === page.kind) {
+      scrollToAnchor(anchor);
+      return true;
+    }
+    if (page.kind === 'html') showHtml(page, anchor);
+    else showMarkdown(page, anchor);
+    return true;
+  }
+  function syncFromHash() {
+    var route = parseRoute(window.location.hash);
+    if (route) renderPage(route.id, route.anchor);
+  }
+  window.addEventListener('hashchange', syncFromHash);
+  var initialRoute = parseRoute(window.location.hash);
+  if (initialRoute) {
+    if (initialRoute.id === 1) {
+      currentPage = 1;
+      currentKind = 'markdown';
+      scrollToAnchor(initialRoute.anchor);
+    } else {
+      renderPage(initialRoute.id, initialRoute.anchor);
+    }
+  }
+})();`;
 
+function exportRuntimeScript(pages: unknown[]): string {
+  const json = JSON.stringify(pages)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  const copyBody = EXPORT_COPY_SCRIPT.replace(/^<script>/, '').replace(/<\/script>$/, '');
+  return `<script>var __MDVIEW_PAGES_LIST = ${json};\n${EXPORT_NAVIGATION_SCRIPT}\n${copyBody}</script>`;
+}
+
+interface BuildResult {
+  html: string;
+  warning: boolean;
+}
+
+type ExportDocKind = 'markdown' | 'html';
+
+interface ExportDoc {
+  id: number;
+  key: string;
+  kind: ExportDocKind;
+  base: string;
+  markdown?: HTMLElement;
+  htmlDoc?: Document;
+}
+
+interface ParsedDocLink {
+  kind: 'keep' | 'anchor' | 'doc' | 'url';
+  url?: string;
+  key?: string;
+  docKind?: ExportDocKind;
+  fragment?: string;
+}
+
+function normalizeDocKey(pathname: string): string {
+  let decoded = pathname;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    // keep raw when percent-encoding is malformed
+  }
+  return decoded.startsWith('/') ? decoded : `/${decoded}`;
+}
+
+function docKindFromPath(pathname: string): ExportDocKind | null {
+  let decoded = pathname;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    // keep raw
+  }
+  const match = /\.([a-z0-9]+)$/i.exec(decoded);
+  if (!match) return null;
+  const ext = match[1].toLowerCase();
+  if (ext === 'md' || ext === 'markdown') return 'markdown';
+  if (ext === 'html' || ext === 'htm') return 'html';
+  return null;
+}
+
+function isInternalDocQuery(url: URL): boolean {
+  return ['raw', 'download', 'view', 'open', '__mdview'].some((key) => url.searchParams.has(key));
+}
+
+function parseDocLink(rawHref: string, docBase: string): ParsedDocLink {
+  const trimmed = rawHref.trim();
+  if (!trimmed) return { kind: 'keep' };
+  if (trimmed.startsWith('#')) return { kind: 'anchor', fragment: trimmed.slice(1) };
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:/i.test(trimmed)) return { kind: 'keep' };
+  let url: URL;
+  try {
+    url = new URL(trimmed, docBase);
+  } catch {
+    return { kind: 'keep' };
+  }
+  if (url.origin !== window.location.origin) return { kind: 'url', url: url.href };
+  if (isInternalDocQuery(url)) return { kind: 'url', url: url.href };
+  const docKind = docKindFromPath(url.pathname);
+  if (!docKind) return { kind: 'url', url: url.href };
+  return {
+    kind: 'doc',
+    url: url.href,
+    key: normalizeDocKey(url.pathname),
+    docKind,
+    fragment: url.hash ? url.hash.slice(1) : '',
+  };
+}
+
+function pageHash(pageId: number, fragment = ''): string {
+  if (!fragment) return `#p${pageId}`;
+  let anchor = fragment;
+  try {
+    anchor = decodeURIComponent(fragment);
+  } catch {
+    // keep raw
+  }
+  return `#p${pageId}-${encodeURIComponent(anchor)}`;
+}
+
+function collectDocLinks(root: ParentNode, docBase: string): Array<{ key: string; kind: ExportDocKind; url: string; base: string }> {
+  const found: Array<{ key: string; kind: ExportDocKind; url: string; base: string }> = [];
+  const seen = new Set<string>();
+  for (const anchor of Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href]'))) {
+    const raw = anchor.getAttribute('href');
+    if (!raw) continue;
+    const parsed = parseDocLink(raw, docBase);
+    if (parsed.kind !== 'doc' || !parsed.key || !parsed.docKind || !parsed.url) continue;
+    if (seen.has(parsed.key)) continue;
+    seen.add(parsed.key);
+    const fetchUrl = new URL(parsed.url);
+    fetchUrl.hash = '';
+    found.push({ key: parsed.key, kind: parsed.docKind, url: fetchUrl.href, base: fetchUrl.href });
+  }
+  return found;
+}
+
+function rewriteDocLinks(root: ParentNode, docBase: string, currentId: number, pageIds: Map<string, number>): void {
+  for (const anchor of Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href]'))) {
+    const raw = anchor.getAttribute('href');
+    if (raw === null) continue;
+    const parsed = parseDocLink(raw, docBase);
+    if (parsed.kind === 'anchor') {
+      anchor.setAttribute('href', pageHash(currentId, parsed.fragment || ''));
+    } else if (parsed.kind === 'doc' && parsed.key) {
+      const targetId = pageIds.get(parsed.key);
+      if (targetId !== undefined) anchor.setAttribute('href', pageHash(targetId, parsed.fragment || ''));
+      else if (parsed.url) anchor.setAttribute('href', parsed.url);
+    } else if (parsed.kind === 'url' && parsed.url) {
+      anchor.setAttribute('href', parsed.url);
+    }
+  }
+}
+
+async function fetchWithTimeout(url: string): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), EXPORT_FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, { credentials: 'same-origin', signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+const RESOURCE_EXTENSION_MIME: Record<string, string> = {
+  ...IMAGE_EXTENSION_MIME,
+  js: 'text/javascript',
+  mjs: 'text/javascript',
+  css: 'text/css',
+  json: 'application/json',
+  woff: 'font/woff',
+  woff2: 'font/woff2',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+  eot: 'application/vnd.ms-fontobject',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mp3: 'audio/mpeg',
+  ogg: 'audio/ogg',
+  wav: 'audio/wav',
+};
+
+function normalizeResourceMime(value: string | null | undefined): string {
+  if (!value) return '';
+  const mime = value.split(';')[0].trim().toLowerCase();
+  return /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(mime) ? mime : '';
+}
+
+function resourceMimeFromUrl(url: string): string {
+  try {
+    const match = /\.([a-z0-9]+)$/i.exec(new URL(url).pathname);
+    return match ? RESOURCE_EXTENSION_MIME[match[1].toLowerCase()] || '' : '';
+  } catch {
+    return '';
+  }
+}
+
+async function fetchResourceAsDataUri(url: string, budget: ExportBudget, fallbackMime = ''): Promise<string | null> {
+  try {
+    const response = await fetchWithTimeout(url);
+    if (!response.ok) return null;
+    const rawBlob = await response.blob();
+    const mime = normalizeResourceMime(rawBlob.type) || resourceMimeFromUrl(url) || fallbackMime;
+    if (!mime) return null;
+    const prefix = `data:${mime};base64,`;
+    const estimate = prefix.length + Math.ceil(rawBlob.size / 3) * 4;
+    if (!reserveExportBytes(budget, estimate)) return null;
+    try {
+      const typed = rawBlob.type === mime
+        ? rawBlob
+        : new Blob([await rawBlob.arrayBuffer()], { type: mime });
+      const dataUrl = await blobToDataUrl(typed);
+      if (!dataUrl.startsWith(prefix)) throw new Error('unexpected data uri');
+      if (dataUrl.length > estimate) {
+        if (!reserveExportBytes(budget, dataUrl.length - estimate)) {
+          releaseExportBytes(budget, estimate);
+          return null;
+        }
+      } else if (dataUrl.length < estimate) {
+        releaseExportBytes(budget, estimate - dataUrl.length);
+      }
+      return dataUrl;
+    } catch {
+      releaseExportBytes(budget, estimate);
+      return null;
+    }
+  } catch {
+    return null;
+  }
+}
+
+function resolveHttpUrl(raw: string, base: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith('#') || /^data:/i.test(trimmed)) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:/i.test(trimmed)) return null;
+  try {
+    return new URL(trimmed, base).href;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchStylesheetText(url: string): Promise<string | null> {
+  try {
+    const response = await fetchWithTimeout(url);
+    if (!response.ok) return null;
+    return await response.text();
+  } catch {
+    return null;
+  }
+}
+
+async function rewriteCssText(
+  cssText: string,
+  cssUrl: string,
+  budget: ExportBudget,
+  stack: Set<string>,
+): Promise<string> {
+  let result = '';
+  let lastIndex = 0;
+  const importRegex = /@import\s+(?:url\(\s*)?(["']?)([^"')\s;]+)\1\s*\)?([^;]*);/gi;
+  const imports: Array<{ index: number; end: number; target: string; media: string }> = [];
+  let match: RegExpExecArray | null;
+  while ((match = importRegex.exec(cssText)) !== null) {
+    imports.push({
+      index: match.index,
+      end: match.index + match[0].length,
+      target: match[2],
+      media: match[3].trim(),
+    });
+  }
+  for (const item of imports) {
+    result += cssText.slice(lastIndex, item.index);
+    const absolute = resolveHttpUrl(item.target, cssUrl);
+    if (!absolute) {
+      result += cssText.slice(item.index, item.end);
+    } else if (stack.has(absolute)) {
+      result += `@import url("${absolute}")${item.media ? ` ${item.media}` : ''};`;
+    } else {
+      const imported = await fetchStylesheetText(absolute);
+      if (imported === null) {
+        result += `@import url("${absolute}")${item.media ? ` ${item.media}` : ''};`;
+      } else {
+        stack.add(absolute);
+        const rewritten = await rewriteCssText(imported, absolute, budget, stack);
+        stack.delete(absolute);
+        const before = budget.used;
+        if (reserveExportBytes(budget, new TextEncoder().encode(rewritten).length)) {
+          result += item.media ? `@media ${item.media} {\n${rewritten}\n}` : rewritten;
+        } else {
+          budget.used = before;
+          result += `@import url("${absolute}")${item.media ? ` ${item.media}` : ''};`;
+        }
+      }
+    }
+    lastIndex = item.end;
+  }
+  result += cssText.slice(lastIndex);
+
+  let output = '';
+  let cursor = 0;
+  const urlRegex = /url\(\s*(["']?)([^"')]+)\1\s*\)/gi;
+  const urls: Array<{ index: number; end: number; target: string }> = [];
+  while ((match = urlRegex.exec(result)) !== null) {
+    urls.push({ index: match.index, end: match.index + match[0].length, target: match[2].trim() });
+  }
+  for (const item of urls) {
+    output += result.slice(cursor, item.index);
+    const target = item.target;
+    if (/^(?:data:|#|about:|blob:)/i.test(target)) {
+      output += result.slice(item.index, item.end);
+    } else {
+      const absolute = resolveHttpUrl(target, cssUrl);
+      if (!absolute) {
+        output += result.slice(item.index, item.end);
+      } else {
+        const embedded = await fetchResourceAsDataUri(absolute, budget);
+        output += `url("${embedded ?? absolute}")`;
+      }
+    }
+    cursor = item.end;
+  }
+  output += result.slice(cursor);
+  return output;
+}
+
+async function embedStylesheets(doc: Document, base: string, budget: ExportBudget): Promise<void> {
+  const links = Array.from(doc.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"][href]'));
+  for (const link of links) {
+    const raw = link.getAttribute('href') || '';
+    const absolute = resolveHttpUrl(raw, base);
+    if (!absolute) continue;
+    const text = await fetchStylesheetText(absolute);
+    if (text === null) {
+      link.setAttribute('href', absolute);
+      continue;
+    }
+    const before = budget.used;
+    const rewritten = await rewriteCssText(text, absolute, budget, new Set<string>([absolute]));
+    if (!reserveExportBytes(budget, new TextEncoder().encode(rewritten).length)) {
+      budget.used = before;
+      link.setAttribute('href', absolute);
+      continue;
+    }
+    const style = doc.createElement('style');
+    for (const attr of Array.from(link.attributes)) {
+      const name = attr.name.toLowerCase();
+      if (name === 'href' || name === 'rel' || name === 'integrity' || name === 'crossorigin') continue;
+      style.setAttribute(attr.name, attr.value);
+    }
+    style.textContent = rewritten;
+    link.replaceWith(style);
+  }
+}
+
+async function embedScripts(doc: Document, base: string, budget: ExportBudget): Promise<void> {
+  const scripts = Array.from(doc.querySelectorAll<HTMLScriptElement>('script[src]'));
+  for (const script of scripts) {
+    const raw = script.getAttribute('src') || '';
+    const absolute = resolveHttpUrl(raw, base);
+    if (!absolute) continue;
+    const type = (script.getAttribute('type') || '').toLowerCase();
+    if (type === 'module' || (type && !/^(?:text|application)\/(?:javascript|ecmascript|x-javascript)$/.test(type))) {
+      script.setAttribute('src', absolute);
+      continue;
+    }
+    try {
+      const response = await fetchWithTimeout(absolute);
+      if (!response.ok) {
+        script.setAttribute('src', absolute);
+        continue;
+      }
+      const code = await response.text();
+      const before = budget.used;
+      if (!reserveExportBytes(budget, new TextEncoder().encode(code).length)) {
+        budget.used = before;
+        script.setAttribute('src', absolute);
+        continue;
+      }
+      script.removeAttribute('src');
+      script.removeAttribute('integrity');
+      script.removeAttribute('crossorigin');
+      script.textContent = code;
+    } catch {
+      script.setAttribute('src', absolute);
+    }
+  }
+}
+
+function absolutizeAttributes(root: ParentNode, base: string, selectors: string[]): void {
+  for (const selector of selectors) {
+    for (const element of Array.from(root.querySelectorAll<HTMLElement>(selector))) {
+      for (const name of ['src', 'href', 'data', 'poster']) {
+        const raw = element.getAttribute(name);
+        if (raw === null) continue;
+        const absolute = resolveHttpUrl(raw, base);
+        if (absolute) element.setAttribute(name, absolute);
+      }
+    }
+  }
+}
+
+async function rewriteStyleAttributes(root: ParentNode, base: string, budget: ExportBudget): Promise<void> {
+  for (const element of Array.from(root.querySelectorAll<HTMLElement>('[style*="url("]'))) {
+    const style = element.getAttribute('style');
+    if (!style) continue;
+    element.setAttribute('style', await rewriteCssText(style, base, budget, new Set()));
+  }
+}
+
+async function highlightMarkdownCode(root: HTMLElement): Promise<void> {
+  const codes = Array.from(root.querySelectorAll<HTMLElement>('pre > code'));
+  for (const code of codes) {
+    const match = (code.className || '').match(/(?:^|\s)language-([\w-]+)/);
+    if (!match) continue;
+    if (!code.classList.contains('hljs')) {
+      for (const lineSpan of Array.from(code.querySelectorAll('span.src-line'))) lineSpan.remove();
+    }
+    const text = code.textContent || '';
+    if (text.length > 256 * 1024) {
+      code.dataset.highlightSkipped = '1';
+      continue;
+    }
+    if (code.classList.contains('hljs')) continue;
+    const html = await highlightInWorker(text, match[1], 3000).catch(() => null);
+    if (html) {
+      code.innerHTML = html;
+      code.classList.add('hljs');
+    } else {
+      code.dataset.highlightSkipped = '1';
+    }
+  }
+}
+
+function hasMediaElements(root: ParentNode): boolean {
+  return root.querySelector('audio, video') !== null;
+}
+
+function serializeHtmlDocument(doc: Document): string {
+  const doctype = doc.doctype ? `<!doctype ${doc.doctype.name}>` : '';
+  return `${doctype}${doc.documentElement.outerHTML}`;
+}
+
+async function fetchLinkedDoc(
+  link: { key: string; kind: ExportDocKind; url: string; base: string },
+  budget: ExportBudget,
+): Promise<{ markdown?: HTMLElement; htmlDoc?: Document; base: string } | null> {
+  try {
+    const requestUrl = new URL(link.url);
+    if (link.kind === 'markdown' && !requestUrl.searchParams.has('__mdview')) {
+      requestUrl.searchParams.set('__mdview', 'export');
+    }
+    const response = await fetchWithTimeout(requestUrl.href);
+    if (!response.ok) return null;
+    const text = await response.text();
+    const parsed = new DOMParser().parseFromString(text, 'text/html');
+    if (link.kind === 'markdown') {
+      const article = parsed.querySelector('.markdown-body');
+      if (!article) return null;
+      const clone = article.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('.media-viewer, .totop').forEach((node) => node.remove());
+      if (!reserveExportBytes(budget, new TextEncoder().encode(clone.outerHTML).length)) return null;
+      return { markdown: clone, base: link.base };
+    }
+    if (!reserveExportBytes(budget, new TextEncoder().encode(text).length)) return null;
+    return { htmlDoc: parsed, base: link.base };
+  } catch {
+    return null;
+  }
+}
+
+async function buildStandaloneHtml(
+  article: HTMLElement,
+  title: string,
+  maxBytes: number,
+  maxPages: number,
+  followLinks: boolean,
+): Promise<BuildResult> {
+  let warning = false;
+  const markWarning = (): void => {
+    warning = true;
+  };
+  const budget = createExportBudget(maxBytes, markWarning);
   const theme = resolvedTheme();
   const style = document.documentElement.dataset.style === 'classic' ? 'classic' : 'xcode';
   const base = window.location.origin + window.location.pathname;
-  const budget = createExportBudget(maxBytes);
-  await embedImages(clone, base, budget);
-  clone.querySelectorAll('a[href]').forEach((node) => {
-    const href = node.getAttribute('href') || '';
-    if (!href || href.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(href)) return;
-    try {
-      node.setAttribute('href', new URL(href, base).href);
-    } catch {
-      // 保留原值，最多是打开不了的相对链接。
+  const rootKey = normalizeDocKey(new URL(base).pathname);
+  const rootClone = article.cloneNode(true) as HTMLElement;
+  rootClone.querySelectorAll('.media-viewer, .totop').forEach((node) => node.remove());
+  const pages: ExportDoc[] = [{
+    id: 1,
+    key: rootKey,
+    kind: 'markdown',
+    base,
+    markdown: rootClone,
+  }];
+  const pageIds = new Map<string, number>([[rootKey, 1]]);
+  const skipped = new Set<string>();
+  const queue: ExportDoc[] = [pages[0]];
+  let nextId = 2;
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (!followLinks) continue;
+    const rootNode: ParentNode = current.kind === 'markdown' ? current.markdown! : current.htmlDoc!;
+    const links = collectDocLinks(rootNode, current.base);
+    for (const link of links) {
+      if (pageIds.has(link.key) || skipped.has(link.key)) continue;
+      if (maxPages > 0 && pages.length - 1 >= maxPages) {
+        markWarning();
+        skipped.add(link.key);
+        continue;
+      }
+      skipped.add(link.key);
+      const fetched = await fetchLinkedDoc(link, budget);
+      if (!fetched) continue;
+      const entry: ExportDoc = {
+        id: nextId,
+        key: link.key,
+        kind: link.kind,
+        base: fetched.base,
+        markdown: fetched.markdown,
+        htmlDoc: fetched.htmlDoc,
+      };
+      nextId += 1;
+      pageIds.set(link.key, entry.id);
+      pages.push(entry);
+      queue.push(entry);
     }
-  });
+  }
+
+  for (const page of pages) {
+    if (page.kind === 'markdown') {
+      const markdown = page.markdown!;
+      await highlightMarkdownCode(markdown);
+      await embedImages(markdown, page.base, budget);
+      rewriteDocLinks(markdown, page.base, page.id, pageIds);
+      prepareCodeBlocks(markdown);
+      if (hasMediaElements(markdown)) markWarning();
+    } else {
+      const doc = page.htmlDoc!;
+      await embedImages(doc, page.base, budget);
+      await embedStylesheets(doc, page.base, budget);
+      await embedScripts(doc, page.base, budget);
+      await rewriteStyleAttributes(doc, page.base, budget);
+      absolutizeAttributes(doc, page.base, [
+        'audio[src]',
+        'video[src]',
+        'audio source[src]',
+        'video source[src]',
+        'track[src]',
+        'iframe[src]',
+        'frame[src]',
+        'embed[src]',
+        'object[data]',
+        'video[poster]',
+        'link[href]',
+        'area[href]',
+      ]);
+      rewriteDocLinks(doc, page.base, page.id, pageIds);
+      if (hasMediaElements(doc)) markWarning();
+    }
+  }
+
+  const runtimePages = pages.map((page) => (
+    page.kind === 'markdown'
+      ? { id: page.id, kind: 'markdown', html: page.markdown!.outerHTML }
+      : { id: page.id, kind: 'html', html: serializeHtmlDocument(page.htmlDoc!) }
+  ));
 
   const scope = document.createElement('div');
   scope.className = 'doc-prose';
-  scope.appendChild(clone);
-  const css = collectExportCss({ root: scope, theme, style });
+  scope.setAttribute('data-mdview-markdown', '1');
+  scope.appendChild(pages[0].markdown!.cloneNode(true));
+  const cssScope = document.createElement('div');
+  cssScope.className = 'doc-prose';
+  for (const page of pages) {
+    if (page.kind === 'markdown') cssScope.appendChild(page.markdown!.cloneNode(true));
+  }
+  const css = collectExportCss({ root: cssScope, theme, style });
 
   const extra = `
 html, body { height: auto; overflow: visible; }
@@ -542,10 +1247,11 @@ html.no-export-js .copy-btn { display: none; }
   .doc-prose .markdown-body { max-width: none; padding: 0; }
 }`;
 
-  return `<!doctype html><html lang="zh-CN" class="no-export-js" data-style="${style}" data-theme="${theme}">` +
+  const html = `<!doctype html><html lang="zh-CN" class="no-export-js" data-style="${style}" data-theme="${theme}">` +
     `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<title>${escapeHtml(title)}</title><style>${css}\n${extra}</style></head>` +
-    `<body>${scope.outerHTML}${EXPORT_COPY_SCRIPT}</body></html>`;
+    `<body>${scope.outerHTML}${exportRuntimeScript(runtimePages)}</body></html>`;
+  return { html, warning };
 }
 
 function escapeHtml(value: string): string {
@@ -762,6 +1468,8 @@ export function mountExport(): void {
 
   const name = pngButton?.dataset.exportName || document.title.replace(/ · mdview$/, '');
   const exportMaxBytes = readExportMaxBytes(htmlButton);
+  const exportMaxPages = readExportMaxPages(htmlButton);
+  const followExportLinks = htmlButton?.dataset.exportFollowLinks === '1';
   const downloadLink = document.querySelector<HTMLAnchorElement>(
     '.island-actions a.action[href*="?download=1"], .more-panel a.action[href*="?download=1"]',
   );
@@ -843,9 +1551,10 @@ export function mountExport(): void {
     const article = document.querySelector<HTMLElement>('.markdown-body');
     if (!article || !begin('打包文件')) return;
     try {
-      const html = await buildStandaloneHtml(article, name, exportMaxBytes);
+      const result = await buildStandaloneHtml(article, name, exportMaxBytes, exportMaxPages, followExportLinks);
       updateProgress(0.8, '写入文件');
-      download(new Blob([html], { type: 'text/html;charset=utf-8' }), `${safeName(name)}.html`);
+      download(new Blob([result.html], { type: 'text/html;charset=utf-8' }), `${safeName(name)}.html`);
+      if (result.warning) showToast('内容较大，建议改用导出离线包', 4000);
       flashDone(htmlButton);
     } catch (error) {
       console.error('[mdview] export html failed', error);

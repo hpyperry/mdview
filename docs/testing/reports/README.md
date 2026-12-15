@@ -52,3 +52,4 @@
 | 2026-12-15 | 导出 HTML 裁剪未使用 CSS | [browser-report-2026-12-15-export-html-css-prune.md](browser-report-2026-12-15-export-html-css-prune.md) | [`../evidence/2026-12-15/`](../evidence/2026-12-15/) | F-104 |
 | 2026-12-15 | 导出 HTML 图片离线内嵌与导出限制参数 | [browser-report-2026-12-15-export-html-image-inline.md](browser-report-2026-12-15-export-html-image-inline.md) | [`../evidence/2026-12-15/`](../evidence/2026-12-15/) | F-112 / F-104 |
 | 2026-12-15 | 导出 HTML 原始内容行为与代码复制按钮 | [browser-report-2026-12-15-export-html-raw-copy.md](browser-report-2026-12-15-export-html-raw-copy.md) | [`../evidence/2026-12-15/`](../evidence/2026-12-15/) | F-113 / F-104 |
+| 2026-12-15 | 单文件 HTML 链接文档递归内嵌与文件内导航 | [browser-report-2026-12-15-export-html-linked-docs.md](browser-report-2026-12-15-export-html-linked-docs.md) | [`../evidence/2026-12-15/`](../evidence/2026-12-15/) | F-114 / F-104 |
