@@ -1,6 +1,6 @@
 //! CLI definition and startup-time validation.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use clap::Parser;
@@ -65,6 +65,14 @@ pub struct Cli {
     #[arg(long = "security-level", value_parser = clap::value_parser!(u8).range(0..=3))]
     pub security_level: Option<u8>,
 
+    /// TLS 证书链 PEM 文件；必须与 --tls-key 同时提供，启用后只监听 HTTPS
+    #[arg(long = "tls-cert", value_name = "PEM")]
+    pub tls_cert: Option<PathBuf>,
+
+    /// TLS 私钥 PEM 文件；必须与 --tls-cert 同时提供
+    #[arg(long = "tls-key", value_name = "PEM")]
+    pub tls_key: Option<PathBuf>,
+
     /// 把每个请求与耗时打到 stderr，用于诊断样式/导航等客户端问题
     #[arg(long)]
     pub verbose: bool,
@@ -93,6 +101,17 @@ impl Cli {
     /// Parse `--export-max-bytes` into bytes. Supports bare bytes, K, M, G; 0 = unlimited.
     pub fn export_max_bytes_value(&self) -> Result<u64> {
         parse_size_for(&self.export_max_bytes, "--export-max-bytes")
+    }
+
+    /// TLS needs both certificate and private key; one without the other is an error.
+    pub fn tls_files(&self) -> Result<Option<(&Path, &Path)>> {
+        match (&self.tls_cert, &self.tls_key) {
+            (None, None) => Ok(None),
+            (Some(cert), Some(key)) => Ok(Some((cert.as_path(), key.as_path()))),
+            _ => bail!(
+                "TLS 启动信息不完整：必须同时指定 --tls-cert 和 --tls-key，只提供其中一个无法启动"
+            ),
+        }
     }
 }
 
@@ -156,6 +175,27 @@ mod tests {
     }
 
     #[test]
+    fn tls_requires_cert_and_key_together() {
+        let both =
+            Cli::try_parse_from(["mdview", "--tls-cert", "cert.pem", "--tls-key", "key.pem"])
+                .unwrap();
+        let (cert, key) = both.tls_files().unwrap().unwrap();
+        assert_eq!(cert, Path::new("cert.pem"));
+        assert_eq!(key, Path::new("key.pem"));
+        for args in [
+            vec!["mdview", "--tls-cert", "cert.pem"],
+            vec!["mdview", "--tls-key", "key.pem"],
+        ] {
+            let cli = Cli::try_parse_from(args).unwrap();
+            let err = cli.tls_files().unwrap_err().to_string();
+            assert!(
+                err.contains("--tls-cert") && err.contains("--tls-key"),
+                "{err}"
+            );
+        }
+    }
+
+    #[test]
     fn trust_flags_conflict() {
         assert!(Cli::try_parse_from(["mdview", "--trust", "--untrusted"]).is_err());
     }
@@ -182,6 +222,8 @@ mod tests {
         assert!(!cli.trust);
         assert!(!cli.untrusted);
         assert!(cli.security_level.is_none());
+        assert!(cli.tls_cert.is_none());
+        assert!(cli.tls_key.is_none());
         assert!(!cli.verbose);
     }
 }

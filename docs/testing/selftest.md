@@ -19,7 +19,7 @@
 
 | 套件 | 命令 | 结果 |
 |---|---|---|
-| 单元/集成 | `cargo test --lib` | **110 passed** |
+| 单元/集成 | `cargo test --lib` | **111 passed** |
 | Golden | `cargo test --test golden` | **32 cases passed** |
 | 渲染兼容 | `cargo test --test render_compat` | **137 passed** |
 | 静态检查 | `cargo clippy --all-targets -- -D warnings` | **通过** |
@@ -27,7 +27,7 @@
 | CSS 基线 | `node tests/check-css-baseline.mjs` | **通过**（Chromium 88 黑名单 + 深色色板同步） |
 | Web 类型 | `npm --prefix web run typecheck` | **通过** |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | **PASS=315 FAIL=0** |
-| 浏览器验收 | `node tests/browser-probe.mjs` | **PASS=537 FAIL=0** |
+| 浏览器验收 | `node tests/browser-probe.mjs` | **PASS=538 FAIL=0** |
 | 源码页性能 | `node tests/perf-source.mjs` | **4 项预算通过** |
 | TTY 信任 | `bash tests/trust-tty.sh` | **PASS=9 FAIL=0** |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | **PASS=7 FAIL=0** |

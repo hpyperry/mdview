@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant, SystemTime};
 
+use anyhow::Context as _;
 use axum::Json;
 use axum::Router;
 use axum::body::{Body, Bytes};
@@ -15,10 +16,12 @@ use axum::http::{HeaderMap, Method, StatusCode, Uri, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use axum::serve::Listener;
 use percent_encoding::{
     AsciiSet, CONTROLS, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode,
 };
 use rand::RngCore;
+use rustls::pki_types::pem::PemObject;
 use serde::Serialize;
 use time::OffsetDateTime;
 use tokio::io::{AsyncRead, AsyncReadExt, ReadBuf};
@@ -190,6 +193,7 @@ pub struct AppState {
     /// the second listener is unavailable (trusted/safe, or every port busy);
     /// untrusted HTML then falls back to the source page.
     pub html_port: Option<u16>,
+    pub tls: bool,
     pub archives: ArchiveStore,
     tokens: Arc<Mutex<HashMap<String, TokenEntry>>>,
     zip_tokens: Arc<Mutex<HashMap<String, ZipToken>>>,
@@ -242,6 +246,7 @@ impl AppState {
             trust,
             verbose: false,
             html_port: None,
+            tls: false,
             archives: ArchiveStore::new(),
             tokens: Arc::new(Mutex::new(HashMap::new())),
             zip_tokens: Arc::new(Mutex::new(HashMap::new())),
@@ -263,6 +268,11 @@ impl AppState {
 
     pub fn with_html_port(mut self, port: Option<u16>) -> Self {
         self.html_port = port;
+        self
+    }
+
+    pub fn with_tls(mut self, tls: bool) -> Self {
+        self.tls = tls;
         self
     }
 
@@ -565,15 +575,67 @@ fn asset_response(bytes: &'static [u8], content_type: &'static str) -> Response 
         .unwrap()
 }
 
+pub fn load_tls(cert_path: &Path, key_path: &Path) -> anyhow::Result<tokio_rustls::TlsAcceptor> {
+    let cert_bytes = std::fs::read(cert_path)
+        .with_context(|| format!("无法读取 TLS 证书: {}", cert_path.display()))?;
+    let certs = rustls::pki_types::CertificateDer::pem_slice_iter(&cert_bytes)
+        .collect::<Result<Vec<_>, _>>()
+        .with_context(|| format!("无法解析 TLS 证书: {}", cert_path.display()))?;
+    if certs.is_empty() {
+        anyhow::bail!("TLS 证书文件不包含有效证书: {}", cert_path.display());
+    }
+    let key_bytes = std::fs::read(key_path)
+        .with_context(|| format!("无法读取 TLS 私钥: {}", key_path.display()))?;
+    let key = rustls::pki_types::PrivateKeyDer::from_pem_slice(&key_bytes)
+        .with_context(|| format!("无法解析 TLS 私钥: {}", key_path.display()))?;
+    #[allow(deprecated)]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .context("TLS 协议版本初始化失败")?
+        .with_no_client_auth()
+        .with_single_cert(certs, key)
+        .context("TLS 证书与私钥不匹配或格式无效")?;
+    Ok(tokio_rustls::TlsAcceptor::from(Arc::new(config)))
+}
+
+struct TlsListener {
+    tcp: tokio::net::TcpListener,
+    acceptor: tokio_rustls::TlsAcceptor,
+}
+
+impl Listener for TlsListener {
+    type Io = tokio_rustls::server::TlsStream<tokio::net::TcpStream>;
+    type Addr = std::net::SocketAddr;
+
+    async fn accept(&mut self) -> (Self::Io, Self::Addr) {
+        loop {
+            match self.tcp.accept().await {
+                Ok((stream, addr)) => match self.acceptor.accept(stream).await {
+                    Ok(tls) => return (tls, addr),
+                    Err(_) => continue,
+                },
+                Err(_) => continue,
+            }
+        }
+    }
+
+    fn local_addr(&self) -> std::io::Result<Self::Addr> {
+        self.tcp.local_addr()
+    }
+}
+
 pub async fn run(
     cli: Cli,
     root: PathBuf,
     max_preview: u64,
     export_max_bytes: u64,
     trust: TrustState,
+    tls: Option<tokio_rustls::TlsAcceptor>,
 ) -> anyhow::Result<()> {
     let mut state = AppState::new(root, cli.safe, cli.no_search, max_preview, trust)
         .with_verbose(cli.verbose)
+        .with_tls(tls.is_some())
         .with_export_limits(export_max_bytes, cli.export_max_pages, cli.export_max_depth);
 
     let mut bound = None;
@@ -613,28 +675,66 @@ pub async fn run(
     let app = app(state.clone());
     let html_app = html_listener.as_ref().map(|_| app_static(state.clone()));
 
-    print_banner(&cli, &state.root, max_preview, state.trust, port, html_port);
+    print_banner(
+        &cli,
+        &state.root,
+        max_preview,
+        state.trust,
+        port,
+        html_port,
+        tls.is_some(),
+    );
 
     let (shutdown_tx, _) = tokio::sync::broadcast::channel::<()>(1);
     let mut tasks = tokio::task::JoinSet::new();
     {
         let mut rx = shutdown_tx.subscribe();
+        let acceptor = tls.clone();
         tasks.spawn(async move {
-            axum::serve(listener, app)
+            if let Some(acceptor) = acceptor {
+                axum::serve(
+                    TlsListener {
+                        tcp: listener,
+                        acceptor,
+                    },
+                    app,
+                )
                 .with_graceful_shutdown(async move {
                     let _ = rx.recv().await;
                 })
                 .await
+            } else {
+                axum::serve(listener, app)
+                    .with_graceful_shutdown(async move {
+                        let _ = rx.recv().await;
+                    })
+                    .await
+            }
         });
     }
     if let (Some(html_listener), Some(html_app)) = (html_listener, html_app) {
         let mut rx = shutdown_tx.subscribe();
+        let acceptor = tls.clone();
         tasks.spawn(async move {
-            axum::serve(html_listener, html_app)
+            if let Some(acceptor) = acceptor {
+                axum::serve(
+                    TlsListener {
+                        tcp: html_listener,
+                        acceptor,
+                    },
+                    html_app,
+                )
                 .with_graceful_shutdown(async move {
                     let _ = rx.recv().await;
                 })
                 .await
+            } else {
+                axum::serve(html_listener, html_app)
+                    .with_graceful_shutdown(async move {
+                        let _ = rx.recv().await;
+                    })
+                    .await
+            }
         });
     }
 
@@ -700,7 +800,9 @@ fn print_banner(
     trust: TrustState,
     port: u16,
     html_port: Option<u16>,
+    tls: bool,
 ) {
+    let scheme = if tls { "https" } else { "http" };
     if APP_CSS.is_empty() || APP_JS.is_empty() {
         eprintln!(
             "warning: 内嵌 web 资产为空（app.css={} bytes, app.js={} bytes）；页面会丢样式或交互，请重新构建 web 资产",
@@ -723,12 +825,12 @@ fn print_banner(
         env!("CARGO_PKG_VERSION")
     );
     println!("  root:        {}", root.display());
-    println!("  listen:      http://{}", format_addr(&cli.host, port));
+    println!("  listen:      {scheme}://{}", format_addr(&cli.host, port));
     if !cli.safe && !trust.trusted {
         match html_port {
             Some(html_port) => {
                 println!(
-                    "  html:        http://{}",
+                    "  html:        {scheme}://{}",
                     format_addr(&cli.host, html_port)
                 );
             }
@@ -1102,7 +1204,8 @@ fn html_origin(state: &AppState, headers: &HeaderMap) -> Option<String> {
         .map(host_without_port)
         .filter(|host| !host.is_empty())
         .unwrap_or("127.0.0.1");
-    Some(format!("http://{host}:{port}"))
+    let scheme = if state.tls { "https" } else { "http" };
+    Some(format!("{scheme}://{host}:{port}"))
 }
 
 fn host_without_port(host: &str) -> &str {
@@ -5580,6 +5683,21 @@ mod tests {
                 &"/a%20b.html?x=1&view=1".parse().unwrap()
             ),
             "http://localhost:8001/a%20b.html?x=1"
+        );
+        let tls_state = AppState::new(
+            PathBuf::from("."),
+            false,
+            false,
+            0,
+            TrustState::new(true, 0),
+        )
+        .with_html_port(Some(8443))
+        .with_tls(true);
+        let mut headers = HeaderMap::new();
+        headers.insert(header::HOST, "localhost:8443".parse().unwrap());
+        assert_eq!(
+            html_origin(&tls_state, &headers).as_deref(),
+            Some("https://localhost:8443")
         );
     }
 

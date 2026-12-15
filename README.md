@@ -45,7 +45,8 @@ cargo build --release
 
 `--root` 可以是任意目录；默认只监听本机，需要局域网访问时把 `--host` 改成
 `0.0.0.0`。其余参数（`--trust`、`--safe`、`--max-preview`、`--export-max-bytes`、
-`--export-max-pages`、`--export-max-depth`、`--no-search`、`--security-level` 等）见使用手册。
+`--export-max-pages`、`--export-max-depth`、`--no-search`、`--security-level`、
+`--tls-cert` / `--tls-key` 等）见使用手册。
 
 交叉编译 Linux musl 目标时，先构建 Web 资产并复用：
 
