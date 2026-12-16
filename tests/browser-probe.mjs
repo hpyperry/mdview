@@ -12,7 +12,7 @@
 // Requires Node 22 (global WebSocket/fetch) and a Chrome/Chromium binary.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFile, mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -303,6 +303,18 @@ async function writeFixture(root) {
   for (let i = 0; i < 45; i += 1) {
     await writeFile(join(root, 'search-many', `batch-${String(i).padStart(2, '0')}.md`), `# batchneedle ${i}\n`);
   }
+  const sortRoot = join(root, 'sort-test');
+  await mkdir(join(sortRoot, 'alpha-folder'), { recursive: true });
+  await mkdir(join(sortRoot, 'beta-folder'), { recursive: true });
+  await writeFile(join(sortRoot, 'a-small.txt'), 'x'.repeat(10));
+  await writeFile(join(sortRoot, 'b-large.txt'), 'x'.repeat(4096));
+  await writeFile(join(sortRoot, 'c-medium.txt'), 'x'.repeat(2048));
+  const sortStamp = (day) => new Date(Date.UTC(2025, 0, day, 0, 0, 0));
+  await utimes(join(sortRoot, 'beta-folder'), sortStamp(1), sortStamp(1));
+  await utimes(join(sortRoot, 'b-large.txt'), sortStamp(2), sortStamp(2));
+  await utimes(join(sortRoot, 'a-small.txt'), sortStamp(3), sortStamp(3));
+  await utimes(join(sortRoot, 'c-medium.txt'), sortStamp(4), sortStamp(4));
+  await utimes(join(sortRoot, 'alpha-folder'), sortStamp(5), sortStamp(5));
 }
 
 async function main() {
@@ -1779,6 +1791,12 @@ async function main() {
       longRow !== null && longRow.height <= 72 && longRow.clamp === '2' && longRow.title?.includes('非常长的名称'),
       JSON.stringify(longRow),
     );
+    check('390 目录表头隐藏大小时间', (await evaluate(`(() => {
+      const head = document.querySelector('.dir-head');
+      return Boolean(head) && getComputedStyle(head.querySelector('.head-size')).display === 'none' &&
+        getComputedStyle(head.querySelector('.head-time')).display === 'none' &&
+        getComputedStyle(head.querySelector('.head-name')).display !== 'none';
+    })()`)) === true);
     await goto('/page.md');
     const narrowProse = await evaluate(`(() => {
       const prose = document.querySelector('.doc-prose');
@@ -2736,6 +2754,71 @@ async function main() {
     check('文件夹有打包下载入口', (await evaluate('!!document.querySelector(".dir-row a[data-zip]")')) === true);
     check('文件夹下载 hover 只有下载', (await evaluate('document.querySelector(".dir-row a[data-zip]")?.getAttribute("data-tip")')) === '下载');
     check('目录页不加载 highlight.js', (await evaluate(`!document.querySelector('script[src*="/_assets/highlight.js"]')`)) === true);
+
+    console.log('== directory header and sorting ==');
+    await goto('/sort-test/');
+    const dirSortNames = () => evaluate(`[...document.querySelectorAll('.dir-list > .dir-row .nm')].map((node) => node.textContent)`);
+    const sameOrder = (actual, expected) => JSON.stringify(actual) === JSON.stringify(expected);
+    const headState = await evaluate(`(() => {
+      const head = document.querySelector('.dir-head');
+      if (!head) return null;
+      const text = head.textContent.replace(/\\s+/g, ' ').trim();
+      const sortable = [...head.querySelectorAll('.dir-sort')].map((button) => button.dataset.sort);
+      const rowSize = document.querySelector('.dir-row .meta-size')?.getBoundingClientRect();
+      const headSize = head.querySelector('.head-size')?.getBoundingClientRect();
+      const rowTime = document.querySelector('.dir-row .meta-time')?.getBoundingClientRect();
+      const headTime = head.querySelector('.head-time')?.getBoundingClientRect();
+      return {
+        text,
+        sortable,
+        sizeAligned: Boolean(rowSize && headSize) && Math.abs(rowSize.right - headSize.right) <= 1,
+        timeAligned: Boolean(rowTime && headTime) && Math.abs(rowTime.right - headTime.right) <= 1,
+        nameAria: head.querySelector('.head-name')?.getAttribute('aria-sort'),
+      };
+    })()`);
+    check('目录有表头', Boolean(headState) && ['名称', '大小', '修改时间', '操作'].every((label) => headState.text.includes(label)), JSON.stringify(headState));
+    check('表头可按名称/大小/时间排序', sameOrder(headState?.sortable, ['name', 'size', 'time']), JSON.stringify(headState));
+    check('表头列与目录行对齐', headState?.sizeAligned === true && headState?.timeAligned === true, JSON.stringify(headState));
+    check('默认按名称升序', headState?.nameAria === 'ascending', JSON.stringify(headState));
+    check('日期与大小列使用等宽数字', (await evaluate(`(() => {
+      const time = getComputedStyle(document.querySelector('.dir-row .meta-time')).fontVariantNumeric;
+      const size = getComputedStyle(document.querySelector('.dir-row .meta-size')).fontVariantNumeric;
+      return time === 'tabular-nums' && size === 'tabular-nums';
+    })()`)) === true);
+    const folderMeta = await evaluate(`(() => [...document.querySelectorAll('.dir-row[data-kind="dir"]')].map((row) => ({
+      name: row.querySelector('.nm')?.textContent,
+      size: row.querySelector('.meta-size')?.textContent,
+      time: row.querySelector('.meta-time')?.textContent,
+    })))()`);
+    check(
+      '文件夹行显示时间',
+      folderMeta.length === 2 && folderMeta.every((item) => /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(item.time || '') && item.size === '—'),
+      JSON.stringify(folderMeta),
+    );
+    const defaultOrder = await dirSortNames();
+    check('目录默认按名称排序', sameOrder(defaultOrder, ['alpha-folder', 'beta-folder', 'a-small.txt', 'b-large.txt', 'c-medium.txt']), JSON.stringify(defaultOrder));
+    await evaluate('document.querySelector(".dir-head [data-sort=\\"size\\"]").click()');
+    const sizeAsc = await dirSortNames();
+    check('按大小升序', sameOrder(sizeAsc, ['alpha-folder', 'beta-folder', 'a-small.txt', 'c-medium.txt', 'b-large.txt']), JSON.stringify(sizeAsc));
+    check('表头显示大小升序', (await evaluate('document.querySelector(".dir-head .head-size")?.getAttribute("aria-sort")')) === 'ascending');
+    await evaluate('document.querySelector(".dir-head [data-sort=\\"size\\"]").click()');
+    const sizeDesc = await dirSortNames();
+    check('按大小降序', sameOrder(sizeDesc, ['alpha-folder', 'beta-folder', 'b-large.txt', 'c-medium.txt', 'a-small.txt']), JSON.stringify(sizeDesc));
+    check('表头显示大小降序', (await evaluate('document.querySelector(".dir-head .head-size")?.getAttribute("aria-sort")')) === 'descending');
+    check('排序后表头仍在首位', (await evaluate('document.querySelector(".dir-list")?.firstElementChild?.classList.contains("dir-head")')) === true);
+    await evaluate('document.querySelector(".dir-head [data-sort=\\"time\\"]").click()');
+    const timeAsc = await dirSortNames();
+    check('按时间升序', sameOrder(timeAsc, ['beta-folder', 'alpha-folder', 'b-large.txt', 'a-small.txt', 'c-medium.txt']), JSON.stringify(timeAsc));
+    check('表头显示时间升序', (await evaluate('document.querySelector(".dir-head .head-time")?.getAttribute("aria-sort")')) === 'ascending');
+    await evaluate('document.querySelector(".dir-head [data-sort=\\"time\\"]").click()');
+    const timeDesc = await dirSortNames();
+    check('按时间降序', sameOrder(timeDesc, ['alpha-folder', 'beta-folder', 'c-medium.txt', 'a-small.txt', 'b-large.txt']), JSON.stringify(timeDesc));
+    check('表头显示时间降序', (await evaluate('document.querySelector(".dir-head .head-time")?.getAttribute("aria-sort")')) === 'descending');
+    await evaluate('document.querySelector(".dir-head [data-sort=\\"name\\"]").click()');
+    const nameAsc = await dirSortNames();
+    check('按名称重新升序', sameOrder(nameAsc, ['alpha-folder', 'beta-folder', 'a-small.txt', 'b-large.txt', 'c-medium.txt']), JSON.stringify(nameAsc));
+    check('非当前排序列状态清空', (await evaluate('document.querySelector(".dir-head .head-size")?.getAttribute("aria-sort")')) === 'none');
+
     await goto('/sub/');
     check('目录页回到顶部按钮', (await evaluate('document.querySelectorAll(".totop").length')) === 1);
     check('目录页无分组标题', (await evaluate('!document.querySelector(".dir-section h2") && !!document.querySelector(".dir-list")')) === true);
@@ -3050,6 +3133,14 @@ async function main() {
     check('无 JS 大源码全文', (await evaluate('document.querySelector(".source-chunked")?.textContent.includes("line 15000")')) === true);
     check('无 JS 大源码总行数', (await evaluate('document.querySelector(".source-note")?.textContent.includes("15001 行")')) === true);
     check('无 JS 大源码未截断', (await evaluate('document.querySelectorAll(".source-chunked .source-chunk").length')) === 31);
+    await goto('/sort-test/');
+    check('无 JS 目录表头可读且排序按钮禁用', (await evaluate(`(() => {
+      const head = document.querySelector('.dir-head');
+      const buttons = [...(head?.querySelectorAll('.dir-sort') || [])];
+      return Boolean(head) && head.textContent.includes('修改时间') && buttons.length === 3 &&
+        buttons.every((button) => button.disabled) &&
+        getComputedStyle(head.querySelector('.head-time .sort-mark')).display === 'none';
+    })()`)) === true);
     await page.send('Emulation.setScriptExecutionDisabled', { value: false });
   } finally {
     try { await browser?.send('Browser.close'); } catch { /* closing */ }

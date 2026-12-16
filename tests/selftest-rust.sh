@@ -176,6 +176,13 @@ nchk "目录不显示字节单位" "$HOME_HTML" ' B · '
 chk "目录有独立时间列" "$HOME_HTML" 'class="meta-time"'
 chk "目录有固定操作列" "$HOME_HTML" 'class="row-actions"'
 chk "目录列表" "$HOME_HTML" 'class="dir-list"'
+chk "目录有表头" "$HOME_HTML" 'class="dir-head"'
+chk "目录可按名称排序" "$HOME_HTML" 'data-sort="name"'
+chk "目录可按大小排序" "$HOME_HTML" 'data-sort="size"'
+chk "目录可按时间排序" "$HOME_HTML" 'data-sort="time"'
+FOLDER_ROW="$(printf '%s' "$HOME_HTML" | perl -0ne 'print $1 if /(<div class="dir-row" data-kind="dir".*?<\/div>)/s')"
+chk "文件夹行带大小占位" "$FOLDER_ROW" 'class="meta-size">—</span>'
+chk "文件夹行显示时间" "$FOLDER_ROW" 'class="meta-time">'
 nchk "目录无项目统计" "$HOME_HTML" '个项目'
 chk "文件夹打包下载入口" "$HOME_HTML" 'sub/?download=zip'
 chk "文件夹打包下载 MIME" "$(header "$BASE/sub/?download=zip" content-type)" "application/zip"
