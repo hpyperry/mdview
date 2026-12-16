@@ -26,13 +26,13 @@ touch -t 202601050000 tests/fixtures/dir-sort-header/new-folder
 ```
 
 2. 操作：打开 `/`。
-   预期：列表顶部有五列表头：名称 / 大小 / 修改时间 / 操作；文件与文件夹行对齐；文件夹行大小显示 `—`、修改时间显示；默认 `new-folder` > `old-folder`（名称升序，文件夹在前），文件 `alpha.md` > `beta.txt` > `gamma.bin`。
-3. 操作：点击「大小」表头，再点一次。
-   预期：首次 URL 变为 `?sort=size&order=desc`，文件夹在前且组内名称升序，文件按大小降序（beta.txt 最大在前、alpha.md 最小）；表头显示 `aria-sort="descending"` 与 ↓；再次点击变 `order=asc` 与 ↑，文件顺序反转。
-4. 操作：点击「修改时间」表头，再点一次。
-   预期：首次 `?sort=time&order=desc`，文件按新到旧（gamma > beta > alpha），文件夹组内同样按时间（new-folder > old-folder）；再次点击升序。
-5. 操作：点击「名称」表头，再点一次。
-   预期：首次 `?sort=name&order=asc`，再次 `order=desc`；文件夹仍在前。
+   预期：列表顶部有五列表头：名称 / 大小 / 修改时间 / 操作；表头四个单元格字体样式一致，操作列不可排序；文件与文件夹行对齐；文件夹行大小显示 `—`、修改时间显示；默认 `new-folder` > `old-folder`（名称升序，文件夹在前），文件 `alpha.md` > `beta.txt` > `gamma.bin`。
+3. 操作：点击「大小」表头。
+   预期：URL 变为 `?sort=size&order=desc`，文件夹在前且组内名称升序，文件按大小降序（beta.txt 最大在前、alpha.md 最小）；表头显示 `aria-sort="descending"` 与 ↓；再点一次变 `order=asc` 与 ↑。
+4. 操作：在大小排序基础上点击「修改时间」表头；再点大小表头两次。
+   预期：URL 变为 `?sort=size,time&order=desc,desc`，两个表头同时显示箭头与优先级 1/2；再次点击大小切升序，第三次点击移除大小列只保留时间排序。
+5. 操作：点击「名称」表头；再点一次进入降序，第三次点击移除。
+   预期：`?sort=name&order=asc` → `?sort=name&order=desc` → 回到无排序参数的默认地址（名称默认升序）；文件夹仍在前。
 6. 操作：访问 `/?sort=bad&order=bad` 或 `/?sort=time`；点击压缩包虚拟目录 `/sample.zip/` 的表头（需在含压缩包根）。
    预期：非法/缺少参数回退默认名称升序；压缩包虚拟目录也有同样表头并支持排序。
 7. 操作：缩窄到 ≤720px。

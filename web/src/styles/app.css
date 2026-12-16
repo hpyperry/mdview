@@ -290,14 +290,18 @@ button, input { font: inherit; }
 }
 .dir-head:hover { background: transparent; border-color: transparent; border-bottom-color: var(--border); }
 .dir-head .dir-head-icon { background: transparent; }
-.dir-row.dir-head .nm, .dir-row.dir-head .meta-size, .dir-row.dir-head .meta-time {
-  color: var(--muted); font-size: 12px; font-weight: 600; text-decoration: none;
+.dir-row.dir-head .nm, .dir-row.dir-head .meta-size, .dir-row.dir-head .meta-time,
+.dir-row.dir-head .row-actions {
+  color: var(--muted); font-size: 12px; font-family: inherit; font-weight: 600;
+  line-height: 1.4; text-decoration: none;
 }
-.dir-row.dir-head .nm:hover, .dir-row.dir-head .meta-size:hover, .dir-row.dir-head .meta-time:hover { color: var(--accent); }
 .dir-sort { display: inline-flex; align-items: center; gap: 4px; }
 .dir-row.dir-head .meta-size, .dir-row.dir-head .meta-time { justify-content: flex-end; }
-.dir-row.dir-head .meta-size .sort-arrow, .dir-row.dir-head .meta-time .sort-arrow { order: -1; }
-.sort-arrow { display: inline-block; width: 1em; color: var(--accent); font-size: 11px; text-align: center; }
+.dir-row.dir-head .meta-size .sort-arrow, .dir-row.dir-head .meta-time .sort-arrow,
+.dir-row.dir-head .meta-size .sort-rank, .dir-row.dir-head .meta-time .sort-rank { order: -1; }
+.sort-arrow, .sort-rank { display: inline-block; color: var(--accent); font-size: 11px; text-align: center; }
+.sort-arrow { width: 1em; }
+.sort-rank:empty { display: none; }
 .file-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; background: var(--surface-2); color: var(--muted); flex: 0 0 auto; }
 .file-icon.folder { color: var(--accent); background: var(--accent-soft); }
 .file-icon .icon { width: 16px; height: 16px; }

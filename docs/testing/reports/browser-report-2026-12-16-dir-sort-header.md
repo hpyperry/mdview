@@ -22,14 +22,14 @@
 |---|---|---|
 | 类型检查 | `npm --prefix web run typecheck` | 通过 |
 | Rust 测试 | `cargo test` | 113 单元 + 137 渲染兼容 + golden 全过 |
-| 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=323 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=552 FAIL=0 |
+| 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=326 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=555 FAIL=0 |
 | CSS 基线 | `node tests/check-css-baseline.mjs` | 通过 |
 | 全量验收 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |
 
-新增 Rust 单测：`parses_sort_query_and_sorts_entries` 覆盖默认/大小/时间升降序、文件夹在前、同值名称升序、非法参数回退与排序链接生成。
-新增浏览器探针断言（`== directory sort ==` 段）：五列表头与三列排序链接、默认目录在前名称升序、文件夹显示时间与 `—`、默认名称 `aria-sort`/↑、大小降序顺序与再次点击升序链接、时间降序顺序与箭头、名称降序、非法参数回退、排序链接保留无关查询参数、空目录空状态、≤720px 隐藏表头大小/时间列。
-新增黑盒断言：表头五列/`role=columnheader`/文件夹占位大小/默认名称升序/大小降序与再次点击升序/时间升序/非法参数回退。
+新增 Rust 单测：`parses_sort_query_and_sorts_entries` 覆盖默认/大小/时间升降序、多列 `sort=size,time` 解析与追加/切换/移除、文件夹在前、同值名称升序、非法参数回退与排序链接生成。
+新增浏览器探针断言（`== directory sort ==` 段）：五列表头与三列排序链接、操作表头不可排序与表头字体一致、默认目录在前名称升序、文件夹显示时间与 `—`、默认名称 `aria-sort`/↑、大小降序顺序与再次点击升序链接、时间降序顺序与箭头、名称降序、多列排序同时生效与优先级序号、非法参数回退、排序链接保留无关查询参数、第三次点击移除列、空目录空状态、≤720px 隐藏表头大小/时间列。
+新增黑盒断言：表头五列/`role=columnheader`/操作表头/文件夹占位大小/默认名称升序/大小降序与再次点击升序/时间升序/多列排序与优先级/非法参数回退。
 
 ## 复测步骤与证据
 
@@ -37,6 +37,7 @@
 |---|---|---|---|---|---|
 | F-118 | 默认桌面列表 | 打开 `/` | 五列表头名称/大小/修改时间/操作，名称 ↑；文件夹在前、时间显示、大小 `—`；文件默认名称升序 | 通过 | [`F-118_dir-sort-default.png`](../evidence/2026-12-16/F-118_dir-sort-default.png) |
 | F-118 | 按大小降序 | 打开 `/?sort=size&order=desc` | 文件夹仍在前（组内名称升序）；文件按大小降序，大小表头 ↓ | 通过 | [`F-118_dir-sort-size-desc.png`](../evidence/2026-12-16/F-118_dir-sort-size-desc.png) |
+| F-118 | 多列排序与操作表头 | 打开 `/?sort=size,time&order=desc,asc` | 大小/时间同时显示箭头与优先级 1/2；操作列表头不可排序且字体统一 | 通过 | [`F-118_dir-sort-multi.png`](../evidence/2026-12-16/F-118_dir-sort-multi.png) |
 | F-118 | 窄屏 ≤720px | 720px 窗口打开 `/` | 表头与行隐藏大小/时间，只留图标/名称/操作 | 通过 | [`F-118_dir-sort-narrow.png`](../evidence/2026-12-16/F-118_dir-sort-narrow.png) |
 | F-118 | 时间/名称排序与参数 | 探针切换 `sort=time&order=desc/asc`、`sort=name&order=desc`、非法参数、保留 `foo=bar` | 顺序/箭头/aria/URL 参数符合预期，非法回退默认 | 通过 | 探针 `PASS=552 FAIL=0` |
 | F-118 | 压缩包/空目录回归 | 既有归档目录与空目录断言 | 压缩包目录同样表头；空目录仍空状态无错位表头 | 通过 | 探针与 selftest |
@@ -44,7 +45,8 @@
 ## 发现
 
 - 表头复用 `.dir-row` 五列 grid，使用 `.dir-head` 样式；文件夹行补齐 `.meta-size`（`—`）与 `.meta-time`（metadata 修改时间）两列，与文件行列对齐。
-- 排序状态通过目录 URL `sort`/`order` 参数由服务端解析并排序，文件夹始终分组在前，组内按字段排序，同值用名称升序作次级键；非法或只给一个参数回退默认名称升序。
+- 排序状态通过目录 URL `sort`/`order` 逗号列表由服务端解析并排序，支持多列同时存在与优先级序号；点击按顺序追加、再次点击切换升/降序、第三次移除；文件夹始终分组在前，组内按排序键序列排序，同值用名称升序作次级键；非法或只给一个参数回退默认名称升序。
+- 表头四个单元格（名称/大小/修改时间/操作）统一字体样式，最后一列「操作」为不可排序表头。
 - 排序链接会保留当前目录查询中除 `sort`/`order` 外的无关参数；目录页空目录不渲染表头，避免空表与错位。
 - 移动端沿用 ≤720px 隐藏 `.meta-size`/`.meta-time` 的规则，表头两个排序链接同样被隐藏；截图验证无横向溢出。
 - 对齐修正：表头复用数据行的五列 grid；右对齐的大小/时间表头把排序箭头放到文字左侧（`order: -1`），避免空箭头占位把表头文字挤到行值左侧 16px；提高 `.dir-row.dir-head` 选择器优先级，避免表头样式被后续 `.dir-row` 数据行规则覆盖。

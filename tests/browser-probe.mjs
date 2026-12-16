@@ -1660,12 +1660,19 @@ async function main() {
           href: link.getAttribute('href') || '',
           aria: link.getAttribute('aria-sort') || '',
           arrow: link.querySelector('.sort-arrow')?.textContent || '',
+          rank: link.querySelector('.sort-rank')?.textContent || '',
         };
       }
       const rows = [...document.querySelectorAll('.dir-list .dir-row:not(.dir-head)')];
       const folders = rows.filter((row) => row.querySelector('.file-icon.folder'));
       return {
         headerColumns: head ? head.children.length : 0,
+        operation: head?.querySelector('.dir-head-action')?.textContent.trim() || '',
+        operationLink: Boolean(head?.querySelector('.dir-head-action')?.closest('a')),
+        headerStyles: [...(head?.querySelectorAll('.nm, .meta-size, .meta-time, .row-actions') || [])].map((cell) => {
+          const style = getComputedStyle(cell);
+          return style.fontSize + '|' + style.fontWeight + '|' + style.color;
+        }),
         sorts,
         names: rows.map((row) => row.querySelector('.nm')?.textContent.trim() || ''),
         folderCount: folders.length,
@@ -1682,6 +1689,10 @@ async function main() {
       && Object.keys(sortDefault.sorts).sort().join(',') === 'name,size,time'
       && sortDefault.sorts.size.href === '?sort=size&order=desc'
       && sortDefault.sorts.time.href === '?sort=time&order=desc', JSON.stringify(sortDefault));
+    check('操作表头不可排序且表头字体一致', sortDefault.operation === '操作'
+      && sortDefault.operationLink === false
+      && sortDefault.headerStyles.length === 4
+      && new Set(sortDefault.headerStyles).size === 1, JSON.stringify({ operation: sortDefault.operation, styles: sortDefault.headerStyles }));
     check('默认目录在前名称升序', sortDefault.names.join(',') === 'new-folder,old-folder,alpha.md,beta.txt,gamma.bin', JSON.stringify(sortDefault.names));
     check('文件夹显示时间与占位大小', sortDefault.folderCount === 2
       && sortDefault.folders.every((item) => item.size === '—' && item.time.length > 0), JSON.stringify(sortDefault.folders));
@@ -1706,10 +1717,22 @@ async function main() {
     check('按名称降序排序且文件夹在前', sortNameDesc.names.join(',') === 'old-folder,new-folder,gamma.bin,beta.txt,alpha.md', JSON.stringify(sortNameDesc.names));
     check('名称降序表头方向', sortNameDesc.sorts.name.aria === 'descending' && sortNameDesc.sorts.name.arrow === '↓', JSON.stringify(sortNameDesc.sorts.name));
 
+    await goto('/sort-demo/?sort=size,time&order=desc,desc');
+    const sortMulti = await sortState();
+    check('多列排序同时生效并显示优先级', sortMulti.sorts.size.aria === 'descending'
+      && sortMulti.sorts.time.aria === 'descending'
+      && sortMulti.sorts.size.rank === '1'
+      && sortMulti.sorts.time.rank === '2'
+      && sortMulti.sorts.time.href === '?sort=size,time&order=desc,asc', JSON.stringify(sortMulti.sorts));
+
     await goto('/sort-demo/?sort=bad&order=bad');
     const sortBad = await sortState();
     check('非法排序参数回退默认', sortBad.names.join(',') === 'new-folder,old-folder,alpha.md,beta.txt,gamma.bin'
       && sortBad.sorts.name.aria === 'ascending', JSON.stringify(sortBad.names));
+    await goto('/sort-demo/?sort=name&order=asc');
+    const sortRemove = await sortState();
+    check('表头第三次点击移除排序列', sortRemove.sorts.name.href === '?'
+      && sortRemove.sorts.name.aria === 'ascending', JSON.stringify(sortRemove.sorts.name));
 
     await goto('/sort-demo/?foo=bar');
     const sortExtra = await sortState();
