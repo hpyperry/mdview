@@ -188,7 +188,6 @@ chk "非法排序参数回退默认" "$(curl -s "$BASE/?sort=bad&order=bad")" 'a
 chk "操作表头不可排序" "$HOME_HTML" '<span class="row-actions dir-head-action" role="columnheader">操作</span>'
 SORT_MULTI="$(curl -s "$BASE/?sort=size,time&order=desc,asc")"
 chk "多列排序同时生效" "$SORT_MULTI" 'aria-sort="descending" data-sort="size"'
-chk "多列排序优先级序号" "$SORT_MULTI" '<span class="sort-rank" aria-hidden="true">2</span>'
 chk "目录列表" "$HOME_HTML" 'class="dir-list"'
 nchk "目录无项目统计" "$HOME_HTML" '个项目'
 chk "文件夹打包下载入口" "$HOME_HTML" 'sub/?download=zip'

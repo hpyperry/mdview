@@ -1660,37 +1660,45 @@ async function main() {
           href: link.getAttribute('href') || '',
           aria: link.getAttribute('aria-sort') || '',
           arrow: link.querySelector('.sort-arrow')?.textContent || '',
-          rank: link.querySelector('.sort-rank')?.textContent || '',
         };
       }
       const rows = [...document.querySelectorAll('.dir-list .dir-row:not(.dir-head)')];
       const folders = rows.filter((row) => row.querySelector('.file-icon.folder'));
-      const textRight = (el) => {
+      const textEdge = (el, side) => {
         if (!el) return 0;
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         let node;
-        let right = 0;
+        let edge = null;
         while ((node = walker.nextNode())) {
           if (!node.textContent.trim()) continue;
           const range = document.createRange();
           range.selectNodeContents(node);
-          right = Math.max(right, range.getBoundingClientRect().right);
+          const value = side === 'left' ? range.getBoundingClientRect().left : range.getBoundingClientRect().right;
+          edge = edge === null ? value : (side === 'left' ? Math.min(edge, value) : Math.max(edge, value));
         }
-        return Math.round(right);
+        return edge === null ? 0 : Math.round(edge);
       };
+      const rowTime = rows[0]?.querySelector('.meta-time');
+      const headTime = head?.querySelector('.meta-time');
       return {
         headerColumns: head ? head.children.length : 0,
         operation: head?.querySelector('.dir-head-action')?.textContent.trim() || '',
         operationLink: Boolean(head?.querySelector('.dir-head-action')?.closest('a')),
+        rankCount: head ? head.querySelectorAll('.sort-rank').length : 0,
         headerStyles: [...(head?.querySelectorAll('.nm, .meta-size, .meta-time, .row-actions') || [])].map((cell) => {
           const style = getComputedStyle(cell);
           return style.fontSize + '|' + style.fontWeight + '|' + style.color;
         }),
         align: {
-          sizeHead: textRight(head?.querySelector('.meta-size')),
-          sizeRow: textRight(rows[0]?.querySelector('.meta-size')),
-          timeHead: textRight(head?.querySelector('.meta-time')),
-          timeRow: textRight(rows[0]?.querySelector('.meta-time')),
+          nameHead: textEdge(head?.querySelector('.nm'), 'left'),
+          nameRow: textEdge(rows[0]?.querySelector('.nm'), 'left'),
+          sizeHead: textEdge(head?.querySelector('.meta-size'), 'right'),
+          sizeRow: textEdge(rows[0]?.querySelector('.meta-size'), 'right'),
+          timeHead: textEdge(head?.querySelector('.meta-time'), 'right'),
+          timeRow: textEdge(rows[0]?.querySelector('.meta-time'), 'right'),
+          timeHeadSize: headTime ? getComputedStyle(headTime).fontSize : '',
+          timeRowSize: rowTime ? getComputedStyle(rowTime).fontSize : '',
+          timeRowVariant: rowTime ? getComputedStyle(rowTime).fontVariantNumeric : '',
         },
         sorts,
         names: rows.map((row) => row.querySelector('.nm')?.textContent.trim() || ''),
@@ -1712,8 +1720,13 @@ async function main() {
       && sortDefault.operationLink === false
       && sortDefault.headerStyles.length === 4
       && new Set(sortDefault.headerStyles).size === 1, JSON.stringify({ operation: sortDefault.operation, styles: sortDefault.headerStyles }));
-    check('表头大小与修改时间右对齐到数据列', Math.abs(sortDefault.align.sizeHead - sortDefault.align.sizeRow) <= 1
+    check('表头名称左对齐且大小修改时间右对齐到数据列', Math.abs(sortDefault.align.nameHead - sortDefault.align.nameRow) <= 1
+      && Math.abs(sortDefault.align.sizeHead - sortDefault.align.sizeRow) <= 1
       && Math.abs(sortDefault.align.timeHead - sortDefault.align.timeRow) <= 1, JSON.stringify(sortDefault.align));
+    check('修改时间字号一致且使用等宽数字', sortDefault.align.timeHeadSize === '12px'
+      && sortDefault.align.timeRowSize === '12px'
+      && sortDefault.align.timeRowVariant.includes('tabular-nums')
+      && sortDefault.rankCount === 0, JSON.stringify({ align: sortDefault.align, rankCount: sortDefault.rankCount }));
     check('默认目录在前名称升序', sortDefault.names.join(',') === 'new-folder,old-folder,alpha.md,beta.txt,gamma.bin', JSON.stringify(sortDefault.names));
     check('文件夹显示时间与占位大小', sortDefault.folderCount === 2
       && sortDefault.folders.every((item) => item.size === '—' && item.time.length > 0), JSON.stringify(sortDefault.folders));
@@ -1740,12 +1753,13 @@ async function main() {
 
     await goto('/sort-demo/?sort=size,time&order=desc,desc');
     const sortMulti = await sortState();
-    check('多列排序同时生效并显示优先级', sortMulti.sorts.size.aria === 'descending'
+    check('多列排序同时生效且不显示序号', sortMulti.sorts.size.aria === 'descending'
       && sortMulti.sorts.time.aria === 'descending'
-      && sortMulti.sorts.size.rank === '1'
-      && sortMulti.sorts.time.rank === '2'
-      && sortMulti.sorts.time.href === '?sort=size,time&order=desc,asc', JSON.stringify(sortMulti.sorts));
-    check('多列箭头与序号不挤偏表头对齐', Math.abs(sortMulti.align.sizeHead - sortMulti.align.sizeRow) <= 1
+      && sortMulti.sorts.size.arrow === '↓'
+      && sortMulti.sorts.time.arrow === '↓'
+      && sortMulti.rankCount === 0
+      && sortMulti.sorts.time.href === '?sort=size,time&order=desc,asc', JSON.stringify({ sorts: sortMulti.sorts, rankCount: sortMulti.rankCount }));
+    check('多列箭头不挤偏表头对齐', Math.abs(sortMulti.align.sizeHead - sortMulti.align.sizeRow) <= 1
       && Math.abs(sortMulti.align.timeHead - sortMulti.align.timeRow) <= 1, JSON.stringify(sortMulti.align));
 
     await goto('/sort-demo/?sort=bad&order=bad');

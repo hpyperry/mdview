@@ -30,7 +30,7 @@ touch -t 202601050000 tests/fixtures/dir-sort-header/new-folder
 3. 操作：点击「大小」表头。
    预期：URL 变为 `?sort=size&order=desc`，文件夹在前且组内名称升序，文件按大小降序（beta.txt 最大在前、alpha.md 最小）；表头显示 `aria-sort="descending"` 与 ↓；再点一次变 `order=asc` 与 ↑。
 4. 操作：在大小排序基础上点击「修改时间」表头；再点大小表头两次。
-   预期：URL 变为 `?sort=size,time&order=desc,desc`，两个表头同时显示箭头与优先级 1/2；再次点击大小切升序，第三次点击移除大小列只保留时间排序。
+   预期：URL 变为 `?sort=size,time&order=desc,desc`，两个表头同时显示排序箭头（不显示序号）；再次点击大小切升序，第三次点击移除大小列只保留时间排序。
 5. 操作：点击「名称」表头；再点一次进入降序，第三次点击移除。
    预期：`?sort=name&order=asc` → `?sort=name&order=desc` → 回到无排序参数的默认地址（名称默认升序）；文件夹仍在前。
 6. 操作：访问 `/?sort=bad&order=bad` 或 `/?sort=time`；点击压缩包虚拟目录 `/sample.zip/` 的表头（需在含压缩包根）。

@@ -2310,7 +2310,7 @@ fn dir_sort_header(query: &HashMap<String, String>, sort: &DirSort) -> String {
         let position = effective.iter().position(|item| item.field == field);
         let next_keys = next_dir_sort_keys(sort, field);
         let href = dir_sort_href(query, &next_keys);
-        let (aria_sort, arrow, rank) = match position {
+        let (aria_sort, arrow) = match position {
             Some(index) => {
                 let order = effective[index].order;
                 (
@@ -2322,19 +2322,11 @@ fn dir_sort_header(query: &HashMap<String, String>, sort: &DirSort) -> String {
                         DirSortOrder::Asc => "↑",
                         DirSortOrder::Desc => "↓",
                     },
-                    if effective.len() > 1 {
-                        (index + 1).to_string()
-                    } else {
-                        String::new()
-                    },
                 )
             }
-            None => ("none", "", String::new()),
+            None => ("none", ""),
         };
-        let controls = format!(
-            "<span class=\"sort-arrow\" aria-hidden=\"true\">{arrow}</span>\
-             <span class=\"sort-rank\" aria-hidden=\"true\">{rank}</span>"
-        );
+        let controls = format!("<span class=\"sort-arrow\" aria-hidden=\"true\">{arrow}</span>");
         let content = if matches!(field, DirSortField::Size | DirSortField::Time) {
             format!("{controls}{label}")
         } else {
