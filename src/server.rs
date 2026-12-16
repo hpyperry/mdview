@@ -3385,16 +3385,27 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
     } else {
         Some(state.store_token(rel))
     };
-    let offline_action = {
-        let action = PageAction::button("export-offline", "导出离线包", "download")
-            .class("export-action")
-            .aria("导出离线包")
-            .data("export-offline-url", format!("/{encoded}?__mdview=offline"));
-        match offline_open_token {
-            Some(token) => action.data("export-offline-open", token),
-            None => action,
-        }
-    };
+    let mut html_action = PageAction::button("export-html", "导出 HTML", "file-code")
+        .class("export-action")
+        .aria("导出 HTML")
+        .data("export-max-bytes", state.export_max_bytes.to_string())
+        .data("export-max-pages", state.export_max_pages.to_string())
+        .data("export-max-depth", state.export_max_depth.to_string())
+        .data(
+            "export-follow-links",
+            if state.trust.trusted && !state.safe {
+                "1"
+            } else {
+                "0"
+            },
+        )
+        .data("export-offline-url", format!("/{encoded}?__mdview=offline"));
+    if let Some(token) = offline_open_token {
+        html_action = html_action.data("export-offline-open", token);
+    }
+    if state.safe {
+        html_action = html_action.data("export-offline-disabled", "1");
+    }
     let head = PageHead::new("doc-head", &crumbs, name)
         .meta(PageMeta::with_icon("book", "Markdown").class("doc-kind"))
         .meta(PageMeta::text(format_size(size)))
@@ -3428,23 +3439,7 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
                 .class("export-action")
                 .aria("导出 PDF"),
         )
-        .action(
-            PageAction::button("export-html", "导出 HTML", "file-code")
-                .class("export-action")
-                .aria("导出 HTML")
-                .data("export-max-bytes", state.export_max_bytes.to_string())
-                .data("export-max-pages", state.export_max_pages.to_string())
-                .data("export-max-depth", state.export_max_depth.to_string())
-                .data(
-                    "export-follow-links",
-                    if state.trust.trusted && !state.safe {
-                        "1"
-                    } else {
-                        "0"
-                    },
-                ),
-        )
-        .action(offline_action)
+        .action(html_action)
         .topbar_title()
         .island()
         .file_tools();
@@ -5378,6 +5373,8 @@ mod tests {
         assert!(html.contains("data-export-max-pages=\"200\""));
         assert!(html.contains("data-export-max-depth=\"16\""));
         assert!(html.contains("data-export-follow-links=\"1\""));
+        assert!(html.contains("data-export-offline-url=\"/a.md?__mdview=offline\""));
+        assert!(!html.contains("id=\"export-offline\""), "{html}");
         assert!(html.contains("class=\"markdown-body\""));
         assert!(html.contains("id=\"nav-toggle\""));
         assert!(html.contains("id=\"nav-panel\""));
@@ -5418,8 +5415,15 @@ mod tests {
         );
 
         let safe = app(state(dir.path(), true, 0, 0));
-        let (status, _, _) = call(safe, Method::GET, "/a.md?__mdview=export").await;
+        let (status, _, _) = call(safe.clone(), Method::GET, "/a.md?__mdview=export").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+        let (status, _, body) = call(safe, Method::GET, "/a.md").await;
+        assert_eq!(status, StatusCode::OK);
+        let html = String::from_utf8(body).unwrap();
+        assert!(
+            html.contains("data-export-offline-disabled=\"1\""),
+            "{html}"
+        );
     }
 
     #[tokio::test]
@@ -6114,9 +6118,12 @@ mod tests {
     #[tokio::test]
     async fn offline_package_builds_zip_and_requires_trust() {
         let dir = fixture();
+        std::fs::create_dir_all(dir.path().join("目录")).unwrap();
+        std::fs::write(dir.path().join("目录").join("标.md"), "# 标\n").unwrap();
         std::fs::write(
             dir.path().join("doc.md"),
-            "# Offline\n\n[other](other.md)\n\n![img](pic.png)\n",
+            "# Offline\n\n[other](other.md)\n\n![img](pic.png)\n\n\
+             [标](目录/标.md)\n\n`[说明](目录/标.md)`\n",
         )
         .unwrap();
         std::fs::write(
@@ -6155,6 +6162,10 @@ mod tests {
         );
         assert!(names.iter().any(|name| name == "pic.png"), "{names:?}");
         assert!(
+            names.iter().any(|name| name == "目录/标.md.html"),
+            "{names:?}"
+        );
+        assert!(
             names.iter().any(|name| name == "_mdview/offline.css"),
             "{names:?}"
         );
@@ -6163,6 +6174,10 @@ mod tests {
             .unwrap();
         assert!(
             index_html.contains("href=\"other.md.html\""),
+            "{index_html}"
+        );
+        assert!(
+            index_html.contains("href=\"目录/标.md.html\""),
             "{index_html}"
         );
         assert!(index_html.contains("src=\"pic.png\""), "{index_html}");

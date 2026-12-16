@@ -179,7 +179,9 @@ fn extract_markdown_refs(text: &str) -> Vec<String> {
             } else {
                 let mut depth = 0usize;
                 while cursor < bytes.len() {
-                    let ch = bytes[cursor] as char;
+                    let Some(ch) = text[cursor..].chars().next() else {
+                        break;
+                    };
                     if ch == '(' {
                         depth += 1;
                     } else if ch == ')' && depth == 0 {
@@ -189,7 +191,7 @@ fn extract_markdown_refs(text: &str) -> Vec<String> {
                     } else if ch.is_whitespace() {
                         break;
                     }
-                    cursor += 1;
+                    cursor += ch.len_utf8();
                 }
                 refs.push(text[start..cursor].to_string());
             }
@@ -746,4 +748,48 @@ pub fn build_zip(
         size,
         files: files_count,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn markdown_refs_preserve_multibyte_links() {
+        let text = "<p><code>[说明](目录/标.md)</code> <a href=\"/目录/标.md\">中文</a></p>";
+        let refs = extract_markdown_refs(text);
+        assert!(refs.iter().any(|item| item == "目录/标.md"), "{refs:?}");
+        assert!(refs.iter().any(|item| item == "/目录/标.md"), "{refs:?}");
+    }
+
+    #[test]
+    fn build_zip_handles_chinese_markdown_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("目录")).unwrap();
+        std::fs::write(root.join("目录").join("标.md"), "# 标\n").unwrap();
+        std::fs::write(
+            root.join("doc.md"),
+            "# 文档\n\n[标](目录/标.md)\n\n`[说明](目录/标.md)`\n",
+        )
+        .unwrap();
+        let built = build_zip(root, "doc.md", true, "xcode", "light").unwrap();
+        assert!(built.size > 0);
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(&built.temp).unwrap()).unwrap();
+        let names: Vec<String> = (0..archive.len())
+            .map(|index| archive.by_index(index).unwrap().name().unwrap().to_string())
+            .collect();
+        assert!(names.iter().any(|name| name == "index.html"), "{names:?}");
+        assert!(
+            names.iter().any(|name| name == "目录/标.md.html"),
+            "{names:?}"
+        );
+        let mut index_html = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("index.html").unwrap(), &mut index_html)
+            .unwrap();
+        assert!(
+            index_html.contains("href=\"目录/标.md.html\""),
+            "{index_html}"
+        );
+    }
 }

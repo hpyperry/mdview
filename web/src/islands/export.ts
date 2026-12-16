@@ -1489,12 +1489,101 @@ async function renderPng(article: HTMLElement, name: string, progress: Progress)
   download(blob, `${safeName(name)}.png`);
 }
 
+interface ExportMenu {
+  root: HTMLElement;
+  single: HTMLButtonElement;
+  offline: HTMLButtonElement;
+  open: () => void;
+  close: (restoreFocus?: boolean) => void;
+  isOpen: () => boolean;
+}
+
+function createExportMenu(button: HTMLButtonElement): ExportMenu {
+  const root = document.createElement('div');
+  root.className = 'export-menu';
+  root.id = 'export-menu';
+  root.setAttribute('role', 'menu');
+  root.setAttribute('aria-label', '导出 HTML');
+  root.hidden = true;
+
+  const makeItem = (
+    choice: 'single' | 'offline',
+    title: string,
+    description: string,
+  ): HTMLButtonElement => {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'export-choice';
+    item.id = `export-${choice}`;
+    item.dataset.exportChoice = choice;
+    item.setAttribute('role', 'menuitem');
+    const titleNode = document.createElement('span');
+    titleNode.className = 'export-choice-title';
+    titleNode.textContent = title;
+    const descNode = document.createElement('span');
+    descNode.className = 'export-choice-desc';
+    descNode.textContent = description;
+    item.append(titleNode, descNode);
+    root.appendChild(item);
+    return item;
+  };
+
+  const single = makeItem('single', '单文件 HTML', '当前文档与图片，导出为单个 HTML 文件');
+  const offline = makeItem('offline', '离线包', '当前文档和可达资源，打包为 ZIP 文件');
+  if (button.dataset.exportOfflineDisabled === '1' || !button.dataset.exportOfflineUrl) {
+    offline.disabled = true;
+    const desc = offline.querySelector<HTMLElement>('.export-choice-desc');
+    if (desc) desc.textContent = '当前模式下不可用';
+  }
+
+  document.body.appendChild(root);
+  button.setAttribute('aria-haspopup', 'menu');
+  button.setAttribute('aria-controls', root.id);
+  button.setAttribute('aria-expanded', 'false');
+
+  const close = (restoreFocus = false): void => {
+    if (root.hidden) return;
+    root.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) button.focus();
+  };
+
+  const open = (): void => {
+    if (!root.hidden) return;
+    root.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    const rect = button.getBoundingClientRect();
+    const width = root.offsetWidth;
+    const height = root.offsetHeight;
+    const margin = 8;
+    const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin));
+    let top = rect.bottom + 8;
+    if (top + height > window.innerHeight - margin) {
+      top = Math.max(margin, rect.top - height - 8);
+    }
+    root.style.left = `${Math.round(left)}px`;
+    root.style.top = `${Math.round(top)}px`;
+    single.focus({ preventScroll: true });
+  };
+
+  root.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const items = [single, offline].filter((item) => !item.disabled);
+    if (items.length === 0) return;
+    event.preventDefault();
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const delta = event.key === 'ArrowDown' ? 1 : -1;
+    items[(current + delta + items.length) % items.length].focus();
+  });
+
+  return { root, single, offline, open, close, isOpen: () => !root.hidden };
+}
+
 export function mountExport(): void {
   const pngButton = document.getElementById('export-png') as HTMLButtonElement | null;
   const pdfButton = document.getElementById('export-pdf') as HTMLButtonElement | null;
   const htmlButton = document.getElementById('export-html') as HTMLButtonElement | null;
-  const offlineButton = document.getElementById('export-offline') as HTMLButtonElement | null;
-  if (!pngButton && !pdfButton && !htmlButton && !offlineButton) return;
+  if (!pngButton && !pdfButton && !htmlButton) return;
 
   const name = pngButton?.dataset.exportName || document.title.replace(/ · mdview$/, '');
   const exportMaxBytes = readExportMaxBytes(htmlButton);
@@ -1504,7 +1593,8 @@ export function mountExport(): void {
   const downloadLink = document.querySelector<HTMLAnchorElement>(
     '.island-actions a.action[href*="?download=1"], .more-panel a.action[href*="?download=1"]',
   );
-  const buttons = [pngButton, pdfButton, htmlButton, offlineButton].filter(Boolean) as HTMLButtonElement[];
+  const buttons = [pngButton, pdfButton, htmlButton].filter(Boolean) as HTMLButtonElement[];
+  const exportMenu = htmlButton ? createExportMenu(htmlButton) : null;
   let busy = false;
   let bar: HTMLElement | null = null;
   let fill: HTMLElement | null = null;
@@ -1555,6 +1645,7 @@ export function mountExport(): void {
 
   const begin = (label: string): boolean => {
     if (busy) return false;
+    exportMenu?.close();
     busy = true;
     startProgress(label);
     return true;
@@ -1578,7 +1669,7 @@ export function mountExport(): void {
     window.print();
   });
 
-  htmlButton?.addEventListener('click', async () => {
+  const runSingleHtml = async (): Promise<void> => {
     const article = document.querySelector<HTMLElement>('.markdown-body');
     if (!article || !begin('打包文件')) return;
     try {
@@ -1593,27 +1684,27 @@ export function mountExport(): void {
       updateProgress(0.8, '写入文件');
       download(new Blob([result.html], { type: 'text/html;charset=utf-8' }), `${safeName(name)}.html`);
       if (result.warning) showToast('内容较大，建议改用导出离线包', 4000);
-      flashDone(htmlButton);
+      if (htmlButton) flashDone(htmlButton);
     } catch (error) {
       console.error('[mdview] export html failed', error);
       showToast('导出失败，请重试');
     } finally {
       finish();
     }
-  });
+  };
 
-  offlineButton?.addEventListener('click', async () => {
+  const runOffline = async (): Promise<void> => {
     const article = document.querySelector<HTMLElement>('.markdown-body');
     if (!article || !begin('生成离线包')) return;
     try {
-      const baseUrl = offlineButton.dataset.exportOfflineUrl;
+      const baseUrl = htmlButton?.dataset.exportOfflineUrl;
       if (!baseUrl) throw new Error('导出离线包失败，请重试');
       const prepare = new URL(baseUrl, location.href);
       prepare.searchParams.set('__mdview', 'offline');
       prepare.searchParams.set('prepare', '1');
       prepare.searchParams.set('style', document.documentElement.dataset.style === 'classic' ? 'classic' : 'xcode');
       prepare.searchParams.set('theme', resolvedTheme());
-      const openToken = offlineButton.dataset.exportOfflineOpen;
+      const openToken = htmlButton?.dataset.exportOfflineOpen;
       if (openToken) prepare.searchParams.set('open', openToken);
       updateProgress(0.1, '生成离线包');
       const response = await fetch(prepare.toString(), { credentials: 'same-origin' });
@@ -1641,14 +1732,43 @@ export function mountExport(): void {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      flashDone(offlineButton);
+      if (htmlButton) flashDone(htmlButton);
     } catch (error) {
       console.error('[mdview] export offline failed', error);
       showToast(error instanceof Error ? error.message : '导出离线包失败，请重试');
     } finally {
       finish();
     }
-  });
+  };
+
+  if (htmlButton && exportMenu) {
+    htmlButton.addEventListener('click', () => {
+      if (busy) return;
+      if (exportMenu.isOpen()) exportMenu.close();
+      else exportMenu.open();
+    });
+    exportMenu.single.addEventListener('click', () => {
+      exportMenu.close();
+      void runSingleHtml();
+    });
+    exportMenu.offline.addEventListener('click', () => {
+      exportMenu.close();
+      void runOffline();
+    });
+    document.addEventListener('click', (event) => {
+      if (!exportMenu.isOpen()) return;
+      const target = event.target as Node | null;
+      if (target && (exportMenu.root.contains(target) || htmlButton.contains(target))) return;
+      exportMenu.close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && exportMenu.isOpen()) {
+        exportMenu.close(true);
+      }
+    });
+    window.addEventListener('resize', () => exportMenu.close());
+    document.addEventListener('scroll', () => exportMenu.close(), true);
+  }
 
   pngButton?.addEventListener('click', async () => {
     const article = document.querySelector<HTMLElement>('.markdown-body');
