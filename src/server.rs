@@ -2272,7 +2272,7 @@ async fn list_dir_with(
     } else {
         let header = "<div class=\"dir-head\" role=\"row\">\
              <span class=\"head-icon\" aria-hidden=\"true\"></span>\
-             <span class=\"head-col head-name\" role=\"columnheader\" aria-sort=\"ascending\">\
+             <span class=\"head-col head-name\" role=\"columnheader\" aria-sort=\"none\">\
              <button class=\"dir-sort\" type=\"button\" data-sort=\"name\" title=\"按名称排序\" disabled>\
              名称<span class=\"sort-mark\" aria-hidden=\"true\"></span></button></span>\
              <span class=\"head-col head-size\" role=\"columnheader\" aria-sort=\"none\">\
@@ -4887,6 +4887,8 @@ mod tests {
         assert!(html.contains("data-sort=\"name\""), "{html}");
         assert!(html.contains("data-sort=\"size\""), "{html}");
         assert!(html.contains("data-sort=\"time\""), "{html}");
+        assert!(!html.contains("aria-sort=\"ascending\""), "{html}");
+        assert_eq!(html.matches("aria-sort=\"none\"").count(), 3, "{html}");
         let folder_row = html
             .split("<div class=\"dir-row\"")
             .find(|chunk| chunk.starts_with(" data-kind=\"dir\""))

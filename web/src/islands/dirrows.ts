@@ -83,7 +83,7 @@ function mountDirSort(): void {
   const rows = Array.from(listEl.querySelectorAll<HTMLElement>(':scope > .dir-row'));
   if (rows.length === 0) return;
   const buttons = Array.from(headEl.querySelectorAll<HTMLButtonElement>('.dir-sort'));
-  let state: { key: SortKey; dir: SortDir } = { key: 'name', dir: 'asc' };
+  let state: { key: SortKey | null; dir: SortDir } = { key: null, dir: 'asc' };
 
   function nameOf(row: HTMLElement): string {
     return row.querySelector('.nm')?.textContent ?? '';
@@ -94,7 +94,7 @@ function mountDirSort(): void {
     const bDir = b.dataset.kind === 'dir';
     if (aDir !== bDir) return aDir ? -1 : 1;
     let primary = 0;
-    if (state.key === 'name') {
+    if (state.key === 'name' || state.key === null) {
       primary = compareText(nameOf(a), nameOf(b));
     } else if (state.key === 'time' || !aDir) {
       const attr = state.key === 'size' ? 'size' : 'mtime';
@@ -132,6 +132,8 @@ function mountDirSort(): void {
       if (key !== 'name' && key !== 'size' && key !== 'time') return;
       if (state.key === key) {
         state = { key, dir: state.dir === 'asc' ? 'desc' : 'asc' };
+      } else if (state.key === null && key === 'name') {
+        state = { key, dir: 'desc' };
       } else {
         state = { key, dir: 'asc' };
       }
