@@ -2270,7 +2270,7 @@ fn dir_sort_header(query: &HashMap<String, String>, sort: DirSort) -> String {
             ("none", "")
         };
         let controls = format!("<span class=\"sort-arrow\" aria-hidden=\"true\">{arrow}</span>");
-        let content = if matches!(field, DirSortField::Size | DirSortField::Time) {
+        let content = if matches!(field, DirSortField::Size) {
             format!("{controls}{label}")
         } else {
             format!("{label}{controls}")
@@ -2287,7 +2287,6 @@ fn dir_sort_header(query: &HashMap<String, String>, sort: DirSort) -> String {
     };
     format!(
         "<div class=\"dir-row dir-head\" role=\"row\">\
-         <span class=\"file-icon dir-head-icon\" aria-hidden=\"true\"></span>\
          {name}{size}{time}\
          <span class=\"row-actions dir-head-action\" role=\"columnheader\">操作</span></div>",
         name = column(DirSortField::Name, "name", "名称", "nm"),
