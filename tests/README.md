@@ -8,9 +8,9 @@ Rust 实现的断言分多组：
 | `tests/golden.rs` + `tests/golden/` | 27 条 curated golden 的逐字节输出（accepted deviation 带 `note`） | `cargo test --test golden` |
 | `src/` 的 `#[cfg(test)]` | 模块内单元测试（90 项：render 11 / server 52 / encoding 8 / trust 7 / cli 5 / assets 1 / archive 6） | `cargo test --lib` |
 | `web/src/` | TypeScript 类型检查（岛运行时、Preact 组件、源码岛） | `npm --prefix web run typecheck` |
-| `selftest-rust.sh` | 真二进制的 black-box HTTP 断言（321 项：目录/渲染/源码/大源码全文分块/导航分层预载与 `dir` 校验/岛清单/下载/搜索/Trust/CSP/HTML 信任原文与未信任沙箱/子资源/压缩包虚拟目录与包内条目（ZIP 容器、tar.bz2/tar.xz）/SVG sandbox/安全/文件系统边界/文件尾斜杠/内部 URL 与同名文件碰撞/.markdown 与 .mdx/safe 搜索过滤/GBK 与 UTF-16 编码/charset/旧客户端子资源 MIME/导出 HTML 命令限制注入） | `bash tests/selftest-rust.sh` |
+| `selftest-rust.sh` | 真二进制的 black-box HTTP 断言（329 项：目录/渲染/源码/大源码全文分块/导航分层预载与 `dir` 校验/岛清单/下载/搜索/Trust/CSP/HTML 信任原文与未信任沙箱/子资源/压缩包虚拟目录与包内条目（ZIP 容器、tar.bz2/tar.xz）/SVG sandbox/安全/文件系统边界/文件尾斜杠/内部 URL 与同名文件碰撞/.markdown 与 .mdx/safe 搜索过滤/GBK 与 UTF-16 编码/charset/旧客户端子资源 MIME/导出 HTML 命令限制注入） | `bash tests/selftest-rust.sh` |
 | `trust-tty.sh` + `trust-tty.exp` | 真实 pty 下的信任询问、持久化、非 TTY 默认（9 项） | `bash tests/trust-tty.sh` |
-| `browser-probe.mjs` | headless Chrome 验收（570 项）：全宽内容面与顶栏对齐/固定主岛与岛内滚动/干净顶栏与内容区页头岛/统一 PageHead 页头/≥1280 分栏动效/源码页无下载/导航空闲预取与分层展开/三层边界与 `dir` 懒加载/悬停预热/深页 active 脊柱/目录只展开/文件导航/TOC 悬停文字大纲与 scroll-spy/搜索弹层与整行结果/渐进搜索分批与继续搜索/渲染块行定位/源码页头/HTML 信任原文与未信任第二 origin（module/storage/SW/fetch）/源码切换/右侧 TOC 常驻岛与细轨/目录列对齐/压缩包虚拟目录与包内预览（JAR/EPUB/CBZ、tar.bz2、xhtml 源码页）/SVG 直开脚本阻断/主题快速切换与状态反馈/引用块留白/导出图片与打印样式/旧引擎回退/岛水合/语言条/复制/放大/大源码分块/无 JS 全文/GBK 与 UTF-16 编码标签/导出 HTML 图片原字节内嵌与预算回退/导出 HTML 原始脚本行为与代码复制/链接文档递归内嵌与文件内 hash 导航/完整离线包下载 | `node tests/browser-probe.mjs` |
+| `browser-probe.mjs` | headless Chrome 验收（577 项）：全宽内容面与顶栏对齐/固定主岛与岛内滚动/干净顶栏与内容区页头岛/统一 PageHead 页头/≥1280 分栏动效/源码页无下载/导航空闲预取与分层展开/三层边界与 `dir` 懒加载/悬停预热/深页 active 脊柱/目录只展开/文件导航/TOC 悬停文字大纲与 scroll-spy/搜索弹层与整行结果/渐进搜索分批与继续搜索/渲染块行定位/源码页头/HTML 信任原文与未信任第二 origin（module/storage/SW/fetch）/源码切换/右侧 TOC 常驻岛与细轨/目录列对齐/压缩包虚拟目录与包内预览（JAR/EPUB/CBZ、tar.bz2、xhtml 源码页）/SVG 直开脚本阻断/主题快速切换与状态反馈/引用块留白/导出图片与打印样式/旧引擎回退/岛水合/语言条/复制/放大/大源码分块/无 JS 全文/GBK 与 UTF-16 编码标签/导出 HTML 图片原字节内嵌与预算回退/导出 HTML 原始脚本行为与代码复制/链接文档递归内嵌与文件内 hash 导航/完整离线包下载 | `node tests/browser-probe.mjs` |
 | `perf-source.mjs` | 源码页性能预算：100 KB / 1 MB / 10 MB / 1 MB Rust（真实 Chrome，含末行完整性检查） | `node tests/perf-source.mjs` |
 | `smoke-artifact.sh` | 对已构建二进制做目录/渲染/资产/下载/CSP 冒烟（7 项） | `bash tests/smoke-artifact.sh <二进制>` |
 | `check-doc-links.mjs` | 检查 Markdown 内部链接（跳过代码块、归档与站内根 URL） | `node tests/check-doc-links.mjs` |
@@ -23,6 +23,7 @@ Rust 实现的断言分多组：
 | `fixtures/encodings/` | GBK Markdown/文本/CSS、UTF-16LE、UTF-32LE BOM 夹具 | 编码检测与 charset 断言 |
 | `fixtures/dir-sort/` | 两个文件夹与三个不同大小/修改时间的文件 | 目录表头与排序、文件夹时间显示（F-118） |
 | `fixtures/export-html-menu/` | 含中文链接/代码示例与 SVG 图片的文档 | 导出 HTML 选择菜单、离线包中文链接与安全模式（F-119） |
+| `fixtures/file-type-icons/` | 40 类后缀/文件名文件、未知后缀与文件夹 | 目录文件类型图标、回退与响应式（F-120） |
 | `fixtures/nav-lazy/root/` | 四层以上目录、同级文件、根文件与另一分支 | 三层预载、`dir=` 按需展开、`active` 脊柱 |
 | `fixtures/static-parity/` | 同名 `search`/`_nav`/`_assets`、`.markdown`/`.mdx`、`sub/index.html` | 内部 URL、尾斜杠与扩展名手动复测 |
 | `fixtures/chromium-baseline/` | 旧内核自检页 `probe.html`（特性支持 + 静态色板计算值） | 见 [fixtures/chromium-baseline/README.md](fixtures/chromium-baseline/README.md) |

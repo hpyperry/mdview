@@ -316,6 +316,7 @@ html.no-js .sort-mark { display: none; }
 .file-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; background: var(--surface-2); color: var(--muted); flex: 0 0 auto; }
 .file-icon.folder { color: var(--accent); background: var(--accent-soft); }
 .file-icon .icon { width: 16px; height: 16px; }
+.file-icon .file-type-icon { width: 18px; height: 18px; display: block; flex: 0 0 auto; }
 .dir-row .nm { min-width: 0; color: var(--fg); text-decoration: none; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
 .dir-row .nm:hover { color: var(--accent); text-decoration: underline; }
 .dir-row .meta-size, .dir-row .meta-time {

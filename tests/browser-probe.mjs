@@ -315,6 +315,20 @@ async function writeFixture(root) {
   await utimes(join(sortRoot, 'a-small.txt'), sortStamp(3), sortStamp(3));
   await utimes(join(sortRoot, 'c-medium.txt'), sortStamp(4), sortStamp(4));
   await utimes(join(sortRoot, 'alpha-folder'), sortStamp(5), sortStamp(5));
+  const iconRoot = join(root, 'icon-test');
+  await mkdir(join(iconRoot, 'folder'), { recursive: true });
+  const iconFiles = [
+    'note.md', 'data.json', 'app.mjs', 'app.ts', 'script.py', 'main.go', 'lib.rs',
+    'Main.java', 'Main.kt', 'base.c', 'base.cpp', 'Program.cs', 'app.rb', 'index.php',
+    'tool.lua', 'run.sh', 'page.html', 'site.css', 'site.scss', 'theme.less',
+    'data.xml', 'config.yml', 'Cargo.toml', 'settings.ini', 'Dockerfile', 'Makefile',
+    'archive.zip', 'library.jar', 'book.epub', 'report.pdf', 'UPPER.PDF', 'letter.docx',
+    'slides.pptx', 'sheet.xlsx', 'photo.png', 'diagram.svg', 'song.mp3', 'clip.mp4',
+    'font.woff2', 'notes.txt', 'schema.sql', 'unknown.xyz', 'README',
+  ];
+  for (const name of iconFiles) {
+    await writeFile(join(iconRoot, name), 'icon fixture\n');
+  }
 }
 
 async function main() {
@@ -1844,6 +1858,15 @@ async function main() {
         getComputedStyle(head.querySelector('.head-time')).display === 'none' &&
         getComputedStyle(head.querySelector('.head-name')).display !== 'none';
     })()`)) === true);
+    await goto('/icon-test/');
+    check('390 文件类型图标不溢出', (await evaluate(`(() => {
+      const row = [...document.querySelectorAll('.dir-row')].find((node) => node.dataset.file === 'note.md');
+      const icon = row?.querySelector('.file-icon svg');
+      const rect = icon?.getBoundingClientRect();
+      return document.documentElement.scrollWidth <= innerWidth + 1 &&
+        Boolean(rect) && Math.round(rect.width) === 18 &&
+        Math.round(rect.left) >= 0 && Math.round(rect.right) <= innerWidth;
+    })()`)) === true);
     await goto('/page.md');
     const narrowProse = await evaluate(`(() => {
       const prose = document.querySelector('.doc-prose');
@@ -2801,6 +2824,97 @@ async function main() {
     check('文件夹有打包下载入口', (await evaluate('!!document.querySelector(".dir-row a[data-zip]")')) === true);
     check('文件夹下载 hover 只有下载', (await evaluate('document.querySelector(".dir-row a[data-zip]")?.getAttribute("data-tip")')) === '下载');
     check('目录页不加载 highlight.js', (await evaluate(`!document.querySelector('script[src*="/_assets/highlight.js"]')`)) === true);
+
+    console.log('== file type icons ==');
+    await goto('/icon-test/');
+    const iconRows = await evaluate(`(() => [...document.querySelectorAll('.dir-row[data-file]')].map((row) => {
+      const svg = row.querySelector('.file-icon svg');
+      const painted = svg?.querySelector('[fill]:not([fill="none"])');
+      return {
+        file: row.dataset.file,
+        cls: svg?.getAttribute('class') || '',
+        fill: painted ? getComputedStyle(painted).fill : '',
+        box: Math.round(svg?.getBoundingClientRect().width || 0),
+        external: Boolean(svg?.querySelector('image, script')),
+        source: Boolean(row.querySelector('a[href*="?raw=1"]')),
+        media: row.dataset.media || '',
+      };
+    }))()`);
+    const expectedIcons = {
+      'note.md': 'markdown',
+      'data.json': 'json',
+      'app.mjs': 'javascript',
+      'app.ts': 'typescript',
+      'script.py': 'python',
+      'main.go': 'go',
+      'lib.rs': 'rust',
+      'Main.java': 'java',
+      'Main.kt': 'kotlin',
+      'base.c': 'c',
+      'base.cpp': 'cpp',
+      'Program.cs': 'csharp',
+      'app.rb': 'ruby',
+      'index.php': 'php',
+      'tool.lua': 'lua',
+      'run.sh': 'console',
+      'page.html': 'html',
+      'site.css': 'css',
+      'site.scss': 'sass',
+      'theme.less': 'less',
+      'data.xml': 'xml',
+      'config.yml': 'yaml',
+      'Cargo.toml': 'toml',
+      'settings.ini': 'settings',
+      'Dockerfile': 'docker',
+      'Makefile': 'makefile',
+      'archive.zip': 'zip',
+      'library.jar': 'jar',
+      'book.epub': 'epub',
+      'report.pdf': 'pdf',
+      'UPPER.PDF': 'pdf',
+      'letter.docx': 'word',
+      'slides.pptx': 'powerpoint',
+      'sheet.xlsx': 'table',
+      'photo.png': 'image',
+      'diagram.svg': 'svg',
+      'song.mp3': 'audio',
+      'clip.mp4': 'video',
+      'font.woff2': 'font',
+      'notes.txt': 'document',
+      'schema.sql': 'database',
+    };
+    const byFile = Object.fromEntries(iconRows.map((row) => [row.file, row]));
+    const wrongIcons = Object.entries(expectedIcons).filter(([file, icon]) => {
+      const row = byFile[file];
+      return !row || !row.cls.split(/\s+/).includes(`file-type-icon-${icon}`) || row.box !== 18;
+    });
+    check('代表后缀显示对应类型图标', wrongIcons.length === 0 && Object.entries(expectedIcons).every(([file, icon]) => byFile[file]?.cls.includes(`file-type-icon-${icon}`)), JSON.stringify(wrongIcons));
+    check('类型图标内联无外链且保留填充色', iconRows.filter((row) => expectedIcons[row.file]).every((row) => !row.external && row.fill !== '' && row.fill !== 'none' && row.fill !== 'rgba(0, 0, 0, 0)'), JSON.stringify(iconRows.filter((row) => row.fill === '' || row.fill === 'none')));
+    check('未知与无后缀回退通用图标', ['unknown.xyz', 'README'].every((file) => {
+      const row = byFile[file];
+      return row && row.cls.includes('icon') && !row.cls.includes('file-type-icon') && row.box === 16;
+    }), JSON.stringify([byFile['unknown.xyz'], byFile['README']]));
+    check('类型图标保留目录行行为', byFile['page.html']?.source === true && byFile['photo.png']?.media === 'image' && byFile['clip.mp4']?.media === 'video' && byFile['song.mp3']?.media === 'audio');
+    const folderIcon = await evaluate(`(() => {
+      const row = document.querySelector('.dir-row[data-kind="dir"]');
+      const icon = row?.querySelector('.file-icon');
+      const svg = icon?.querySelector('svg');
+      return { folder: icon?.classList.contains('folder'), colored: Boolean(svg?.classList.contains('file-type-icon')), link: Boolean(row?.querySelector('a[data-zip]')) };
+    })()`);
+    check('文件夹图标保持线性样式', folderIcon.folder === true && folderIcon.colored === false && folderIcon.link === true, JSON.stringify(folderIcon));
+    const darkIcon = await evaluate(`(() => {
+      document.documentElement.dataset.theme = 'dark';
+      const row = document.querySelector('.dir-row[data-file="lib.rs"]');
+      const path = row.querySelector('[fill]:not([fill="none"])');
+      const box = row.querySelector('.file-icon');
+      const result = { fill: getComputedStyle(path).fill, bg: getComputedStyle(box).backgroundColor };
+      document.documentElement.dataset.style = 'classic';
+      result.classicFill = getComputedStyle(path).fill;
+      delete document.documentElement.dataset.style;
+      delete document.documentElement.dataset.theme;
+      return result;
+    })()`);
+    check('深色与经典预设保留图标填充色', darkIcon.fill !== 'none' && darkIcon.fill !== 'rgba(0, 0, 0, 0)' && darkIcon.fill !== darkIcon.bg && darkIcon.classicFill === darkIcon.fill, JSON.stringify(darkIcon));
 
     console.log('== directory header and sorting ==');
     await goto('/sort-test/');
