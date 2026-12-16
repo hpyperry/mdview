@@ -2820,13 +2820,21 @@ async function main() {
         sortable,
         sizeAligned: Boolean(rowSize && headSize) && Math.abs(rowSize.right - headSize.right) <= 1,
         timeAligned: Boolean(rowTime && headTime) && Math.abs(rowTime.right - headTime.right) <= 1,
-        nameAria: head.querySelector('.head-name')?.getAttribute('aria-sort'),
+        ariaSorts: [...head.querySelectorAll('[aria-sort]')].map((el) => el.getAttribute('aria-sort')),
+        activeSortMarks: [...head.querySelectorAll('.head-col')].filter((col) => {
+          const mark = col.querySelector('.sort-mark');
+          return mark && getComputedStyle(mark, '::after').content !== 'none';
+        }).length,
       };
     })()`);
     check('目录有表头', Boolean(headState) && ['名称', '大小', '修改时间', '操作'].every((label) => headState.text.includes(label)), JSON.stringify(headState));
     check('表头可按名称/大小/时间排序', sameOrder(headState?.sortable, ['name', 'size', 'time']), JSON.stringify(headState));
     check('表头列与目录行对齐', headState?.sizeAligned === true && headState?.timeAligned === true, JSON.stringify(headState));
-    check('默认按名称升序', headState?.nameAria === 'ascending', JSON.stringify(headState));
+    check(
+      '默认名称升序但表头无选中态',
+      sameOrder(headState?.ariaSorts, ['none', 'none', 'none']) && headState?.activeSortMarks === 0,
+      JSON.stringify(headState),
+    );
     check('日期与大小列使用等宽数字', (await evaluate(`(() => {
       const time = getComputedStyle(document.querySelector('.dir-row .meta-time')).fontVariantNumeric;
       const size = getComputedStyle(document.querySelector('.dir-row .meta-size')).fontVariantNumeric;
@@ -2865,6 +2873,27 @@ async function main() {
     const nameAsc = await dirSortNames();
     check('按名称重新升序', sameOrder(nameAsc, ['alpha-folder', 'beta-folder', 'a-small.txt', 'b-large.txt', 'c-medium.txt']), JSON.stringify(nameAsc));
     check('非当前排序列状态清空', (await evaluate('document.querySelector(".dir-head .head-size")?.getAttribute("aria-sort")')) === 'none');
+    await goto('/sort-test/');
+    check('刷新后表头恢复无选中', (await evaluate(`[...document.querySelectorAll('.dir-head [aria-sort]')].every((el) => el.getAttribute('aria-sort') === 'none')`)) === true);
+    await evaluate('document.querySelector(".dir-head [data-sort=\\"name\\"]").click()');
+    const firstClickNameDesc = await dirSortNames();
+    check(
+      '默认点击名称直接降序',
+      sameOrder(firstClickNameDesc, ['beta-folder', 'alpha-folder', 'c-medium.txt', 'b-large.txt', 'a-small.txt']),
+      JSON.stringify(firstClickNameDesc),
+    );
+    check('名称降序表头状态', (await evaluate('document.querySelector(".dir-head .head-name")?.getAttribute("aria-sort")')) === 'descending');
+    await evaluate('document.querySelector(".dir-head [data-sort=\\"name\\"]").click()');
+    const secondClickNameAsc = await dirSortNames();
+    check(
+      '名称再次点击回升序',
+      sameOrder(secondClickNameAsc, ['alpha-folder', 'beta-folder', 'a-small.txt', 'b-large.txt', 'c-medium.txt']),
+      JSON.stringify(secondClickNameAsc),
+    );
+    check('名称升序表头状态', (await evaluate('document.querySelector(".dir-head .head-name")?.getAttribute("aria-sort")')) === 'ascending');
+    await evaluate('document.querySelector(".dir-head [data-sort=\\"name\\"]").click()');
+    const thirdClickNameDesc = await dirSortNames();
+    check('名称第三次点击再降序', sameOrder(thirdClickNameDesc, firstClickNameDesc), JSON.stringify(thirdClickNameDesc));
 
     await goto('/sub/');
     check('目录页回到顶部按钮', (await evaluate('document.querySelectorAll(".totop").length')) === 1);
@@ -3186,6 +3215,7 @@ async function main() {
       const buttons = [...(head?.querySelectorAll('.dir-sort') || [])];
       return Boolean(head) && head.textContent.includes('修改时间') && buttons.length === 3 &&
         buttons.every((button) => button.disabled) &&
+        [...head.querySelectorAll('[aria-sort]')].every((el) => el.getAttribute('aria-sort') === 'none') &&
         getComputedStyle(head.querySelector('.head-time .sort-mark')).display === 'none';
     })()`)) === true);
     await page.send('Emulation.setScriptExecutionDisabled', { value: false });
