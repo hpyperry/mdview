@@ -17,6 +17,11 @@ mdview 的源码是自有代码；交付二进制嵌入了以下第三方资产/
 - **VS Code 1.142.0 `markdown-language-features/media/markdown.css`** — MIT
   - 文件：`assets/markdown.css`
   - 上游：https://github.com/microsoft/vscode
+- **Material Icon Theme 5.41.0（常用子集）** — MIT，Copyright © 2025 Material Extensions
+  - 文件：`assets/file-icons/*.svg`（40 个内联 SVG，经 `src/file_icons.rs` 嵌入二进制，
+    仅添加类名/属性并对渐变 ID 加前缀）
+  - 上游：https://github.com/PKief/vscode-material-icon-theme
+    （commit `8d12ab25bf8ba6ba0de82496c8e0462f3538875c`）
 
 ## Rust crates
 

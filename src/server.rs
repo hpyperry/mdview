@@ -36,6 +36,7 @@ use crate::assets::{
 };
 use crate::cli::Cli;
 use crate::encoding;
+use crate::file_icons;
 use crate::render::render_markdown_with_sourcepos;
 use crate::trust::TrustState;
 
@@ -2230,10 +2231,14 @@ async fn list_dir_with(
                     )
                 })
                 .unwrap_or_default();
+            let file_icon = match file_icons::file_icon_for(name) {
+                Some((_icon_name, svg)) => format!("<span class=\"file-icon\">{svg}</span>"),
+                None => format!("<span class=\"file-icon\">{}</span>", icon("file")),
+            };
             file_rows.push_str(&format!(
                 "<div class=\"dir-row\" data-file=\"{file}\" data-kind=\"file\" \
                  data-size=\"{size_bytes}\" data-mtime=\"{mtime_secs}\"{media_attrs}>\
-                 <span class=\"file-icon\">{icon}</span>\
+                 {file_icon}\
                  <a class=\"nm\" href=\"{href}\" title=\"{name}\">{name}</a>\
                  <span class=\"meta-size\">{size}</span>\
                  <span class=\"meta-time\">{time}</span>\
@@ -2248,13 +2253,7 @@ async fn list_dir_with(
                 size_bytes = size_bytes,
                 mtime_secs = mtime_secs,
                 media_attrs = media_attrs,
-                icon = if html {
-                    icon("file-code")
-                } else if media == Some("image") {
-                    icon("image")
-                } else {
-                    icon("file")
-                },
+                file_icon = file_icon,
                 name = escape_html(name),
                 size = size_label,
                 time = time_label,
@@ -4879,6 +4878,8 @@ mod tests {
     #[tokio::test]
     async fn directory_listing_has_sortable_header_and_folder_time() {
         let dir = fixture();
+        std::fs::write(dir.path().join("Dockerfile"), "FROM scratch\n").unwrap();
+        std::fs::write(dir.path().join("Makefile"), "all:\n").unwrap();
         let app = app(state(dir.path(), false, 1 << 20, 0));
         let (status, _, body) = call(app, Method::GET, "/").await;
         assert_eq!(status, StatusCode::OK);
@@ -4908,6 +4909,37 @@ mod tests {
         assert!(file_row.contains("data-kind=\"file\""), "{file_row}");
         assert!(file_row.contains("data-size=\""), "{file_row}");
         assert!(file_row.contains("data-mtime=\""), "{file_row}");
+        assert!(
+            file_row.contains("file-type-icon file-type-icon-markdown"),
+            "{file_row}"
+        );
+        assert!(folder_row.contains("file-icon folder"), "{folder_row}");
+        assert!(!folder_row.contains("file-type-icon"), "{folder_row}");
+        for (file, icon_name) in [
+            ("code.rs", "rust"),
+            ("img.png", "image"),
+            ("page.html", "html"),
+            ("style.css", "css"),
+            ("Dockerfile", "docker"),
+            ("Makefile", "makefile"),
+        ] {
+            let row = html
+                .split("<div class=\"dir-row\"")
+                .find(|chunk| chunk.starts_with(&format!(" data-file=\"{file}\"")))
+                .unwrap_or_else(|| panic!("missing row {file}"));
+            let row = row.split("</div>").next().unwrap();
+            assert!(
+                row.contains(&format!("file-type-icon file-type-icon-{icon_name}")),
+                "{file}: {row}"
+            );
+        }
+        let unknown_row = html
+            .split("<div class=\"dir-row\"")
+            .find(|chunk| chunk.starts_with(" data-file=\"bin.dat\""))
+            .expect("missing unknown row");
+        let unknown_row = unknown_row.split("</div>").next().unwrap();
+        assert!(!unknown_row.contains("file-type-icon"), "{unknown_row}");
+        assert!(unknown_row.contains("<svg class=\"icon\""), "{unknown_row}");
     }
 
     #[test]

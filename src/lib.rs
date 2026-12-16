@@ -7,6 +7,7 @@ pub mod archive;
 pub mod assets;
 pub mod cli;
 pub mod encoding;
+pub mod file_icons;
 pub mod offline;
 pub mod render;
 pub mod server;
