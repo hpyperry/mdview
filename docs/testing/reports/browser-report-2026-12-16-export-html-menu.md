@@ -1,6 +1,6 @@
 # 导出 HTML 选择菜单与离线包中文链接修复 测试报告（2026-12-16）
 
-- 关联：Issue #125 / F-119
+- 关联：Issue #125 / PR #127 / F-119
 - 夹具：`tests/fixtures/export-html-menu/README.md`
 - 类型：browser（含 Rust 单测、服务端断言）
 
