@@ -600,7 +600,7 @@ async function main() {
         return text.includes('Markdown') && text.includes('KB') && text.includes('行') && !text.includes('更新于');
       })()`)) === true,
     );
-    check('主岛操作齐全', (await evaluate('[...document.querySelectorAll(".island-actions .action")].map((a) => a.getAttribute("data-tip")).join(",")')) === '搜索,复制,下载,源码,导出图片,导出 PDF,导出 HTML,导出离线包');
+    check('主岛操作齐全', (await evaluate('[...document.querySelectorAll(".island-actions .action")].map((a) => a.getAttribute("data-tip")).join(",")')) === '搜索,复制,下载,源码,导出图片,导出 PDF,导出 HTML');
     check('主岛功能区为 sticky 顶栏', (await evaluate(`(() => {
       const cardEl = document.querySelector('.content-card');
       const card = cardEl.getBoundingClientRect();
@@ -878,8 +878,46 @@ async function main() {
 
     console.log('== export ==');
     await goto('/export.md');
-    check('导出按钮存在', (await evaluate('document.querySelectorAll(".export-action").length')) === 4);
+    check('导出按钮存在', (await evaluate('document.querySelectorAll(".export-action").length')) === 3);
     check('导出岛已水合', await waitFor('window.__mdviewIslands?.mounted.includes("export")', 3000));
+    const exportMenu = await evaluate(`(() => {
+      const button = document.getElementById('export-html');
+      button.click();
+      const menu = document.getElementById('export-menu');
+      const rect = menu.getBoundingClientRect();
+      return {
+        visible: !menu.hidden && rect.width > 0 && rect.height > 0,
+        inViewport: rect.left >= 0 && rect.right <= innerWidth + 1 && rect.top >= 0 && rect.bottom <= innerHeight + 1,
+        options: [...menu.querySelectorAll('[data-export-choice]')].map((item) => item.dataset.exportChoice),
+        titles: [...menu.querySelectorAll('.export-choice-title')].map((item) => item.textContent),
+        expanded: button.getAttribute('aria-expanded'),
+        focused: document.activeElement?.id,
+      };
+    })()`);
+    check(
+      '导出 HTML 弹出选项菜单',
+      exportMenu.visible && exportMenu.inViewport &&
+        JSON.stringify(exportMenu.options) === JSON.stringify(['single', 'offline']) &&
+        exportMenu.titles.join(',') === '单文件 HTML,离线包' && exportMenu.expanded === 'true',
+      JSON.stringify(exportMenu),
+    );
+    check('导出菜单焦点在首个选项', exportMenu.focused === 'export-single', JSON.stringify(exportMenu));
+    await evaluate(`document.getElementById('export-menu').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`);
+    check('导出菜单方向键切到离线包', (await evaluate('document.activeElement?.id')) === 'export-offline');
+    await evaluate(`document.getElementById('export-menu').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))`);
+    check('导出菜单方向键切回单文件', (await evaluate('document.activeElement?.id')) === 'export-single');
+    await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    check(
+      'Esc 关闭导出菜单并归还焦点',
+      (await evaluate(`(() => {
+        const menu = document.getElementById('export-menu');
+        const button = document.getElementById('export-html');
+        return menu.hidden && button.getAttribute('aria-expanded') === 'false' && document.activeElement === button;
+      })()`)) === true,
+    );
+    await evaluate(`document.getElementById('export-html').click()`);
+    await evaluate(`document.querySelector('.markdown-body').click()`);
+    check('点击外部关闭导出菜单', (await evaluate('document.getElementById("export-menu").hidden')) === true);
     const printed = await evaluate(`(() => {
       let count = 0;
       const original = window.print;
@@ -970,6 +1008,7 @@ async function main() {
       URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
       HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
       document.getElementById('export-html').click();
+      document.getElementById('export-single').click();
       const deadline = Date.now() + 5000;
       while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
       HTMLAnchorElement.prototype.click = originalClick;
@@ -1026,6 +1065,7 @@ async function main() {
       URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
       HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
       document.getElementById('export-html').click();
+      document.getElementById('export-single').click();
       const deadline = Date.now() + 5000;
       while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
       HTMLAnchorElement.prototype.click = originalClick;
@@ -1054,6 +1094,7 @@ async function main() {
       let captured = null;
       HTMLAnchorElement.prototype.click = function () { captured = { href: this.href, download: this.download }; };
       try {
+        document.getElementById('export-html').click();
         document.getElementById('export-offline').click();
         const deadline = Date.now() + 15000;
         while (!captured && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1119,6 +1160,7 @@ async function main() {
       URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
       HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
       document.getElementById('export-html').click();
+      document.getElementById('export-single').click();
       const deadline = Date.now() + 10000;
       while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
       HTMLAnchorElement.prototype.click = originalClick;
@@ -1206,6 +1248,7 @@ async function main() {
       HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
       try {
         document.getElementById('export-html').click();
+      document.getElementById('export-single').click();
         const deadline = Date.now() + 10000;
         while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
       } finally {
@@ -1251,6 +1294,7 @@ async function main() {
       URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
       HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
       document.getElementById('export-html').click();
+      document.getElementById('export-single').click();
       const deadline = Date.now() + 10000;
       while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
       HTMLAnchorElement.prototype.click = originalClick;
@@ -1384,6 +1428,7 @@ async function main() {
       URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
       HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
       document.getElementById('export-html').click();
+      document.getElementById('export-single').click();
       const deadline = Date.now() + 15000;
       while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
       HTMLAnchorElement.prototype.click = originalClick;
@@ -1585,6 +1630,7 @@ async function main() {
       URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
       HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
       document.getElementById('export-html').click();
+      document.getElementById('export-single').click();
       const deadline = Date.now() + 15000;
       while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
       HTMLAnchorElement.prototype.click = originalClick;
@@ -1618,6 +1664,7 @@ async function main() {
       URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
       HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
       document.getElementById('export-html').click();
+      document.getElementById('export-single').click();
       const deadline = Date.now() + 15000;
       while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
       HTMLAnchorElement.prototype.click = originalClick;
