@@ -1,6 +1,6 @@
 # HTTPS/TLS 服务与证书私钥命令行参数测试报告（2026-12-15）
 
-- 关联：Issue #116 / F-116
+- 关联：Issue #116 / F-116；Issue #119 / F-117（同端口明文 HTTP 308 重定向）
 - 夹具：[`tests/fixtures/https-tls/README.md`](../../../tests/fixtures/https-tls/README.md)（复用 `tests/fixtures/export-html-linked-docs/` 根，入口 `/doc.md`）
 - 类型：test（CLI + HTTPS/第二 origin 命令验证；无视觉截图）
 
@@ -21,12 +21,12 @@
 | 套件 | 命令 | 结果 |
 |---|---|---|
 | 类型检查 | `npm --prefix web run typecheck` | 通过 |
-| Rust 测试 | `cargo test` | 111 单元 + 137 渲染兼容 + golden 全过 |
+| Rust 测试 | `cargo test` | 112 单元 + 137 渲染兼容 + golden 全过 |
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=538 FAIL=0 |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=315 FAIL=0 |
 | 全量验收 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |
 
-新增 CLI 单测：`tls_requires_cert_and_key_together`（同时提供可解析，只给一个报错）；`html_origin_helpers_strip_ports_and_keep_ipv6` 增加 TLS 状态下 `html_origin` 返回 `https://` 的断言。
+新增 CLI 单测：`tls_requires_cert_and_key_together`（同时提供可解析，只给一个报错）；`html_origin_helpers_strip_ports_and_keep_ipv6` 增加 TLS 状态下 `html_origin` 返回 `https://` 的断言；`https_redirect_keeps_host_port_path_query_and_method` 覆盖 GET/POST/HEAD、Host 带/不带端口、缺失 Host、绝对 URI 目标、畸形请求行与非法 Host。
 
 ## 复测步骤与证据
 
@@ -36,6 +36,8 @@
 | F-116 | 只给一个参数 | 分别只传 `--tls-cert` / `--tls-key` | 启动失败，提示必须同时指定 --tls-cert 和 --tls-key | 通过 | 下方命令输出 |
 | F-116 | 未信任根第二 origin HTTPS | `--untrusted --tls-cert ... --tls-key ... --html-port 8453` 访问 `/b.html` | 302 `location: https://127.0.0.1:8453/b.html`；第二 origin HTTPS 200 | 通过 | 下方命令输出 |
 | F-116 | 不传 TLS 参数 | 默认启动 | 保持 http 横幅与行为 | 通过 | 既有 selftest/探针回归 |
+| F-117 | 同端口明文 308 | `curl -i http://127.0.0.1:8443/doc.md?x=1` 与 `-X POST .../a/path` | 返回 308，Location 为 `https://127.0.0.1:8443/doc.md?x=1` / `.../a/path`，HTTPS 请求仍 200 | 通过 | 下方命令输出 |
+| F-117 | 未信任第二 origin 两跳 | 主端口 HTTP/HTTPS、第二 origin HTTP/HTTPS | 主 HTTP 308 同端口 https；主 HTTPS 302 https 第二 origin；第二 origin HTTP 308 同端口 https 第二 origin；HTTPS 200 | 通过 | 下方命令输出 |
 
 命令输出（本地自签证书）：
 
@@ -55,6 +57,21 @@ listen:      https://127.0.0.1:8452
 html:        https://127.0.0.1:8453
 GET https://127.0.0.1:8452/b.html -> HTTP/1.1 302 Found
 location: https://127.0.0.1:8453/b.html
+GET https://127.0.0.1:8453/b.html -> 200
+
+# 同端口明文 HTTP 308
+GET http://127.0.0.1:8443/doc.md?x=1
+HTTP/1.1 308 Permanent Redirect
+Location: https://127.0.0.1:8443/doc.md?x=1
+POST http://127.0.0.1:8443/a/path
+HTTP/1.1 308 Permanent Redirect
+Location: https://127.0.0.1:8443/a/path
+GET https://127.0.0.1:8443/doc.md -> 200
+
+# 未信任根四路
+GET http://127.0.0.1:8452/b.html  -> 308 Location: https://127.0.0.1:8452/b.html
+HEAD https://127.0.0.1:8452/b.html -> 302 location: https://127.0.0.1:8453/b.html
+GET http://127.0.0.1:8453/b.html  -> 308 Location: https://127.0.0.1:8453/b.html
 GET https://127.0.0.1:8453/b.html -> 200
 ```
 

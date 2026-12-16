@@ -59,7 +59,7 @@ mdview --root docs --port 8000
 | `--tls-cert` | — | TLS 证书链 PEM 文件；必须与 `--tls-key` 同时提供 |
 | `--tls-key` | — | TLS 私钥 PEM 文件；必须与 `--tls-cert` 同时提供 |
 
-启用 `--tls-cert` + `--tls-key` 后主端口只监听 HTTPS；未信任根启动的 HTML 第二 origin 使用同一证书监听独立 HTTPS 端口，重定向地址也是 `https://`。只传其中一个参数会报错退出：`TLS 启动信息不完整：必须同时指定 --tls-cert 和 --tls-key，只提供其中一个无法启动`。
+启用 `--tls-cert` + `--tls-key` 后主端口接受 HTTPS；同端口收到的明文 HTTP 请求会在监听层嗅探首字节并返回 `308 Permanent Redirect` 到对应 `https://<原 Host/端口><原路径与查询>`（保留方法与路径，主端口与第二 origin 一致）。未信任根启动的 HTML 第二 origin 使用同一证书监听独立 HTTPS 端口，重定向地址也是 `https://`。只传其中一个参数会报错退出：`TLS 启动信息不完整：必须同时指定 --tls-cert 和 --tls-key，只提供其中一个无法启动`。
 
 ## Trust：为什么第一次打开会问一次
 

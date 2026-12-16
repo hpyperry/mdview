@@ -24,7 +24,7 @@ use rand::RngCore;
 use rustls::pki_types::pem::PemObject;
 use serde::Serialize;
 use time::OffsetDateTime;
-use tokio::io::{AsyncRead, AsyncReadExt, ReadBuf};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, ReadBuf};
 use tokio_util::io::ReaderStream;
 use tower_http::compression::CompressionLayer;
 use walkdir::WalkDir;
@@ -599,6 +599,107 @@ pub fn load_tls(cert_path: &Path, key_path: &Path) -> anyhow::Result<tokio_rustl
     Ok(tokio_rustls::TlsAcceptor::from(Arc::new(config)))
 }
 
+fn host_has_port(host: &str) -> bool {
+    if host.starts_with('[') {
+        return host
+            .find(']')
+            .is_some_and(|end| host[end + 1..].starts_with(':'));
+    }
+    host.rsplit_once(':').is_some_and(|(name, port)| {
+        !name.is_empty() && !port.is_empty() && port.chars().all(|ch| ch.is_ascii_digit())
+    })
+}
+
+/// Build the 308 redirect response for a plaintext HTTP request arriving on a
+/// TLS listener port. Returns None when the request line is malformed or the
+/// Host header contains unsafe characters.
+fn https_redirect_response(request: &str, local: std::net::SocketAddr) -> Option<String> {
+    let first_line = request.lines().next()?.trim_end_matches('\r');
+    let mut parts = first_line.split_whitespace();
+    let _method = parts.next()?;
+    let target = parts.next()?;
+    if target.is_empty() || target.chars().any(|ch| ch.is_control()) {
+        return None;
+    }
+    let mut host: Option<&str> = None;
+    for line in request.lines().skip(1) {
+        let line = line.trim_end_matches('\r');
+        if line.is_empty() {
+            break;
+        }
+        if let Some((name, value)) = line.split_once(':')
+            && name.trim().eq_ignore_ascii_case("host")
+        {
+            let value = value.trim();
+            if value.is_empty() {
+                continue;
+            }
+            if value.chars().any(|ch| {
+                ch.is_control() || ch.is_whitespace() || matches!(ch, '/' | '\\' | '@' | '?' | '#')
+            }) {
+                return None;
+            }
+            host = Some(value);
+            break;
+        }
+    }
+    let fallback = format_addr(&local.ip().to_string(), local.port());
+    let authority = match host {
+        Some(value) if host_has_port(value) => value.to_string(),
+        Some(value) => {
+            if local.port() == 443 {
+                value.to_string()
+            } else {
+                format!("{value}:{}", local.port())
+            }
+        }
+        None => fallback,
+    };
+    let path = if let Some(rest) = target
+        .strip_prefix("http://")
+        .or_else(|| target.strip_prefix("https://"))
+    {
+        match rest.find(['/', '?']) {
+            Some(index) if rest.as_bytes()[index] == b'/' => rest[index..].to_string(),
+            Some(index) => format!("/{}", &rest[index..]),
+            None => "/".to_string(),
+        }
+    } else if target.starts_with('/') {
+        target.to_string()
+    } else {
+        format!("/{target}")
+    };
+    let location = format!("https://{authority}{path}");
+    Some(format!(
+        "HTTP/1.1 308 Permanent Redirect\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    ))
+}
+
+async fn handle_plain_http(mut stream: tokio::net::TcpStream) {
+    let local = stream
+        .local_addr()
+        .unwrap_or_else(|_| std::net::SocketAddr::from(([127, 0, 0, 1], 443)));
+    let mut buffer = Vec::with_capacity(1024);
+    let mut chunk = [0u8; 1024];
+    loop {
+        match stream.read(&mut chunk).await {
+            Ok(0) => break,
+            Ok(read) => {
+                buffer.extend_from_slice(&chunk[..read]);
+                if buffer.windows(4).any(|window| window == b"\r\n\r\n") || buffer.len() >= 8192 {
+                    break;
+                }
+            }
+            Err(_) => return,
+        }
+    }
+    let request = String::from_utf8_lossy(&buffer);
+    if let Some(response) = https_redirect_response(&request, local) {
+        let _ = stream.write_all(response.as_bytes()).await;
+        let _ = stream.shutdown().await;
+    }
+}
+
 struct TlsListener {
     tcp: tokio::net::TcpListener,
     acceptor: tokio_rustls::TlsAcceptor,
@@ -610,12 +711,21 @@ impl Listener for TlsListener {
 
     async fn accept(&mut self) -> (Self::Io, Self::Addr) {
         loop {
-            match self.tcp.accept().await {
-                Ok((stream, addr)) => match self.acceptor.accept(stream).await {
-                    Ok(tls) => return (tls, addr),
-                    Err(_) => continue,
-                },
+            let (stream, addr) = match self.tcp.accept().await {
+                Ok(accepted) => accepted,
                 Err(_) => continue,
+            };
+            let mut first = [0u8; 1];
+            match stream.peek(&mut first).await {
+                Ok(1) if first[0] == 0x16 => {
+                    if let Ok(tls) = self.acceptor.accept(stream).await {
+                        return (tls, addr);
+                    }
+                }
+                Ok(0) | Err(_) => {}
+                _ => {
+                    tokio::spawn(handle_plain_http(stream));
+                }
             }
         }
     }
@@ -5699,6 +5809,49 @@ mod tests {
             html_origin(&tls_state, &headers).as_deref(),
             Some("https://localhost:8443")
         );
+    }
+
+    #[test]
+    fn https_redirect_keeps_host_port_path_query_and_method() {
+        let local: std::net::SocketAddr = "127.0.0.1:8443".parse().unwrap();
+        let get = "GET /doc.md?x=1 HTTP/1.1\r\nHost: 127.0.0.1:8443\r\n\r\n";
+        let response = https_redirect_response(get, local).unwrap();
+        assert!(
+            response.starts_with("HTTP/1.1 308 Permanent Redirect\r\n"),
+            "{response}"
+        );
+        assert!(
+            response.contains("Location: https://127.0.0.1:8443/doc.md?x=1\r\n"),
+            "{response}"
+        );
+        let post =
+            "POST /a/file.md HTTP/1.1\r\nHost: localhost:9443\r\nContent-Length: 3\r\n\r\nabc";
+        let response = https_redirect_response(post, local).unwrap();
+        assert!(
+            response.contains("Location: https://localhost:9443/a/file.md\r\n"),
+            "{response}"
+        );
+        let no_port = "HEAD /x HTTP/1.1\r\nHost: example.test\r\n\r\n";
+        let response = https_redirect_response(no_port, local).unwrap();
+        assert!(
+            response.contains("Location: https://example.test:8443/x\r\n"),
+            "{response}"
+        );
+        let no_host = "GET /x?y=2 HTTP/1.0\r\n\r\n";
+        let response = https_redirect_response(no_host, local).unwrap();
+        assert!(
+            response.contains("Location: https://127.0.0.1:8443/x?y=2\r\n"),
+            "{response}"
+        );
+        let absolute = "GET http://example.test/p?q=1 HTTP/1.1\r\nHost: example.test:8443\r\n\r\n";
+        let response = https_redirect_response(absolute, local).unwrap();
+        assert!(
+            response.contains("Location: https://example.test:8443/p?q=1\r\n"),
+            "{response}"
+        );
+        assert!(https_redirect_response("not-http\r\n\r\n", local).is_none());
+        let bad_host = "GET / HTTP/1.1\r\nHost: evil.test/path\r\n\r\n";
+        assert!(https_redirect_response(bad_host, local).is_none());
     }
 
     #[tokio::test]
