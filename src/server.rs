@@ -2175,6 +2175,12 @@ async fn list_dir_with(
     let mut file_rows = String::new();
     for (is_dir, name, metadata) in &entries {
         let href = join_href(rel, name, *is_dir);
+        let mtime = metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+        let mtime_secs = mtime
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map(|duration| duration.as_secs())
+            .unwrap_or(0);
+        let time_label = format_mtime(mtime);
         if *is_dir {
             let zip_link = if can_zip {
                 format!(
@@ -2188,16 +2194,20 @@ async fn list_dir_with(
                 String::new()
             };
             dir_rows.push_str(&format!(
-                "<div class=\"dir-row\"><span class=\"file-icon folder\">{icon}</span>\
+                "<div class=\"dir-row\" data-kind=\"dir\" data-mtime=\"{mtime_secs}\">\
+                 <span class=\"file-icon folder\">{icon}</span>\
                  <a class=\"nm\" href=\"{href}\" title=\"{name}\">{name}</a>\
+                 <span class=\"meta-size\">—</span>\
+                 <span class=\"meta-time\">{time_label}</span>\
                  <span class=\"row-actions\">{zip_link}</span></div>",
                 icon = icon("folder"),
                 name = escape_html(name),
+                time_label = time_label,
                 zip_link = zip_link
             ));
         } else {
-            let size_label = format_size(metadata.len());
-            let time_label = format_mtime(metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH));
+            let size_bytes = metadata.len();
+            let size_label = format_size(size_bytes);
             let html = is_html_path(Path::new(name));
             let source_link = if html && !state.safe {
                 format!(
@@ -2221,7 +2231,9 @@ async fn list_dir_with(
                 })
                 .unwrap_or_default();
             file_rows.push_str(&format!(
-                "<div class=\"dir-row\" data-file=\"{file}\"{media_attrs}><span class=\"file-icon\">{icon}</span>\
+                "<div class=\"dir-row\" data-file=\"{file}\" data-kind=\"file\" \
+                 data-size=\"{size_bytes}\" data-mtime=\"{mtime_secs}\"{media_attrs}>\
+                 <span class=\"file-icon\">{icon}</span>\
                  <a class=\"nm\" href=\"{href}\" title=\"{name}\">{name}</a>\
                  <span class=\"meta-size\">{size}</span>\
                  <span class=\"meta-time\">{time}</span>\
@@ -2233,6 +2245,8 @@ async fn list_dir_with(
                  <div class=\"more-panel\" hidden><div class=\"page-actions\"></div></div></span>\
                  </span></div>",
                 file = escape_html(name),
+                size_bytes = size_bytes,
+                mtime_secs = mtime_secs,
                 media_attrs = media_attrs,
                 icon = if html {
                     icon("file-code")
@@ -2256,7 +2270,20 @@ async fn list_dir_with(
     let sections = if list.is_empty() {
         "<div class=\"empty-state\">这个目录是空的。</div>".to_string()
     } else {
-        format!("<div class=\"dir-list\">{list}</div>")
+        let header = "<div class=\"dir-head\" role=\"row\">\
+             <span class=\"head-icon\" aria-hidden=\"true\"></span>\
+             <span class=\"head-col head-name\" role=\"columnheader\" aria-sort=\"ascending\">\
+             <button class=\"dir-sort\" type=\"button\" data-sort=\"name\" title=\"按名称排序\" disabled>\
+             名称<span class=\"sort-mark\" aria-hidden=\"true\"></span></button></span>\
+             <span class=\"head-col head-size\" role=\"columnheader\" aria-sort=\"none\">\
+             <button class=\"dir-sort\" type=\"button\" data-sort=\"size\" title=\"按大小排序\" disabled>\
+             大小<span class=\"sort-mark\" aria-hidden=\"true\"></span></button></span>\
+             <span class=\"head-col head-time\" role=\"columnheader\" aria-sort=\"none\">\
+             <button class=\"dir-sort\" type=\"button\" data-sort=\"time\" title=\"按修改时间排序\" disabled>\
+             修改时间<span class=\"sort-mark\" aria-hidden=\"true\"></span></button></span>\
+             <span class=\"head-col head-actions\" role=\"columnheader\">操作</span>\
+             </div>";
+        format!("<div class=\"dir-list\">{header}{list}</div>")
     };
     let dir_name = if rel.is_empty() {
         root_name(state)
@@ -4852,6 +4879,38 @@ mod tests {
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("data-file=\"a.md\""), "{html}");
         assert!(html.contains("data-file=\"a b.txt\""), "{html}");
+    }
+
+    #[tokio::test]
+    async fn directory_listing_has_sortable_header_and_folder_time() {
+        let dir = fixture();
+        let app = app(state(dir.path(), false, 1 << 20, 0));
+        let (status, _, body) = call(app, Method::GET, "/").await;
+        assert_eq!(status, StatusCode::OK);
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("class=\"dir-head\""), "{html}");
+        assert!(html.contains("data-sort=\"name\""), "{html}");
+        assert!(html.contains("data-sort=\"size\""), "{html}");
+        assert!(html.contains("data-sort=\"time\""), "{html}");
+        let folder_row = html
+            .split("<div class=\"dir-row\"")
+            .find(|chunk| chunk.starts_with(" data-kind=\"dir\""))
+            .expect("missing directory row");
+        let folder_row = folder_row.split("</div>").next().unwrap();
+        assert!(folder_row.contains("data-mtime=\""), "{folder_row}");
+        assert!(
+            folder_row.contains("class=\"meta-size\">—</span>"),
+            "{folder_row}"
+        );
+        assert!(folder_row.contains("class=\"meta-time\">"), "{folder_row}");
+        let file_row = html
+            .split("<div class=\"dir-row\"")
+            .find(|chunk| chunk.starts_with(" data-file=\"a.md\""))
+            .expect("missing file row");
+        let file_row = file_row.split("</div>").next().unwrap();
+        assert!(file_row.contains("data-kind=\"file\""), "{file_row}");
+        assert!(file_row.contains("data-size=\""), "{file_row}");
+        assert!(file_row.contains("data-mtime=\""), "{file_row}");
     }
 
     #[test]

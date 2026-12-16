@@ -65,7 +65,84 @@ function rowItems(state: RowState): HTMLElement[] {
   return inline.concat(hidden);
 }
 
+type SortKey = 'name' | 'size' | 'time';
+type SortDir = 'asc' | 'desc';
+
+function compareText(a: string, b: string): number {
+  const left = a.toLowerCase();
+  const right = b.toLowerCase();
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function mountDirSort(): void {
+  const list = document.querySelector<HTMLElement>('.dir-list');
+  const head = list?.querySelector<HTMLElement>('.dir-head');
+  if (!list || !head) return;
+  const listEl = list;
+  const headEl = head;
+  const rows = Array.from(listEl.querySelectorAll<HTMLElement>(':scope > .dir-row'));
+  if (rows.length === 0) return;
+  const buttons = Array.from(headEl.querySelectorAll<HTMLButtonElement>('.dir-sort'));
+  let state: { key: SortKey; dir: SortDir } = { key: 'name', dir: 'asc' };
+
+  function nameOf(row: HTMLElement): string {
+    return row.querySelector('.nm')?.textContent ?? '';
+  }
+
+  function compareRows(a: HTMLElement, b: HTMLElement): number {
+    const aDir = a.dataset.kind === 'dir';
+    const bDir = b.dataset.kind === 'dir';
+    if (aDir !== bDir) return aDir ? -1 : 1;
+    let primary = 0;
+    if (state.key === 'name') {
+      primary = compareText(nameOf(a), nameOf(b));
+    } else if (state.key === 'time' || !aDir) {
+      const attr = state.key === 'size' ? 'size' : 'mtime';
+      const left = Number(a.dataset[attr] ?? '0');
+      const right = Number(b.dataset[attr] ?? '0');
+      primary = left === right ? 0 : left < right ? -1 : 1;
+    }
+    if (primary === 0) return compareText(nameOf(a), nameOf(b));
+    return state.dir === 'desc' ? -primary : primary;
+  }
+
+  function updateHead(): void {
+    for (const col of headEl.querySelectorAll<HTMLElement>('.head-col')) {
+      const button = col.querySelector<HTMLButtonElement>('.dir-sort');
+      const key = button?.dataset.sort;
+      if (!key) continue;
+      if (key === state.key) {
+        col.setAttribute('aria-sort', state.dir === 'asc' ? 'ascending' : 'descending');
+      } else {
+        col.setAttribute('aria-sort', 'none');
+      }
+    }
+  }
+
+  function applySort(): void {
+    const sorted = rows.slice().sort(compareRows);
+    for (const row of sorted) listEl.appendChild(row);
+    updateHead();
+  }
+
+  for (const button of buttons) {
+    button.disabled = false;
+    button.addEventListener('click', () => {
+      const key = button.dataset.sort;
+      if (key !== 'name' && key !== 'size' && key !== 'time') return;
+      if (state.key === key) {
+        state = { key, dir: state.dir === 'asc' ? 'desc' : 'asc' };
+      } else {
+        state = { key, dir: 'asc' };
+      }
+      applySort();
+    });
+  }
+  updateHead();
+}
+
 export function mountDirRows(): void {
+  mountDirSort();
   applyReturnTarget(takeReturnTarget());
   for (const link of document.querySelectorAll<HTMLAnchorElement>('.dir-row[data-file] a[href]')) {
     link.addEventListener('click', saveDirectoryPosition);
