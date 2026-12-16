@@ -1,6 +1,6 @@
 # 目录表头排序与文件夹时间显示 测试报告（2026-12-16）
 
-- 关联：Issue #123 / PR #124 / Issue #128 / F-118
+- 关联：Issue #123 / PR #124 / Issue #128 / PR #129 / F-118
 - 夹具：`tests/fixtures/dir-sort/README.md`
 - 类型：browser（浏览器/视觉）
 
