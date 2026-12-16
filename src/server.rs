@@ -1121,7 +1121,7 @@ async fn handle_inner(
         if query.get("download").is_some_and(|value| value == "zip") {
             return directory_zip(&state, &target, rel, &query, is_head).await;
         }
-        return list_dir(&state, &target, rel, is_head).await;
+        return list_dir(&state, &target, rel, is_head, &query).await;
     }
 
     if !metadata.is_file() {
@@ -1842,6 +1842,7 @@ async fn handle_archive(
             &request.archive_rel,
             is_head,
             Some(&view),
+            query,
         )
         .await;
     }
@@ -1916,7 +1917,7 @@ async fn handle_archive(
             };
             return redirect(&location);
         }
-        return list_dir_with(state, &canonical, &virtual_rel, is_head, None).await;
+        return list_dir_with(state, &canonical, &virtual_rel, is_head, None, query).await;
     }
     if !metadata.is_file() || decoded_path_ends_with_slash(raw_path) {
         return mode_error(
@@ -2106,8 +2107,168 @@ struct ArchiveView {
     download_href: String,
 }
 
-async fn list_dir(state: &AppState, path: &Path, rel: &str, is_head: bool) -> Response {
-    list_dir_with(state, path, rel, is_head, None).await
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DirSortField {
+    Name,
+    Size,
+    Time,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DirSortOrder {
+    Asc,
+    Desc,
+}
+
+#[derive(Clone, Copy)]
+struct DirSort {
+    field: DirSortField,
+    order: DirSortOrder,
+}
+
+impl Default for DirSort {
+    fn default() -> Self {
+        Self {
+            field: DirSortField::Name,
+            order: DirSortOrder::Asc,
+        }
+    }
+}
+
+fn parse_dir_sort(query: &HashMap<String, String>) -> DirSort {
+    let field = match query.get("sort").map(String::as_str) {
+        Some("name") => DirSortField::Name,
+        Some("size") => DirSortField::Size,
+        Some("time") => DirSortField::Time,
+        _ => return DirSort::default(),
+    };
+    let order = match query.get("order").map(String::as_str) {
+        Some("asc") => DirSortOrder::Asc,
+        Some("desc") => DirSortOrder::Desc,
+        _ => return DirSort::default(),
+    };
+    DirSort { field, order }
+}
+
+fn dir_sort_href(query: &HashMap<String, String>, field: &str, order: &str) -> String {
+    let mut params: Vec<(String, String)> = query
+        .iter()
+        .filter(|(key, _)| key.as_str() != "sort" && key.as_str() != "order")
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
+    params.sort_by(|a, b| a.0.cmp(&b.0));
+    params.push(("sort".to_string(), field.to_string()));
+    params.push(("order".to_string(), order.to_string()));
+    let encoded = params
+        .iter()
+        .map(|(key, value)| {
+            format!(
+                "{}={}",
+                utf8_percent_encode(key, NON_ALPHANUMERIC),
+                utf8_percent_encode(value, NON_ALPHANUMERIC)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("&");
+    format!("?{encoded}")
+}
+
+fn sort_dir_entries(entries: &mut [(bool, String, std::fs::Metadata)], sort: DirSort) {
+    entries.sort_by(|a, b| {
+        if a.0 != b.0 {
+            return b.0.cmp(&a.0);
+        }
+        let name_cmp =
+            a.1.to_lowercase()
+                .cmp(&b.1.to_lowercase())
+                .then_with(|| a.1.cmp(&b.1));
+        let primary = match sort.field {
+            DirSortField::Name => name_cmp,
+            DirSortField::Size => {
+                if a.0 {
+                    std::cmp::Ordering::Equal
+                } else {
+                    a.2.len().cmp(&b.2.len())
+                }
+            }
+            DirSortField::Time => {
+                a.2.modified()
+                    .unwrap_or(SystemTime::UNIX_EPOCH)
+                    .cmp(&b.2.modified().unwrap_or(SystemTime::UNIX_EPOCH))
+            }
+        };
+        let ordered = match sort.order {
+            DirSortOrder::Asc => primary,
+            DirSortOrder::Desc => primary.reverse(),
+        };
+        ordered.then_with(|| name_cmp)
+    });
+}
+
+fn dir_sort_header(query: &HashMap<String, String>, sort: DirSort) -> String {
+    let column = |field: DirSortField, key: &str, label: &str, class: &str| {
+        let next_order = if sort.field == field {
+            match sort.order {
+                DirSortOrder::Asc => DirSortOrder::Desc,
+                DirSortOrder::Desc => DirSortOrder::Asc,
+            }
+        } else if field == DirSortField::Name {
+            DirSortOrder::Asc
+        } else {
+            DirSortOrder::Desc
+        };
+        let order_text = match next_order {
+            DirSortOrder::Asc => "asc",
+            DirSortOrder::Desc => "desc",
+        };
+        let href = dir_sort_href(query, key, order_text);
+        let active = sort.field == field;
+        let aria_sort = if active {
+            match sort.order {
+                DirSortOrder::Asc => "ascending",
+                DirSortOrder::Desc => "descending",
+            }
+        } else {
+            "none"
+        };
+        let arrow = if active {
+            match sort.order {
+                DirSortOrder::Asc => "↑",
+                DirSortOrder::Desc => "↓",
+            }
+        } else {
+            ""
+        };
+        format!(
+            "<a class=\"dir-sort {class}\" role=\"columnheader\" href=\"{href}\" aria-sort=\"{aria_sort}\" \
+             data-sort=\"{key}\">{label}<span class=\"sort-arrow\" aria-hidden=\"true\">{arrow}</span></a>",
+            href = escape_html(&href),
+            class = class,
+            aria_sort = aria_sort,
+            key = key,
+            label = label,
+            arrow = arrow
+        )
+    };
+    format!(
+        "<div class=\"dir-row dir-head\" role=\"row\">\
+         <span class=\"file-icon dir-head-icon\" aria-hidden=\"true\"></span>\
+         {name}{size}{time}\
+         <span class=\"row-actions\"></span></div>",
+        name = column(DirSortField::Name, "name", "名称", "nm"),
+        size = column(DirSortField::Size, "size", "大小", "meta-size"),
+        time = column(DirSortField::Time, "time", "修改时间", "meta-time"),
+    )
+}
+
+async fn list_dir(
+    state: &AppState,
+    path: &Path,
+    rel: &str,
+    is_head: bool,
+    query: &HashMap<String, String>,
+) -> Response {
+    list_dir_with(state, path, rel, is_head, None, query).await
 }
 
 async fn list_dir_with(
@@ -2116,6 +2277,7 @@ async fn list_dir_with(
     rel: &str,
     is_head: bool,
     archive: Option<&ArchiveView>,
+    query: &HashMap<String, String>,
 ) -> Response {
     // Directory requests arrive with a trailing slash; normalize it so hrefs
     // do not become `/sub//c.md` and the parent of `/sub/` is `/`, not `/sub/`.
@@ -2163,10 +2325,8 @@ async fn list_dir_with(
         }
         entries.push((is_dir, name, metadata));
     }
-    entries.sort_by(|a, b| {
-        b.0.cmp(&a.0)
-            .then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase()))
-    });
+    let sort = parse_dir_sort(query);
+    sort_dir_entries(&mut entries, sort);
 
     // Folder zips would bypass the untrusted-file interstitial and --safe
     // filtering, so both modes keep the action off the page and the route shut.
@@ -2187,12 +2347,16 @@ async fn list_dir_with(
             } else {
                 String::new()
             };
+            let time_label = format_mtime(metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH));
             dir_rows.push_str(&format!(
                 "<div class=\"dir-row\"><span class=\"file-icon folder\">{icon}</span>\
                  <a class=\"nm\" href=\"{href}\" title=\"{name}\">{name}</a>\
+                 <span class=\"meta-size\">—</span>\
+                 <span class=\"meta-time\">{time}</span>\
                  <span class=\"row-actions\">{zip_link}</span></div>",
                 icon = icon("folder"),
                 name = escape_html(name),
+                time = time_label,
                 zip_link = zip_link
             ));
         } else {
@@ -2251,9 +2415,10 @@ async fn list_dir_with(
         }
     }
     let mut list = String::new();
+    list.push_str(&dir_sort_header(query, sort));
     list.push_str(&dir_rows);
     list.push_str(&file_rows);
-    let sections = if list.is_empty() {
+    let sections = if dir_rows.is_empty() && file_rows.is_empty() {
         "<div class=\"empty-state\">这个目录是空的。</div>".to_string()
     } else {
         format!("<div class=\"dir-list\">{list}</div>")
@@ -5852,6 +6017,75 @@ mod tests {
         assert!(https_redirect_response("not-http\r\n\r\n", local).is_none());
         let bad_host = "GET / HTTP/1.1\r\nHost: evil.test/path\r\n\r\n";
         assert!(https_redirect_response(bad_host, local).is_none());
+    }
+
+    #[test]
+    fn parses_sort_query_and_sorts_entries() {
+        let mut query = HashMap::new();
+        assert_eq!(parse_dir_sort(&query).field, DirSortField::Name);
+        assert_eq!(parse_dir_sort(&query).order, DirSortOrder::Asc);
+        query.insert("sort".into(), "size".into());
+        query.insert("order".into(), "desc".into());
+        let parsed = parse_dir_sort(&query);
+        assert_eq!(parsed.field, DirSortField::Size);
+        assert_eq!(parsed.order, DirSortOrder::Desc);
+        query.insert("order".into(), "bad".into());
+        assert_eq!(parse_dir_sort(&query).field, DirSortField::Name);
+        assert_eq!(parse_dir_sort(&query).order, DirSortOrder::Asc);
+
+        let dir = tempfile::tempdir().unwrap();
+        for (name, size, secs) in [
+            ("small.txt", 1u64, 1000),
+            ("large.txt", 100, 3000),
+            ("medium.txt", 10, 2000),
+        ] {
+            let path = dir.path().join(name);
+            std::fs::write(&path, vec![b'x'; size as usize]).unwrap();
+            filetime::set_file_mtime(&path, filetime::FileTime::from_unix_time(secs, 0)).unwrap();
+        }
+        for name in ["z-dir", "a-dir"] {
+            let path = dir.path().join(name);
+            std::fs::create_dir(&path).unwrap();
+            filetime::set_file_mtime(&path, filetime::FileTime::from_unix_time(1500, 0)).unwrap();
+        }
+        let mut entries: Vec<(bool, String, std::fs::Metadata)> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|entry| {
+                let entry = entry.unwrap();
+                let meta = entry.metadata().unwrap();
+                (
+                    meta.is_dir(),
+                    entry.file_name().to_string_lossy().to_string(),
+                    meta,
+                )
+            })
+            .collect();
+        sort_dir_entries(
+            &mut entries,
+            DirSort {
+                field: DirSortField::Size,
+                order: DirSortOrder::Desc,
+            },
+        );
+        let names: Vec<&str> = entries.iter().map(|entry| entry.1.as_str()).collect();
+        assert_eq!(
+            names,
+            vec!["a-dir", "z-dir", "large.txt", "medium.txt", "small.txt"]
+        );
+        sort_dir_entries(
+            &mut entries,
+            DirSort {
+                field: DirSortField::Time,
+                order: DirSortOrder::Desc,
+            },
+        );
+        let names: Vec<&str> = entries.iter().map(|entry| entry.1.as_str()).collect();
+        assert_eq!(
+            names,
+            vec!["a-dir", "z-dir", "large.txt", "medium.txt", "small.txt"]
+        );
+        let href = dir_sort_href(&query, "size", "desc");
+        assert_eq!(href, "?sort=size&order=desc");
     }
 
     #[tokio::test]

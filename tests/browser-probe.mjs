@@ -12,7 +12,7 @@
 // Requires Node 22 (global WebSocket/fetch) and a Chrome/Chromium binary.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFile, mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -267,6 +267,27 @@ async function writeFixture(root) {
     }
   }
   const manyLinks = Array.from({ length: 201 }, (_, i) => `[m${String(i).padStart(3, '0')}](many-${String(i).padStart(3, '0')}.md)`).join('\n');
+  const sortRoot = join(root, 'sort-demo');
+  await mkdir(join(root, 'empty-sort-dir'), { recursive: true });
+  await mkdir(join(sortRoot, 'old-folder'), { recursive: true });
+  await mkdir(join(sortRoot, 'new-folder'), { recursive: true });
+  const sortEntries = [
+    ['alpha.md', 90, '2026-01-01T01:01:00Z'],
+    ['beta.txt', 4201, '2026-01-03T03:03:00Z'],
+    ['gamma.bin', 901, '2026-01-04T04:04:00Z'],
+  ];
+  for (const [name, size, iso] of sortEntries) {
+    const path = join(sortRoot, name);
+    await writeFile(path, 'x'.repeat(size));
+    const date = new Date(iso);
+    await utimes(path, date, date);
+  }
+  for (const [name, iso] of [['old-folder', '2026-01-01T00:00:00Z'], ['new-folder', '2026-01-05T00:00:00Z']]) {
+    const path = join(sortRoot, name);
+    await writeFile(join(path, 'note.md'), '# folder\n');
+    const date = new Date(iso);
+    await utimes(path, date, date);
+  }
   await writeFile(join(root, 'many.md'), `# Many Links\n\n${manyLinks}\n`);
   for (let i = 0; i < 201; i += 1) {
     await writeFile(join(root, `many-${String(i).padStart(3, '0')}.md`), `# Many ${i}\n\nbody ${i}\n`);
@@ -1630,6 +1651,89 @@ async function main() {
     check('默认 16 层深度上限生效', deepExport.ok === true && deepExport.pageCount === 17
       && deepExport.lastLink.endsWith('/deep-17.md') && deepExport.lastLink.startsWith('http://'), JSON.stringify(deepExport));
     check('超深度给出离线包提示', deepExport.toast.includes('建议改用导出离线包'), JSON.stringify(deepExport));
+    console.log('== directory sort ==');
+    const sortState = () => evaluate(`(() => {
+      const head = document.querySelector('.dir-head');
+      const sorts = {};
+      for (const link of head?.querySelectorAll('.dir-sort') || []) {
+        sorts[link.dataset.sort] = {
+          href: link.getAttribute('href') || '',
+          aria: link.getAttribute('aria-sort') || '',
+          arrow: link.querySelector('.sort-arrow')?.textContent || '',
+        };
+      }
+      const rows = [...document.querySelectorAll('.dir-list .dir-row:not(.dir-head)')];
+      const folders = rows.filter((row) => row.querySelector('.file-icon.folder'));
+      return {
+        headerColumns: head ? head.children.length : 0,
+        sorts,
+        names: rows.map((row) => row.querySelector('.nm')?.textContent.trim() || ''),
+        folderCount: folders.length,
+        folders: folders.map((row) => ({
+          name: row.querySelector('.nm')?.textContent.trim() || '',
+          size: row.querySelector('.meta-size')?.textContent.trim() || '',
+          time: row.querySelector('.meta-time')?.textContent.trim() || '',
+        })),
+      };
+    })()`);
+    await goto('/sort-demo/');
+    const sortDefault = await sortState();
+    check('目录表头五列与排序链接', sortDefault.headerColumns === 5
+      && Object.keys(sortDefault.sorts).sort().join(',') === 'name,size,time'
+      && sortDefault.sorts.size.href === '?sort=size&order=desc'
+      && sortDefault.sorts.time.href === '?sort=time&order=desc', JSON.stringify(sortDefault));
+    check('默认目录在前名称升序', sortDefault.names.join(',') === 'new-folder,old-folder,alpha.md,beta.txt,gamma.bin', JSON.stringify(sortDefault.names));
+    check('文件夹显示时间与占位大小', sortDefault.folderCount === 2
+      && sortDefault.folders.every((item) => item.size === '—' && item.time.length > 0), JSON.stringify(sortDefault.folders));
+    check('默认名称表头箭头与 aria-sort', sortDefault.sorts.name.aria === 'ascending' && sortDefault.sorts.name.arrow === '↑', JSON.stringify(sortDefault.sorts.name));
+
+    await goto('/sort-demo/?sort=size&order=desc');
+    const sortSizeDesc = await sortState();
+    check('按大小降序排序', sortSizeDesc.names.join(',') === 'new-folder,old-folder,beta.txt,gamma.bin,alpha.md', JSON.stringify(sortSizeDesc.names));
+    check('大小表头方向与再次点击升序链接', sortSizeDesc.sorts.size.aria === 'descending'
+      && sortSizeDesc.sorts.size.arrow === '↓'
+      && sortSizeDesc.sorts.size.href === '?sort=size&order=asc', JSON.stringify(sortSizeDesc.sorts.size));
+
+    await goto('/sort-demo/?sort=time&order=desc');
+    const sortTimeDesc = await sortState();
+    check('按修改时间降序排序', sortTimeDesc.names.join(',') === 'new-folder,old-folder,gamma.bin,beta.txt,alpha.md', JSON.stringify(sortTimeDesc.names));
+    check('时间表头方向与再次点击升序链接', sortTimeDesc.sorts.time.aria === 'descending'
+      && sortTimeDesc.sorts.time.arrow === '↓'
+      && sortTimeDesc.sorts.time.href === '?sort=time&order=asc', JSON.stringify(sortTimeDesc.sorts.time));
+
+    await goto('/sort-demo/?sort=name&order=desc');
+    const sortNameDesc = await sortState();
+    check('按名称降序排序且文件夹在前', sortNameDesc.names.join(',') === 'old-folder,new-folder,gamma.bin,beta.txt,alpha.md', JSON.stringify(sortNameDesc.names));
+    check('名称降序表头方向', sortNameDesc.sorts.name.aria === 'descending' && sortNameDesc.sorts.name.arrow === '↓', JSON.stringify(sortNameDesc.sorts.name));
+
+    await goto('/sort-demo/?sort=bad&order=bad');
+    const sortBad = await sortState();
+    check('非法排序参数回退默认', sortBad.names.join(',') === 'new-folder,old-folder,alpha.md,beta.txt,gamma.bin'
+      && sortBad.sorts.name.aria === 'ascending', JSON.stringify(sortBad.names));
+
+    await goto('/sort-demo/?foo=bar');
+    const sortExtra = await sortState();
+    check('排序链接保留无关查询参数', sortExtra.sorts.size.href.includes('foo=bar')
+      && sortExtra.sorts.size.href.includes('sort=size') && sortExtra.sorts.size.href.includes('order=desc'), JSON.stringify(sortExtra.sorts.size));
+
+    await goto('/empty-sort-dir/');
+    const sortEmpty = await evaluate(`({ empty: Boolean(document.querySelector('.empty-state')), head: Boolean(document.querySelector('.dir-head')) })`);
+    check('空目录保持空状态', sortEmpty.empty === true && sortEmpty.head === false, JSON.stringify(sortEmpty));
+
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 720, height: 320, deviceScaleFactor: 1, mobile: false });
+    await goto('/sort-demo/');
+    const sortNarrow = await evaluate(`(() => {
+      const size = document.querySelector('.dir-head .meta-size');
+      const time = document.querySelector('.dir-head .meta-time');
+      const name = document.querySelector('.dir-head .nm');
+      return {
+        size: size ? getComputedStyle(size).display : '',
+        time: time ? getComputedStyle(time).display : '',
+        name: name ? getComputedStyle(name).display : '',
+      };
+    })()`);
+    check('窄屏隐藏表头大小与时间列', sortNarrow.size === 'none' && sortNarrow.time === 'none' && sortNarrow.name !== 'none', JSON.stringify(sortNarrow));
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 320, deviceScaleFactor: 1, mobile: false });
     await goto('/page.md');
 
     console.log('== appearance ==');

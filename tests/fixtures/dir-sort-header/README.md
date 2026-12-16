@@ -1,0 +1,49 @@
+# 目录表头排序与文件夹时间复测文档
+
+- 关联：Issue [#121](https://github.com/hpyperry/mdview/issues/121) / F-118
+- 关联测试报告：[`docs/testing/reports/browser-report-2026-12-16-dir-sort-header.md`](../../../docs/testing/reports/browser-report-2026-12-16-dir-sort-header.md)
+- 夹具根：`tests/fixtures/dir-sort-header/`（可直接作为 `--root`）
+- 启动：
+
+```bash
+cargo build --release
+./target/release/mdview --root tests/fixtures/dir-sort-header --trust --port 8003 --port-tries 0
+```
+
+- 入口：`/`
+- 自动化覆盖：`tests/browser-probe.mjs` 的 `== directory sort ==` 段（表头、文件夹时间/—、默认排序、大小/时间/名称点击排序与 URL、箭头/aria-sort、非法参数回退、≤720px 隐藏列）；`src/server.rs` 单测
+
+## 复测步骤
+
+1. 准备固定修改时间（可选，确保时间排序明显）：
+
+```bash
+touch -t 202601010101 tests/fixtures/dir-sort-header/alpha.md
+touch -t 202601030303 tests/fixtures/dir-sort-header/beta.txt
+touch -t 202601040404 tests/fixtures/dir-sort-header/gamma.bin
+touch -t 202601010000 tests/fixtures/dir-sort-header/old-folder
+touch -t 202601050000 tests/fixtures/dir-sort-header/new-folder
+```
+
+2. 操作：打开 `/`。
+   预期：列表顶部有五列表头：名称 / 大小 / 修改时间 / 操作；文件与文件夹行对齐；文件夹行大小显示 `—`、修改时间显示；默认 `new-folder` > `old-folder`（名称升序，文件夹在前），文件 `alpha.md` > `beta.txt` > `gamma.bin`。
+3. 操作：点击「大小」表头，再点一次。
+   预期：首次 URL 变为 `?sort=size&order=desc`，文件夹在前且组内名称升序，文件按大小降序（beta.txt 最大在前、alpha.md 最小）；表头显示 `aria-sort="descending"` 与 ↓；再次点击变 `order=asc` 与 ↑，文件顺序反转。
+4. 操作：点击「修改时间」表头，再点一次。
+   预期：首次 `?sort=time&order=desc`，文件按新到旧（gamma > beta > alpha），文件夹组内同样按时间（new-folder > old-folder）；再次点击升序。
+5. 操作：点击「名称」表头，再点一次。
+   预期：首次 `?sort=name&order=asc`，再次 `order=desc`；文件夹仍在前。
+6. 操作：访问 `/?sort=bad&order=bad` 或 `/?sort=time`；点击压缩包虚拟目录 `/sample.zip/` 的表头（需在含压缩包根）。
+   预期：非法/缺少参数回退默认名称升序；压缩包虚拟目录也有同样表头并支持排序。
+7. 操作：缩窄到 ≤720px。
+   预期：表头与行的大小/修改时间列隐藏，只留图标/名称/操作，不横向溢出。
+
+## 已知限制
+
+- 文件夹大小统一显示 `—`，不递归计算目录体积；文件夹时间来自目录自身 metadata 修改时间。
+- 排序只改变当前目录展示顺序，不改变 URL 中其他无关查询参数；空目录仍显示空状态，不显示表头（可另建空目录验证）。
+- 仅服务端排序，无前端即时重排；≤720px 隐藏排序列。
+
+## 清理
+
+- 停止临时服务，释放端口（8003）。
