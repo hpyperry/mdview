@@ -2331,17 +2331,23 @@ fn dir_sort_header(query: &HashMap<String, String>, sort: &DirSort) -> String {
             }
             None => ("none", "", String::new()),
         };
+        let controls = format!(
+            "<span class=\"sort-arrow\" aria-hidden=\"true\">{arrow}</span>\
+             <span class=\"sort-rank\" aria-hidden=\"true\">{rank}</span>"
+        );
+        let content = if matches!(field, DirSortField::Size | DirSortField::Time) {
+            format!("{controls}{label}")
+        } else {
+            format!("{label}{controls}")
+        };
         format!(
             "<a class=\"dir-sort {class}\" role=\"columnheader\" href=\"{href}\" aria-sort=\"{aria_sort}\" \
-             data-sort=\"{key}\">{label}<span class=\"sort-arrow\" aria-hidden=\"true\">{arrow}</span>\
-             <span class=\"sort-rank\" aria-hidden=\"true\">{rank}</span></a>",
+             data-sort=\"{key}\">{content}</a>",
             href = escape_html(&href),
             class = class,
             aria_sort = aria_sort,
             key = key,
-            label = label,
-            arrow = arrow,
-            rank = rank
+            content = content,
         )
     };
     format!(

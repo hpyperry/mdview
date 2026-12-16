@@ -1665,6 +1665,19 @@ async function main() {
       }
       const rows = [...document.querySelectorAll('.dir-list .dir-row:not(.dir-head)')];
       const folders = rows.filter((row) => row.querySelector('.file-icon.folder'));
+      const textRight = (el) => {
+        if (!el) return 0;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let node;
+        let right = 0;
+        while ((node = walker.nextNode())) {
+          if (!node.textContent.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          right = Math.max(right, range.getBoundingClientRect().right);
+        }
+        return Math.round(right);
+      };
       return {
         headerColumns: head ? head.children.length : 0,
         operation: head?.querySelector('.dir-head-action')?.textContent.trim() || '',
@@ -1673,6 +1686,12 @@ async function main() {
           const style = getComputedStyle(cell);
           return style.fontSize + '|' + style.fontWeight + '|' + style.color;
         }),
+        align: {
+          sizeHead: textRight(head?.querySelector('.meta-size')),
+          sizeRow: textRight(rows[0]?.querySelector('.meta-size')),
+          timeHead: textRight(head?.querySelector('.meta-time')),
+          timeRow: textRight(rows[0]?.querySelector('.meta-time')),
+        },
         sorts,
         names: rows.map((row) => row.querySelector('.nm')?.textContent.trim() || ''),
         folderCount: folders.length,
@@ -1693,6 +1712,8 @@ async function main() {
       && sortDefault.operationLink === false
       && sortDefault.headerStyles.length === 4
       && new Set(sortDefault.headerStyles).size === 1, JSON.stringify({ operation: sortDefault.operation, styles: sortDefault.headerStyles }));
+    check('表头大小与修改时间右对齐到数据列', Math.abs(sortDefault.align.sizeHead - sortDefault.align.sizeRow) <= 1
+      && Math.abs(sortDefault.align.timeHead - sortDefault.align.timeRow) <= 1, JSON.stringify(sortDefault.align));
     check('默认目录在前名称升序', sortDefault.names.join(',') === 'new-folder,old-folder,alpha.md,beta.txt,gamma.bin', JSON.stringify(sortDefault.names));
     check('文件夹显示时间与占位大小', sortDefault.folderCount === 2
       && sortDefault.folders.every((item) => item.size === '—' && item.time.length > 0), JSON.stringify(sortDefault.folders));
@@ -1724,6 +1745,8 @@ async function main() {
       && sortMulti.sorts.size.rank === '1'
       && sortMulti.sorts.time.rank === '2'
       && sortMulti.sorts.time.href === '?sort=size,time&order=desc,asc', JSON.stringify(sortMulti.sorts));
+    check('多列箭头与序号不挤偏表头对齐', Math.abs(sortMulti.align.sizeHead - sortMulti.align.sizeRow) <= 1
+      && Math.abs(sortMulti.align.timeHead - sortMulti.align.timeRow) <= 1, JSON.stringify(sortMulti.align));
 
     await goto('/sort-demo/?sort=bad&order=bad');
     const sortBad = await sortState();
