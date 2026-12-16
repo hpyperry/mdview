@@ -1,6 +1,6 @@
 # 目录列表文件类型图标 测试报告（2026-12-16）
 
-- 关联：Issue #126 / F-120
+- 关联：Issue #126 / PR #130 / F-120
 - 夹具：`tests/fixtures/file-type-icons/README.md`
 - 类型：browser（含 Rust 单测、黑盒 HTTP、视觉）
 
