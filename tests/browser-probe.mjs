@@ -1684,6 +1684,12 @@ async function main() {
         headerColumns: head ? head.children.length : 0,
         gridColumns: head ? getComputedStyle(head).gridTemplateColumns.split(' ').length : 0,
         iconLeft: rows[0] ? Math.round(rows[0].querySelector('.file-icon').getBoundingClientRect().left) : 0,
+        cells: {
+          sizeLeft: rows[0] ? Math.round(rows[0].querySelector('.meta-size').getBoundingClientRect().left) : 0,
+          sizeRight: rows[0] ? Math.round(rows[0].querySelector('.meta-size').getBoundingClientRect().right) : 0,
+          timeLeft: rows[0] ? Math.round(rows[0].querySelector('.meta-time').getBoundingClientRect().left) : 0,
+          actionLeft: rows[0] ? Math.round(rows[0].querySelector('.row-actions').getBoundingClientRect().left) : 0,
+        },
         operation: head?.querySelector('.dir-head-action')?.textContent.trim() || '',
         operationLink: Boolean(head?.querySelector('.dir-head-action')?.closest('a')),
         rankCount: head ? head.querySelectorAll('.sort-rank').length : 0,
@@ -1694,10 +1700,11 @@ async function main() {
         }),
         align: {
           nameHead: textEdge(head?.querySelector('.nm'), 'left'),
-          sizeHead: textEdge(head?.querySelector('.meta-size'), 'right'),
+          sizeHead: textEdge(head?.querySelector('.meta-size'), 'left'),
           sizeRow: textEdge(rows[0]?.querySelector('.meta-size'), 'right'),
           timeHead: textEdge(head?.querySelector('.meta-time'), 'left'),
           timeRow: textEdge(rows[0]?.querySelector('.meta-time'), 'left'),
+          actionHead: textEdge(head?.querySelector('.dir-head-action'), 'left'),
           timeHeadSize: headTime ? getComputedStyle(headTime).fontSize : '',
           timeRowSize: rowTime ? getComputedStyle(rowTime).fontSize : '',
           timeRowVariant: rowTime ? getComputedStyle(rowTime).fontVariantNumeric : '',
@@ -1723,9 +1730,11 @@ async function main() {
       && sortDefault.operationLink === false
       && sortDefault.headerStyles.length === 4
       && new Set(sortDefault.headerStyles).size === 1, JSON.stringify({ operation: sortDefault.operation, styles: sortDefault.headerStyles }));
-    check('表头按 Finder 对齐：名称贴列左缘、大小右对齐、修改时间左对齐', Math.abs(sortDefault.align.nameHead - sortDefault.iconLeft) <= 1
-      && Math.abs(sortDefault.align.sizeHead - sortDefault.align.sizeRow) <= 1
-      && Math.abs(sortDefault.align.timeHead - sortDefault.align.timeRow) <= 1, JSON.stringify({ align: sortDefault.align, iconLeft: sortDefault.iconLeft }));
+    check('表头全部按 Finder 左对齐到列缘且大小数值右对齐', Math.abs(sortDefault.align.nameHead - sortDefault.iconLeft) <= 1
+      && Math.abs(sortDefault.align.sizeHead - sortDefault.cells.sizeLeft) <= 1
+      && Math.abs(sortDefault.align.timeHead - sortDefault.cells.timeLeft) <= 1
+      && Math.abs(sortDefault.align.actionHead - sortDefault.cells.actionLeft) <= 1
+      && Math.abs(sortDefault.align.sizeRow - sortDefault.cells.sizeRight) <= 1, JSON.stringify({ align: sortDefault.align, cells: sortDefault.cells }));
     check('修改时间字号一致且使用等宽数字', sortDefault.align.timeHeadSize === '12px'
       && sortDefault.align.timeRowSize === '12px'
       && sortDefault.align.timeRowVariant.includes('tabular-nums')

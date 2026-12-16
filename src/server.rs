@@ -2270,11 +2270,7 @@ fn dir_sort_header(query: &HashMap<String, String>, sort: DirSort) -> String {
             ("none", "")
         };
         let controls = format!("<span class=\"sort-arrow\" aria-hidden=\"true\">{arrow}</span>");
-        let content = if matches!(field, DirSortField::Size) {
-            format!("{controls}{label}")
-        } else {
-            format!("{label}{controls}")
-        };
+        let content = format!("{label}{controls}");
         format!(
             "<a class=\"dir-sort {class}\" role=\"columnheader\" href=\"{href}\" \
              aria-sort=\"{aria_sort}\" data-sort=\"{key}\">{content}</a>",
