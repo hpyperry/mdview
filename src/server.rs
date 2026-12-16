@@ -2121,25 +2121,16 @@ enum DirSortOrder {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct DirSortKey {
+struct DirSort {
     field: DirSortField,
     order: DirSortOrder,
 }
 
-#[derive(Debug, Clone, Default)]
-struct DirSort {
-    keys: Vec<DirSortKey>,
-}
-
-impl DirSort {
-    fn effective_keys(&self) -> Vec<DirSortKey> {
-        if self.keys.is_empty() {
-            vec![DirSortKey {
-                field: DirSortField::Name,
-                order: DirSortOrder::Asc,
-            }]
-        } else {
-            self.keys.clone()
+impl Default for DirSort {
+    fn default() -> Self {
+        Self {
+            field: DirSortField::Name,
+            order: DirSortOrder::Asc,
         }
     }
 }
@@ -2155,62 +2146,39 @@ fn parse_dir_sort(query: &HashMap<String, String>) -> DirSort {
     let (Some(sort), Some(order)) = (query.get("sort"), query.get("order")) else {
         return DirSort::default();
     };
-    let fields: Vec<&str> = sort.split(',').map(str::trim).collect();
-    let orders: Vec<&str> = order.split(',').map(str::trim).collect();
-    if fields.is_empty() || fields.len() != orders.len() {
-        return DirSort::default();
-    }
-    let mut keys: Vec<DirSortKey> = Vec::new();
-    for (field_text, order_text) in fields.into_iter().zip(orders) {
-        let field = match field_text {
-            "name" => DirSortField::Name,
-            "size" => DirSortField::Size,
-            "time" => DirSortField::Time,
-            _ => return DirSort::default(),
-        };
-        let order = match order_text {
-            "asc" => DirSortOrder::Asc,
-            "desc" => DirSortOrder::Desc,
-            _ => return DirSort::default(),
-        };
-        if keys.iter().any(|key| key.field == field) {
-            return DirSort::default();
-        }
-        keys.push(DirSortKey { field, order });
-    }
-    DirSort { keys }
+    let field = match sort.trim() {
+        "name" => DirSortField::Name,
+        "size" => DirSortField::Size,
+        "time" => DirSortField::Time,
+        _ => return DirSort::default(),
+    };
+    let order = match order.trim() {
+        "asc" => DirSortOrder::Asc,
+        "desc" => DirSortOrder::Desc,
+        _ => return DirSort::default(),
+    };
+    DirSort { field, order }
 }
 
-fn next_dir_sort_keys(sort: &DirSort, field: DirSortField) -> Vec<DirSortKey> {
-    let mut keys = sort.keys.clone();
-    if keys.is_empty() {
-        if field == DirSortField::Name {
-            keys.push(DirSortKey {
-                field,
-                order: DirSortOrder::Desc,
-            });
-        } else {
-            keys.push(DirSortKey {
-                field,
-                order: default_dir_order(field),
-            });
-        }
-        return keys;
+fn toggle_dir_order(order: DirSortOrder) -> DirSortOrder {
+    match order {
+        DirSortOrder::Asc => DirSortOrder::Desc,
+        DirSortOrder::Desc => DirSortOrder::Asc,
     }
-    if let Some(index) = keys.iter().position(|key| key.field == field) {
-        match keys[index].order {
-            DirSortOrder::Desc => keys[index].order = DirSortOrder::Asc,
-            DirSortOrder::Asc => {
-                keys.remove(index);
-            }
+}
+
+fn click_dir_sort(sort: DirSort, field: DirSortField) -> DirSort {
+    if sort.field == field {
+        DirSort {
+            field,
+            order: toggle_dir_order(sort.order),
         }
     } else {
-        keys.push(DirSortKey {
+        DirSort {
             field,
             order: default_dir_order(field),
-        });
+        }
     }
-    keys
 }
 
 const DIR_QUERY_ENCODE_SET: &AsciiSet = &CONTROLS
@@ -2222,37 +2190,24 @@ const DIR_QUERY_ENCODE_SET: &AsciiSet = &CONTROLS
     .add(b'+')
     .add(b'?');
 
-fn dir_sort_href(query: &HashMap<String, String>, keys: &[DirSortKey]) -> String {
+fn dir_sort_href(query: &HashMap<String, String>, sort: DirSort) -> String {
     let mut params: Vec<(String, String)> = query
         .iter()
         .filter(|(key, _)| key.as_str() != "sort" && key.as_str() != "order")
         .map(|(key, value)| (key.clone(), value.clone()))
         .collect();
     params.sort_by(|a, b| a.0.cmp(&b.0));
-    if !keys.is_empty() {
-        let sort = keys
-            .iter()
-            .map(|key| match key.field {
-                DirSortField::Name => "name",
-                DirSortField::Size => "size",
-                DirSortField::Time => "time",
-            })
-            .collect::<Vec<_>>()
-            .join(",");
-        let order = keys
-            .iter()
-            .map(|key| match key.order {
-                DirSortOrder::Asc => "asc",
-                DirSortOrder::Desc => "desc",
-            })
-            .collect::<Vec<_>>()
-            .join(",");
-        params.push(("sort".to_string(), sort));
-        params.push(("order".to_string(), order));
-    }
-    if params.is_empty() {
-        return "?".to_string();
-    }
+    let field = match sort.field {
+        DirSortField::Name => "name",
+        DirSortField::Size => "size",
+        DirSortField::Time => "time",
+    };
+    let order = match sort.order {
+        DirSortOrder::Asc => "asc",
+        DirSortOrder::Desc => "desc",
+    };
+    params.push(("sort".to_string(), field.to_string()));
+    params.push(("order".to_string(), order.to_string()));
     let encoded = params
         .iter()
         .map(|(key, value)| {
@@ -2267,7 +2222,7 @@ fn dir_sort_href(query: &HashMap<String, String>, keys: &[DirSortKey]) -> String
     format!("?{encoded}")
 }
 
-fn sort_dir_entries(entries: &mut [(bool, String, std::fs::Metadata)], keys: &[DirSortKey]) {
+fn sort_dir_entries(entries: &mut [(bool, String, std::fs::Metadata)], sort: DirSort) {
     entries.sort_by(|a, b| {
         if a.0 != b.0 {
             return b.0.cmp(&a.0);
@@ -2276,55 +2231,43 @@ fn sort_dir_entries(entries: &mut [(bool, String, std::fs::Metadata)], keys: &[D
             a.1.to_lowercase()
                 .cmp(&b.1.to_lowercase())
                 .then_with(|| a.1.cmp(&b.1));
-        for key in keys {
-            let primary = match key.field {
-                DirSortField::Name => name_cmp,
-                DirSortField::Size => {
-                    if a.0 {
-                        std::cmp::Ordering::Equal
-                    } else {
-                        a.2.len().cmp(&b.2.len())
-                    }
+        let primary = match sort.field {
+            DirSortField::Name => name_cmp,
+            DirSortField::Size => {
+                if a.0 {
+                    std::cmp::Ordering::Equal
+                } else {
+                    a.2.len().cmp(&b.2.len())
                 }
-                DirSortField::Time => {
-                    a.2.modified()
-                        .unwrap_or(SystemTime::UNIX_EPOCH)
-                        .cmp(&b.2.modified().unwrap_or(SystemTime::UNIX_EPOCH))
-                }
-            };
-            let directed = match key.order {
-                DirSortOrder::Asc => primary,
-                DirSortOrder::Desc => primary.reverse(),
-            };
-            if directed != std::cmp::Ordering::Equal {
-                return directed;
             }
+            DirSortField::Time => {
+                a.2.modified()
+                    .unwrap_or(SystemTime::UNIX_EPOCH)
+                    .cmp(&b.2.modified().unwrap_or(SystemTime::UNIX_EPOCH))
+            }
+        };
+        let directed = match sort.order {
+            DirSortOrder::Asc => primary,
+            DirSortOrder::Desc => primary.reverse(),
+        };
+        if directed != std::cmp::Ordering::Equal {
+            return directed;
         }
         name_cmp
     });
 }
 
-fn dir_sort_header(query: &HashMap<String, String>, sort: &DirSort) -> String {
-    let effective = sort.effective_keys();
+fn dir_sort_header(query: &HashMap<String, String>, sort: DirSort) -> String {
     let column = |field: DirSortField, key: &str, label: &str, class: &str| {
-        let position = effective.iter().position(|item| item.field == field);
-        let next_keys = next_dir_sort_keys(sort, field);
-        let href = dir_sort_href(query, &next_keys);
-        let (aria_sort, arrow) = match position {
-            Some(index) => {
-                let order = effective[index].order;
-                (
-                    match order {
-                        DirSortOrder::Asc => "ascending",
-                        DirSortOrder::Desc => "descending",
-                    },
-                    match order {
-                        DirSortOrder::Asc => "↑",
-                        DirSortOrder::Desc => "↓",
-                    },
-                )
+        let active = sort.field == field;
+        let href = dir_sort_href(query, click_dir_sort(sort, field));
+        let (aria_sort, arrow) = if active {
+            match sort.order {
+                DirSortOrder::Asc => ("ascending", "↑"),
+                DirSortOrder::Desc => ("descending", "↓"),
             }
-            None => ("none", ""),
+        } else {
+            ("none", "")
         };
         let controls = format!("<span class=\"sort-arrow\" aria-hidden=\"true\">{arrow}</span>");
         let content = if matches!(field, DirSortField::Size | DirSortField::Time) {
@@ -2333,8 +2276,8 @@ fn dir_sort_header(query: &HashMap<String, String>, sort: &DirSort) -> String {
             format!("{label}{controls}")
         };
         format!(
-            "<a class=\"dir-sort {class}\" role=\"columnheader\" href=\"{href}\" aria-sort=\"{aria_sort}\" \
-             data-sort=\"{key}\">{content}</a>",
+            "<a class=\"dir-sort {class}\" role=\"columnheader\" href=\"{href}\" \
+             aria-sort=\"{aria_sort}\" data-sort=\"{key}\">{content}</a>",
             href = escape_html(&href),
             class = class,
             aria_sort = aria_sort,
@@ -2418,8 +2361,7 @@ async fn list_dir_with(
         entries.push((is_dir, name, metadata));
     }
     let sort = parse_dir_sort(query);
-    let sort_keys = sort.effective_keys();
-    sort_dir_entries(&mut entries, &sort_keys);
+    sort_dir_entries(&mut entries, sort);
 
     // Folder zips would bypass the untrusted-file interstitial and --safe
     // filtering, so both modes keep the action off the page and the route shut.
@@ -2508,7 +2450,7 @@ async fn list_dir_with(
         }
     }
     let mut list = String::new();
-    list.push_str(&dir_sort_header(query, &sort));
+    list.push_str(&dir_sort_header(query, sort));
     list.push_str(&dir_rows);
     list.push_str(&file_rows);
     let sections = if dir_rows.is_empty() && file_rows.is_empty() {
@@ -6115,42 +6057,55 @@ mod tests {
     #[test]
     fn parses_sort_query_and_sorts_entries() {
         let mut query = HashMap::new();
-        assert!(parse_dir_sort(&query).keys.is_empty());
-        assert_eq!(
-            parse_dir_sort(&query).effective_keys()[0].field,
-            DirSortField::Name
-        );
+        let default = parse_dir_sort(&query);
+        assert_eq!(default.field, DirSortField::Name);
+        assert_eq!(default.order, DirSortOrder::Asc);
         query.insert("sort".into(), "size".into());
         query.insert("order".into(), "desc".into());
         let parsed = parse_dir_sort(&query);
-        assert_eq!(parsed.keys.len(), 1);
-        assert_eq!(parsed.keys[0].field, DirSortField::Size);
-        assert_eq!(parsed.keys[0].order, DirSortOrder::Desc);
+        assert_eq!(parsed.field, DirSortField::Size);
+        assert_eq!(parsed.order, DirSortOrder::Desc);
         query.insert("order".into(), "bad".into());
-        assert!(parse_dir_sort(&query).keys.is_empty());
+        assert_eq!(parse_dir_sort(&query), DirSort::default());
         query.insert("sort".into(), "size,time".into());
         query.insert("order".into(), "desc,asc".into());
-        let multi = parse_dir_sort(&query);
-        assert_eq!(multi.keys.len(), 2);
-        assert_eq!(multi.keys[0].field, DirSortField::Size);
-        assert_eq!(multi.keys[1].field, DirSortField::Time);
-        assert_eq!(multi.keys[1].order, DirSortOrder::Asc);
-        let next = next_dir_sort_keys(&multi, DirSortField::Size);
-        assert_eq!(next[0].order, DirSortOrder::Asc);
-        assert_eq!(next.len(), 2);
-        let removed = next_dir_sort_keys(&DirSort { keys: next }, DirSortField::Size);
-        assert_eq!(removed.len(), 1);
-        assert_eq!(removed[0].field, DirSortField::Time);
-        assert_eq!(removed[0].order, DirSortOrder::Asc);
+        assert_eq!(parse_dir_sort(&query), DirSort::default());
+        let next_column = click_dir_sort(
+            DirSort {
+                field: DirSortField::Size,
+                order: DirSortOrder::Desc,
+            },
+            DirSortField::Time,
+        );
+        assert_eq!(next_column.field, DirSortField::Time);
+        assert_eq!(next_column.order, DirSortOrder::Desc);
+        let toggled = click_dir_sort(next_column, DirSortField::Time);
+        assert_eq!(toggled.field, DirSortField::Time);
+        assert_eq!(toggled.order, DirSortOrder::Asc);
+        let toggled_default = click_dir_sort(DirSort::default(), DirSortField::Name);
+        assert_eq!(toggled_default.field, DirSortField::Name);
+        assert_eq!(toggled_default.order, DirSortOrder::Desc);
         assert_eq!(
             dir_sort_href(
-                &query,
-                &[DirSortKey {
+                &HashMap::new(),
+                DirSort {
                     field: DirSortField::Size,
                     order: DirSortOrder::Desc
-                }]
+                }
             ),
             "?sort=size&order=desc"
+        );
+        let mut extra = HashMap::new();
+        extra.insert("foo".into(), "bar".into());
+        assert_eq!(
+            dir_sort_href(
+                &extra,
+                DirSort {
+                    field: DirSortField::Size,
+                    order: DirSortOrder::Desc
+                }
+            ),
+            "?foo=bar&sort=size&order=desc"
         );
 
         let dir = tempfile::tempdir().unwrap();
@@ -6182,10 +6137,10 @@ mod tests {
             .collect();
         sort_dir_entries(
             &mut entries,
-            &[DirSortKey {
+            DirSort {
                 field: DirSortField::Size,
                 order: DirSortOrder::Desc,
-            }],
+            },
         );
         let names: Vec<&str> = entries.iter().map(|entry| entry.1.as_str()).collect();
         assert_eq!(
@@ -6194,10 +6149,10 @@ mod tests {
         );
         sort_dir_entries(
             &mut entries,
-            &[DirSortKey {
+            DirSort {
                 field: DirSortField::Time,
                 order: DirSortOrder::Desc,
-            }],
+            },
         );
         let names: Vec<&str> = entries.iter().map(|entry| entry.1.as_str()).collect();
         assert_eq!(

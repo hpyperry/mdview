@@ -1685,6 +1685,7 @@ async function main() {
         operation: head?.querySelector('.dir-head-action')?.textContent.trim() || '',
         operationLink: Boolean(head?.querySelector('.dir-head-action')?.closest('a')),
         rankCount: head ? head.querySelectorAll('.sort-rank').length : 0,
+        shiftCount: head ? head.querySelectorAll('[data-shift-href]').length : 0,
         headerStyles: [...(head?.querySelectorAll('.nm, .meta-size, .meta-time, .row-actions') || [])].map((cell) => {
           const style = getComputedStyle(cell);
           return style.fontSize + '|' + style.fontWeight + '|' + style.color;
@@ -1714,6 +1715,7 @@ async function main() {
     const sortDefault = await sortState();
     check('目录表头五列与排序链接', sortDefault.headerColumns === 5
       && Object.keys(sortDefault.sorts).sort().join(',') === 'name,size,time'
+      && sortDefault.sorts.name.href === '?sort=name&order=desc'
       && sortDefault.sorts.size.href === '?sort=size&order=desc'
       && sortDefault.sorts.time.href === '?sort=time&order=desc', JSON.stringify(sortDefault));
     check('操作表头不可排序且表头字体一致', sortDefault.operation === '操作'
@@ -1726,7 +1728,8 @@ async function main() {
     check('修改时间字号一致且使用等宽数字', sortDefault.align.timeHeadSize === '12px'
       && sortDefault.align.timeRowSize === '12px'
       && sortDefault.align.timeRowVariant.includes('tabular-nums')
-      && sortDefault.rankCount === 0, JSON.stringify({ align: sortDefault.align, rankCount: sortDefault.rankCount }));
+      && sortDefault.rankCount === 0
+      && sortDefault.shiftCount === 0, JSON.stringify({ align: sortDefault.align, rankCount: sortDefault.rankCount, shiftCount: sortDefault.shiftCount }));
     check('默认目录在前名称升序', sortDefault.names.join(',') === 'new-folder,old-folder,alpha.md,beta.txt,gamma.bin', JSON.stringify(sortDefault.names));
     check('文件夹显示时间与占位大小', sortDefault.folderCount === 2
       && sortDefault.folders.every((item) => item.size === '—' && item.time.length > 0), JSON.stringify(sortDefault.folders));
@@ -1738,6 +1741,10 @@ async function main() {
     check('大小表头方向与再次点击升序链接', sortSizeDesc.sorts.size.aria === 'descending'
       && sortSizeDesc.sorts.size.arrow === '↓'
       && sortSizeDesc.sorts.size.href === '?sort=size&order=asc', JSON.stringify(sortSizeDesc.sorts.size));
+    check('其他列保持单列默认方向链接', sortSizeDesc.sorts.time.href === '?sort=time&order=desc'
+      && sortSizeDesc.sorts.name.href === '?sort=name&order=asc'
+      && sortSizeDesc.sorts.time.aria === 'none'
+      && sortSizeDesc.sorts.name.aria === 'none', JSON.stringify(sortSizeDesc.sorts));
 
     await goto('/sort-demo/?sort=time&order=desc');
     const sortTimeDesc = await sortState();
@@ -1751,25 +1758,27 @@ async function main() {
     check('按名称降序排序且文件夹在前', sortNameDesc.names.join(',') === 'old-folder,new-folder,gamma.bin,beta.txt,alpha.md', JSON.stringify(sortNameDesc.names));
     check('名称降序表头方向', sortNameDesc.sorts.name.aria === 'descending' && sortNameDesc.sorts.name.arrow === '↓', JSON.stringify(sortNameDesc.sorts.name));
 
-    await goto('/sort-demo/?sort=size,time&order=desc,desc');
-    const sortMulti = await sortState();
-    check('多列排序同时生效且不显示序号', sortMulti.sorts.size.aria === 'descending'
-      && sortMulti.sorts.time.aria === 'descending'
-      && sortMulti.sorts.size.arrow === '↓'
-      && sortMulti.sorts.time.arrow === '↓'
-      && sortMulti.rankCount === 0
-      && sortMulti.sorts.time.href === '?sort=size,time&order=desc,asc', JSON.stringify({ sorts: sortMulti.sorts, rankCount: sortMulti.rankCount }));
-    check('多列箭头不挤偏表头对齐', Math.abs(sortMulti.align.sizeHead - sortMulti.align.sizeRow) <= 1
-      && Math.abs(sortMulti.align.timeHead - sortMulti.align.timeRow) <= 1, JSON.stringify(sortMulti.align));
+    await goto('/sort-demo/?sort=name&order=asc');
+    const sortAsc = await sortState();
+    check('升序名称再次点击切降序而不移除排序', sortAsc.sorts.name.href === '?sort=name&order=desc'
+      && sortAsc.sorts.name.aria === 'ascending', JSON.stringify(sortAsc.sorts.name));
+
+    await goto('/sort-demo/?sort=size&order=desc');
+    await evaluate(`document.querySelector('.dir-head .meta-time').click()`);
+    check('点击其他表头替换为单列排序', await waitFor(`location.search === '?sort=time&order=desc'`, 2000));
+    const sortClickedTime = await sortState();
+    check('替换后仅时间表头激活', sortClickedTime.sorts.time.aria === 'descending'
+      && sortClickedTime.sorts.size.aria === 'none'
+      && sortClickedTime.sorts.name.aria === 'none', JSON.stringify(sortClickedTime.sorts));
 
     await goto('/sort-demo/?sort=bad&order=bad');
     const sortBad = await sortState();
     check('非法排序参数回退默认', sortBad.names.join(',') === 'new-folder,old-folder,alpha.md,beta.txt,gamma.bin'
       && sortBad.sorts.name.aria === 'ascending', JSON.stringify(sortBad.names));
-    await goto('/sort-demo/?sort=name&order=asc');
-    const sortRemove = await sortState();
-    check('表头第三次点击移除排序列', sortRemove.sorts.name.href === '?'
-      && sortRemove.sorts.name.aria === 'ascending', JSON.stringify(sortRemove.sorts.name));
+    await goto('/sort-demo/?sort=size,time&order=desc,asc');
+    const sortMultiParam = await sortState();
+    check('多列参数按非法回退默认单列', sortMultiParam.names.join(',') === 'new-folder,old-folder,alpha.md,beta.txt,gamma.bin'
+      && sortMultiParam.sorts.name.aria === 'ascending', JSON.stringify(sortMultiParam.names));
 
     await goto('/sort-demo/?foo=bar');
     const sortExtra = await sortState();
