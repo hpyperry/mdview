@@ -2006,11 +2006,11 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: 
 
 /* 面包屑 */
 .gap-crumb { padding-top: 10px; }
-.crumbs { color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-label-large); }
-.crumbs a { color: var(--md-sys-color-on-surface-variant); padding: 3px 6px; border-radius: var(--md-sys-shape-corner-small); }
+.crumbs { gap: 2px; color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-label-large); }
+.crumbs a { color: var(--md-sys-color-on-surface-variant); padding: 2px 3px; border-radius: var(--md-sys-shape-corner-small); }
 .crumbs a:hover { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
-.crumbs .current { color: var(--md-sys-color-on-surface); font-weight: 500; }
-.crumbs .icon.material-symbols-rounded { width: 16px; height: 16px; font-size: 16px; opacity: .7; color: var(--md-sys-color-outline); }
+.crumbs .current { color: var(--md-sys-color-on-surface); font-weight: 500; padding: 2px 3px; }
+.crumbs .icon.material-symbols-rounded { width: 14px; height: 14px; font-size: 14px; opacity: .7; color: var(--md-sys-color-outline); }
 
 /* 主岛与顶栏内部 */
 .content-card {
