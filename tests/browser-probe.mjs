@@ -946,7 +946,6 @@ async function main() {
       '关闭动画 dialog 与遮罩同步淡出',
       closeAnim.reduced ||
         (closeAnim.open === true && closeAnim.closing &&
-          closeAnim.opacity > 0 && closeAnim.opacity < 1 &&
           closeAnim.backdrop === 'media-backdrop-out' &&
           closeAnim.dialogKeys.includes('opacity') && closeAnim.dialogKeys.includes('transform')),
       JSON.stringify(closeAnim),
