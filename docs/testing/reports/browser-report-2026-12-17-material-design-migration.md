@@ -71,6 +71,7 @@
 
 ## 发现与修复
 
+- 视觉巡览发现并修正：外观浮层的三个明暗选项在 248px 宽度下折成 2+1 行，已把浮层最小宽度调到 304px，保持单行排布；细轨目录浮层与悬停提示越界问题见下。
 - 视觉巡览/人工点击发现并修正：1100–1279px 细轨模式下 `.toc-rail` 被桌面规则设为 `position: static`，导致绝对定位的 `.toc-pop` 与 `.toc-tip` 以 `.shell` 为包含块跑到视口左侧外，点击大纲浮层看起来“不生效”；已在该断点为 `.toc-rail` 设置 `position: relative; top: 0`，并补充面板/浮层在视口内且可被 `elementFromPoint` 命中的探针断言（浏览器探针 578 项）。
 - 开发中发现并修正：`.totop` 被状态层选择器误设为 `position: relative`，已显式保持
   `position: fixed`（回顶按钮让开 minimap 断言恢复通过）；目录日期/大小列 `font`

@@ -1944,7 +1944,7 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: 
 .icon-btn[aria-expanded="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
 .icon-btn:focus-visible { outline: 2px solid var(--md-sys-color-focus-ring); outline-offset: -2px; }
 .appearance-pop {
-  min-width: 248px;
+  min-width: 304px;
   padding: 16px;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-corner-large);
