@@ -212,6 +212,12 @@
 | F-120 | 目录文件类型图标 | 目录列表按后缀/文件名显示 Material Icon Theme 常用子集 40 个内联彩色 SVG（编程语言、配置、Docker/Makefile、归档、办公、图片/SVG/音视频/字体/数据库/文本），扩展名大小写不敏感；未知/无后缀回落通用线性 `file` 图标；文件夹图标保持现有线性样式；独立 `file-type-icon` class 不受 `.icon` fill/stroke 影响，18px 居中于 30px 底块；保留 HTML 源码入口、媒体 `data-media-*`、下载/更多菜单与 `data-file`；无外部图标请求，二进制增量约 32KB；`THIRD-PARTY-NOTICES.md` 记录 MIT 来源 | Rust 单测、黑盒目录断言、浏览器探针、视觉；[复测文档](../../tests/fixtures/file-type-icons/README.md) · [视觉验收](../testing/reports/browser-report-2026-12-16-file-type-icons.md) | ✅ 自动 |
 | F-114 | 单文件 HTML 链接文档递归内嵌与文件内导航 | 仍为单个自包含 `.html`；已信任根递归内嵌同源 `.md`/`.markdown`/`.html`/`.htm`（最多 `--export-max-pages` 篇、最大 `--export-max-depth` 层、内嵌总量 `--export-max-bytes`，默认 200/16/50 MB，0 不限制），按规范化路径去重并忽略 fragment，循环指向已内嵌页；未信任根 `data-export-follow-links="0"` 只导出当前页，`?__mdview=export` 仅可信非 safe 根返回渲染页；Markdown 复用服务端 comrak 渲染、worker 高亮与复制按钮，HTML 完整文档保留 head/body 脚本并按原行为在当前 Document 切换；静态子资源离线内嵌（CSS/`@import`/`url()`、经典/内联脚本、图片/srcset/picture），音视频保留绝对 URL；外链/缺失/超限降级绝对 URL 并提示“内容较大，建议改用导出离线包”；不透明 `#pN`/`#pN-anchor` hash 导航、后退与深链；无 JS 根正文可读 | 浏览器探针、Rust 单测、黑盒 HTTP；[复测文档](../../tests/fixtures/export-html-linked-docs/README.md) · [报告](../testing/reports/browser-report-2026-12-15-export-html-linked-docs.md) | ✅ 自动 |
 
+## Q. 视觉系统
+
+| ID | 功能 | 验收要点 | 测试映射 | 状态 |
+|---|---|---|---|---|
+| F-121 | Material 3 视觉系统与设计原型 | 全站统一 Material 3：冷灰 tonal 色阶为主、蓝色仅做链接/焦点/选中点缀、错误保留红、保留蓝色品牌标记；手写 CSS + M3 token，保留 Chromium 88 与现有外壳/TOC/滚动/操作顺序；单一 Material 风格与系统/浅色/深色三态，删除 xcode/classic；全站内嵌 Roboto 与 Roboto Mono（中文系统回退），导出 HTML/离线包也内嵌两套字体；全量 3,949 个 Material Symbols Rounded 可变字体离线内嵌，保留 40 个彩色文件类型图标，产品内不新增图标路由；M3 状态层 + ripple + 标准动效并支持 prefers-reduced-motion。本阶段已交付可交互原型画廊（`docs/prototypes/material/`，覆盖全部页面类型、桌面/390px/暗色与主要浮层）、全量图标检索目录页与图标/字体接入方案；生产页面、导出与探针迁移待下一阶段 | 原型阶段：原型 CSS 基线扫描、CDP 交互 23 项、截图证据；[复测文档](../../tests/fixtures/material-prototype/README.md) · [原型报告](../testing/reports/browser-report-2026-12-17-material-prototype.md) · 生产迁移待补 | ◐ 部分（原型/方案完成；生产迁移与自动套件待下一阶段） |
+
 ## 变更规则
 
 - 改变行为时先在这里找到对应 `F-xx`，更新“验收要点”和“测试映射”，再改代码。

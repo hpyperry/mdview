@@ -1,0 +1,405 @@
+/* mdview Material 3 设计 token（原型目标文件，实现阶段迁入 web/src/styles/tokens.css）
+   浏览器基线：Chromium 88。不使用 color-mix()/light-dark()/@layer/:has()/CSS 嵌套。
+   主题：默认浅色；系统深色且未显式选浅色时走深色；[data-theme="dark"] 手动深色。
+   两处深色 token 必须逐项一致。冷灰为主，蓝色用于链接/焦点/选中点缀，错误保留红色。 */
+
+@font-face {
+  font-family: "Roboto";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/roboto-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Roboto";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/roboto-latin-wght-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Roboto Mono";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url("../assets/fonts/roboto-mono-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Material Symbols Rounded";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url("../assets/fonts/material-symbols-rounded.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light;
+  /* ---- 引用调色板（由 M3 tonal palette 生成） ---- */
+  --md-ref-palette-gray-0: #000000;
+  --md-ref-palette-gray-10: #171c23;
+  --md-ref-palette-gray-20: #2c3139;
+  --md-ref-palette-gray-30: #42474f;
+  --md-ref-palette-gray-40: #5a5f67;
+  --md-ref-palette-gray-50: #737780;
+  --md-ref-palette-gray-60: #8c919a;
+  --md-ref-palette-gray-70: #a7abb5;
+  --md-ref-palette-gray-80: #c2c6d1;
+  --md-ref-palette-gray-90: #dee2ed;
+  --md-ref-palette-gray-95: #edf1fb;
+  --md-ref-palette-gray-99: #fdfcff;
+  --md-ref-palette-gray-100: #ffffff;
+  --md-ref-palette-blue-10: #001a41;
+  --md-ref-palette-blue-20: #002e68;
+  --md-ref-palette-blue-30: #15458a;
+  --md-ref-palette-blue-40: #345da4;
+  --md-ref-palette-blue-50: #4f76bf;
+  --md-ref-palette-blue-60: #6a90da;
+  --md-ref-palette-blue-80: #adc6ff;
+  --md-ref-palette-blue-90: #d8e2ff;
+  --md-ref-palette-blue-95: #edf0ff;
+  --md-ref-palette-blue-99: #fefbff;
+  --md-ref-palette-red-10: #410001;
+  --md-ref-palette-red-20: #690003;
+  --md-ref-palette-red-30: #910809;
+  --md-ref-palette-red-40: #b4271f;
+  --md-ref-palette-red-80: #ffb4aa;
+  --md-ref-palette-red-90: #ffdad5;
+
+  /* ---- 浅色 color roles ---- */
+  --md-sys-color-primary: #5a5f67;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #dee2ed;
+  --md-sys-color-on-primary-container: #171c23;
+  --md-sys-color-secondary: #595f68;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #dde3ee;
+  --md-sys-color-on-secondary-container: #161c24;
+  --md-sys-color-tertiary: #345da4;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #d8e2ff;
+  --md-sys-color-on-tertiary-container: #001a41;
+  --md-sys-color-error: #b4271f;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-error-container: #ffdad5;
+  --md-sys-color-on-error-container: #410001;
+  --md-sys-color-error-accent: #8f1d16;
+  --md-sys-color-success: #1f6b45;
+  --md-sys-color-success-container: #c8f0d8;
+  --md-sys-color-on-success-container: #05240f;
+  --md-sys-color-background: #ededf2;
+  --md-sys-color-on-background: #191c1f;
+  --md-sys-color-surface: #fdfcff;
+  --md-sys-color-on-surface: #191c1f;
+  --md-sys-color-surface-variant: #e0e2ea;
+  --md-sys-color-on-surface-variant: #414750;
+  --md-sys-color-surface-dim: #d9dadf;
+  --md-sys-color-surface-bright: #f9f9fe;
+  --md-sys-color-surface-container-lowest: #ffffff;
+  --md-sys-color-surface-container-low: #f3f3f8;
+  --md-sys-color-surface-container: #ededf2;
+  --md-sys-color-surface-container-high: #e7e8ed;
+  --md-sys-color-surface-container-highest: #e2e2e7;
+  --md-sys-color-surface-tint: #5a5f67;
+  --md-sys-color-outline: #717782;
+  --md-sys-color-outline-variant: #c1c7d2;
+  --md-sys-color-scrim: #000000;
+  --md-sys-color-inverse-surface: #2e3034;
+  --md-sys-color-inverse-on-surface: #f0f0f5;
+  --md-sys-color-inverse-primary: #c2c6d1;
+  --md-sys-color-shadow: #000000;
+
+  /* 强调蓝（点缀角色：链接、焦点环、选中） */
+  --md-sys-color-accent: #345da4;
+  --md-sys-color-on-accent: #ffffff;
+  --md-sys-color-accent-container: #d8e2ff;
+  --md-sys-color-on-accent-container: #001a41;
+  --md-sys-color-accent-soft: rgba(52, 93, 164, 0.10);
+  --md-sys-color-focus-ring: #345da4;
+
+  /* 状态层透明度 */
+  --md-sys-state-hover-opacity: 0.08;
+  --md-sys-state-focus-opacity: 0.10;
+  --md-sys-state-pressed-opacity: 0.10;
+  --md-sys-state-dragged-opacity: 0.16;
+
+  /* 形状 */
+  --md-sys-shape-corner-none: 0px;
+  --md-sys-shape-corner-extra-small: 4px;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-extra-large: 28px;
+  --md-sys-shape-corner-full: 9999px;
+
+  /* 间距 */
+  --md-sys-space-1: 4px;
+  --md-sys-space-2: 8px;
+  --md-sys-space-3: 12px;
+  --md-sys-space-4: 16px;
+  --md-sys-space-5: 24px;
+  --md-sys-space-6: 32px;
+
+  /* 字体 */
+  --md-ref-typeface-plain: "Roboto", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+  --md-ref-typeface-code: "Roboto Mono", "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
+  --md-sys-typescale-display-large: 400 57px/64px var(--md-ref-typeface-plain);
+  --md-sys-typescale-display-medium: 400 45px/52px var(--md-ref-typeface-plain);
+  --md-sys-typescale-display-small: 400 36px/44px var(--md-ref-typeface-plain);
+  --md-sys-typescale-headline-large: 400 32px/40px var(--md-ref-typeface-plain);
+  --md-sys-typescale-headline-medium: 400 28px/36px var(--md-ref-typeface-plain);
+  --md-sys-typescale-headline-small: 400 24px/32px var(--md-ref-typeface-plain);
+  --md-sys-typescale-title-large: 400 22px/28px var(--md-ref-typeface-plain);
+  --md-sys-typescale-title-medium: 500 16px/24px var(--md-ref-typeface-plain);
+  --md-sys-typescale-title-small: 500 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-body-large: 400 16px/24px var(--md-ref-typeface-plain);
+  --md-sys-typescale-body-medium: 400 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-body-small: 400 12px/16px var(--md-ref-typeface-plain);
+  --md-sys-typescale-label-large: 500 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-label-medium: 500 12px/16px var(--md-ref-typeface-plain);
+  --md-sys-typescale-label-small: 500 11px/16px var(--md-ref-typeface-plain);
+
+  /* elevation */
+  --md-sys-elevation-0: none;
+  --md-sys-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.30), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
+  --md-sys-elevation-2: 0 1px 2px rgba(0, 0, 0, 0.30), 0 2px 6px 2px rgba(0, 0, 0, 0.15);
+  --md-sys-elevation-3: 0 1px 3px rgba(0, 0, 0, 0.30), 0 4px 8px 3px rgba(0, 0, 0, 0.15);
+  --md-sys-elevation-4: 0 2px 3px rgba(0, 0, 0, 0.30), 0 6px 10px 4px rgba(0, 0, 0, 0.15);
+  --md-sys-elevation-5: 0 4px 4px rgba(0, 0, 0, 0.30), 0 8px 12px 6px rgba(0, 0, 0, 0.15);
+
+  /* 动效 */
+  --md-sys-motion-duration-short-2: 100ms;
+  --md-sys-motion-duration-short-4: 200ms;
+  --md-sys-motion-duration-medium-1: 250ms;
+  --md-sys-motion-duration-medium-2: 300ms;
+  --md-sys-motion-duration-long-2: 500ms;
+  --md-sys-motion-duration-extra-long-4: 700ms;
+  --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-standard-decelerate: cubic-bezier(0, 0, 0, 1);
+  --md-sys-motion-easing-standard-accelerate: cubic-bezier(0.3, 0, 1, 1);
+  --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+
+  /* 兼容别名：映射现有 app.css 变量名，便于迁移 */
+  --bg: var(--md-sys-color-background);
+  --surface: var(--md-sys-color-surface);
+  --surface-2: var(--md-sys-color-surface-container-low);
+  --fg: var(--md-sys-color-on-surface);
+  --muted: var(--md-sys-color-on-surface-variant);
+  --border: var(--md-sys-color-outline-variant);
+  --border-strong: var(--md-sys-color-outline);
+  --accent: var(--md-sys-color-accent);
+  --accent-soft: var(--md-sys-color-accent-container);
+  --ok: var(--md-sys-color-success);
+  --mark: #ffe08a;
+  --code-bg: var(--md-sys-color-surface-container-low);
+  --shadow: var(--md-sys-elevation-1);
+  --shadow-float: var(--md-sys-elevation-3);
+  --topbar-bg: rgba(253, 252, 255, 0.92);
+  --surface-translucent: rgba(253, 252, 255, 0.78);
+  --media-bg: rgba(253, 252, 255, 0.18);
+  --media-scrim: rgba(25, 28, 31, 0.42);
+  --hover: var(--md-sys-color-surface-container-high);
+  --hover-state: rgba(25, 28, 31, 0.08);
+
+  /* 代码高亮（VS Code 配色，容器走 M3 表面） */
+  --hl-fg: #1f2328;
+  --hl-comment: #5f6b7a;
+  --hl-keyword: #345da4;
+  --hl-string: #9a3b26;
+  --hl-number: #1f6b4a;
+  --hl-function: #6d4c9f;
+  --hl-variable: #2d4a7a;
+  --hl-type: #2b6a7a;
+  --hl-attr: #9a3b26;
+  --hl-tag: #7a3e8f;
+  --hl-meta: #4f5b6a;
+  --hl-regexp: #8a2f4a;
+
+  --topbar-height: 56px;
+  --island-gap: 32px;
+  --toc-island-width: clamp(160px, 13vw, 240px);
+  --toc-rail: 24px;
+  --read-width: min(1200px, calc(100vw - var(--toc-island-width) - 108px));
+  --radius-lg: var(--md-sys-shape-corner-large);
+}
+
+/* 深色 A：系统深色且未显式选浅色 */
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    color-scheme: dark;
+    --md-sys-color-primary: #c2c6d1;
+    --md-sys-color-on-primary: #2c3139;
+    --md-sys-color-primary-container: #42474f;
+    --md-sys-color-on-primary-container: #dee2ed;
+    --md-sys-color-secondary: #c1c7d2;
+    --md-sys-color-on-secondary: #2b313a;
+    --md-sys-color-secondary-container: #414750;
+    --md-sys-color-on-secondary-container: #dde3ee;
+    --md-sys-color-tertiary: #adc6ff;
+    --md-sys-color-on-tertiary: #002e68;
+    --md-sys-color-tertiary-container: #15458a;
+    --md-sys-color-on-tertiary-container: #d8e2ff;
+    --md-sys-color-error: #ffb4aa;
+    --md-sys-color-on-error: #690003;
+    --md-sys-color-error-container: #910809;
+    --md-sys-color-on-error-container: #ffdad5;
+    --md-sys-color-error-accent: #ffb4aa;
+    --md-sys-color-success: #8edba8;
+    --md-sys-color-success-container: #14522f;
+    --md-sys-color-on-success-container: #c8f0d8;
+    --md-sys-color-background: #111317;
+    --md-sys-color-on-background: #e2e2e7;
+    --md-sys-color-surface: #111317;
+    --md-sys-color-on-surface: #e2e2e7;
+    --md-sys-color-surface-variant: #414750;
+    --md-sys-color-on-surface-variant: #c1c7d2;
+    --md-sys-color-surface-dim: #111317;
+    --md-sys-color-surface-bright: #37393d;
+    --md-sys-color-surface-container-lowest: #0c0e12;
+    --md-sys-color-surface-container-low: #191c1f;
+    --md-sys-color-surface-container: #1e2023;
+    --md-sys-color-surface-container-high: #282a2e;
+    --md-sys-color-surface-container-highest: #333539;
+    --md-sys-color-surface-tint: #c2c6d1;
+    --md-sys-color-outline: #8b919c;
+    --md-sys-color-outline-variant: #414750;
+    --md-sys-color-scrim: #000000;
+    --md-sys-color-inverse-surface: #e2e2e7;
+    --md-sys-color-inverse-on-surface: #2e3034;
+    --md-sys-color-inverse-primary: #5a5f67;
+    --md-sys-color-shadow: #000000;
+    --md-sys-color-accent: #adc6ff;
+    --md-sys-color-on-accent: #002e68;
+    --md-sys-color-accent-container: #15458a;
+    --md-sys-color-on-accent-container: #d8e2ff;
+    --md-sys-color-accent-soft: rgba(173, 198, 255, 0.12);
+    --md-sys-color-focus-ring: #adc6ff;
+    --md-sys-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.45), 0 1px 3px 1px rgba(0, 0, 0, 0.25);
+    --md-sys-elevation-2: 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 6px 2px rgba(0, 0, 0, 0.25);
+    --md-sys-elevation-3: 0 1px 3px rgba(0, 0, 0, 0.45), 0 4px 8px 3px rgba(0, 0, 0, 0.28);
+    --md-sys-elevation-4: 0 2px 3px rgba(0, 0, 0, 0.45), 0 6px 10px 4px rgba(0, 0, 0, 0.28);
+    --md-sys-elevation-5: 0 4px 4px rgba(0, 0, 0, 0.45), 0 8px 12px 6px rgba(0, 0, 0, 0.30);
+    --bg: var(--md-sys-color-background);
+    --surface: var(--md-sys-color-surface);
+    --surface-2: var(--md-sys-color-surface-container-low);
+    --fg: var(--md-sys-color-on-surface);
+    --muted: var(--md-sys-color-on-surface-variant);
+    --border: var(--md-sys-color-outline-variant);
+    --border-strong: var(--md-sys-color-outline);
+    --accent: var(--md-sys-color-accent);
+    --accent-soft: var(--md-sys-color-accent-container);
+    --ok: var(--md-sys-color-success);
+    --mark: #5c4a00;
+    --code-bg: var(--md-sys-color-surface-container-low);
+    --shadow: var(--md-sys-elevation-1);
+    --shadow-float: var(--md-sys-elevation-3);
+    --topbar-bg: rgba(30, 32, 35, 0.92);
+    --surface-translucent: rgba(30, 32, 35, 0.78);
+    --media-bg: rgba(17, 19, 23, 0.3);
+    --media-scrim: rgba(0, 0, 0, 0.6);
+    --hover: var(--md-sys-color-surface-container-high);
+    --hover-state: rgba(226, 226, 231, 0.08);
+    --hl-fg: #d4d4d4;
+    --hl-comment: #6a9955;
+    --hl-keyword: #569cd6;
+    --hl-string: #ce9178;
+    --hl-number: #b5cea8;
+    --hl-function: #dcdcaa;
+    --hl-variable: #9cdcfe;
+    --hl-type: #4ec9b0;
+    --hl-attr: #9cdcfe;
+    --hl-tag: #569cd6;
+    --hl-meta: #9b9b9b;
+    --hl-regexp: #d16969;
+  }
+}
+
+/* 深色 B：手动切换，与深色 A 逐项一致 */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --md-sys-color-primary: #c2c6d1;
+  --md-sys-color-on-primary: #2c3139;
+  --md-sys-color-primary-container: #42474f;
+  --md-sys-color-on-primary-container: #dee2ed;
+  --md-sys-color-secondary: #c1c7d2;
+  --md-sys-color-on-secondary: #2b313a;
+  --md-sys-color-secondary-container: #414750;
+  --md-sys-color-on-secondary-container: #dde3ee;
+  --md-sys-color-tertiary: #adc6ff;
+  --md-sys-color-on-tertiary: #002e68;
+  --md-sys-color-tertiary-container: #15458a;
+  --md-sys-color-on-tertiary-container: #d8e2ff;
+  --md-sys-color-error: #ffb4aa;
+  --md-sys-color-on-error: #690003;
+  --md-sys-color-error-container: #910809;
+  --md-sys-color-on-error-container: #ffdad5;
+  --md-sys-color-error-accent: #ffb4aa;
+  --md-sys-color-success: #8edba8;
+  --md-sys-color-success-container: #14522f;
+  --md-sys-color-on-success-container: #c8f0d8;
+  --md-sys-color-background: #111317;
+  --md-sys-color-on-background: #e2e2e7;
+  --md-sys-color-surface: #111317;
+  --md-sys-color-on-surface: #e2e2e7;
+  --md-sys-color-surface-variant: #414750;
+  --md-sys-color-on-surface-variant: #c1c7d2;
+  --md-sys-color-surface-dim: #111317;
+  --md-sys-color-surface-bright: #37393d;
+  --md-sys-color-surface-container-lowest: #0c0e12;
+  --md-sys-color-surface-container-low: #191c1f;
+  --md-sys-color-surface-container: #1e2023;
+  --md-sys-color-surface-container-high: #282a2e;
+  --md-sys-color-surface-container-highest: #333539;
+  --md-sys-color-surface-tint: #c2c6d1;
+  --md-sys-color-outline: #8b919c;
+  --md-sys-color-outline-variant: #414750;
+  --md-sys-color-scrim: #000000;
+  --md-sys-color-inverse-surface: #e2e2e7;
+  --md-sys-color-inverse-on-surface: #2e3034;
+  --md-sys-color-inverse-primary: #5a5f67;
+  --md-sys-color-shadow: #000000;
+  --md-sys-color-accent: #adc6ff;
+  --md-sys-color-on-accent: #002e68;
+  --md-sys-color-accent-container: #15458a;
+  --md-sys-color-on-accent-container: #d8e2ff;
+  --md-sys-color-accent-soft: rgba(173, 198, 255, 0.12);
+  --md-sys-color-focus-ring: #adc6ff;
+  --md-sys-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.45), 0 1px 3px 1px rgba(0, 0, 0, 0.25);
+  --md-sys-elevation-2: 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 6px 2px rgba(0, 0, 0, 0.25);
+  --md-sys-elevation-3: 0 1px 3px rgba(0, 0, 0, 0.45), 0 4px 8px 3px rgba(0, 0, 0, 0.28);
+  --md-sys-elevation-4: 0 2px 3px rgba(0, 0, 0, 0.45), 0 6px 10px 4px rgba(0, 0, 0, 0.28);
+  --md-sys-elevation-5: 0 4px 4px rgba(0, 0, 0, 0.45), 0 8px 12px 6px rgba(0, 0, 0, 0.30);
+  --bg: var(--md-sys-color-background);
+  --surface: var(--md-sys-color-surface);
+  --surface-2: var(--md-sys-color-surface-container-low);
+  --fg: var(--md-sys-color-on-surface);
+  --muted: var(--md-sys-color-on-surface-variant);
+  --border: var(--md-sys-color-outline-variant);
+  --border-strong: var(--md-sys-color-outline);
+  --accent: var(--md-sys-color-accent);
+  --accent-soft: var(--md-sys-color-accent-container);
+  --ok: var(--md-sys-color-success);
+  --mark: #5c4a00;
+  --code-bg: var(--md-sys-color-surface-container-low);
+  --shadow: var(--md-sys-elevation-1);
+  --shadow-float: var(--md-sys-elevation-3);
+  --topbar-bg: rgba(30, 32, 35, 0.92);
+  --surface-translucent: rgba(30, 32, 35, 0.78);
+  --media-bg: rgba(17, 19, 23, 0.3);
+  --media-scrim: rgba(0, 0, 0, 0.6);
+  --hover: var(--md-sys-color-surface-container-high);
+  --hover-state: rgba(226, 226, 231, 0.08);
+  --hl-fg: #d4d4d4;
+  --hl-comment: #6a9955;
+  --hl-keyword: #569cd6;
+  --hl-string: #ce9178;
+  --hl-number: #b5cea8;
+  --hl-function: #dcdcaa;
+  --hl-variable: #9cdcfe;
+  --hl-type: #4ec9b0;
+  --hl-attr: #9cdcfe;
+  --hl-tag: #569cd6;
+  --hl-meta: #9b9b9b;
+  --hl-regexp: #d16969;
+}

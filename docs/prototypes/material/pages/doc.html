@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Markdown 文档页 · mdview Material 3 原型</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="../styles/material.css">
+  <link rel="stylesheet" href="../styles/prototype.css">
+  <script src="../assets/prototype.js" defer></script>
+</head>
+<body data-page="doc">
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="../index.html" aria-label="返回原型画廊"><img src="../assets/favicon.svg" alt="" width="26" height="26"></a>
+      <button class="md-icon-btn" id="nav-toggle" type="button" aria-label="打开全站导航" aria-expanded="false" title="全站导航"><span class="material-symbols-rounded icon">menu</span></button>
+      <div class="topbar-title"><h1>设计规范.md</h1></div>
+      <div class="topbar-actions">
+        <div class="search-wrap">
+          <button class="md-icon-btn" id="search-open" type="button" aria-label="全局搜索" aria-expanded="false" title="全局搜索"><span class="material-symbols-rounded icon">search</span></button>
+          <div class="search-pop" id="search-pop" hidden>
+            <form class="search-form" action="search.html" method="get" role="search">
+              <span class="material-symbols-rounded icon">search</span>
+              <input id="search-input" type="search" placeholder="搜索文件名和内容" aria-label="搜索文件名和内容" autocomplete="off">
+              <button class="search-submit" type="submit">搜索</button>
+            </form>
+            <div class="search-hint"><span><kbd class="kbd">Enter</kbd> 打开搜索页</span><span><kbd class="kbd">Esc</kbd> 关闭</span></div>
+          </div>
+        </div>
+        <div class="appearance-wrap">
+          <button class="md-icon-btn" id="appearance-toggle" type="button" aria-label="外观" aria-expanded="false" title="外观"><span class="material-symbols-rounded icon">palette</span></button>
+          <div class="appearance-pop" id="appearance-pop" hidden>
+            <div class="appearance-group">
+              <div class="appearance-label">风格</div>
+              <div class="appearance-options"><button class="appearance-opt" type="button" aria-checked="true" disabled><span class="material-symbols-rounded icon">palette</span>Material 3</button></div>
+            </div>
+            <div class="appearance-group">
+              <div class="appearance-label" id="appearance-theme-label">明暗</div>
+              <div class="appearance-options" role="radiogroup" aria-labelledby="appearance-theme-label">
+                <button class="appearance-opt" type="button" role="radio" aria-checked="true" data-theme-opt="system"><span class="material-symbols-rounded icon">brightness_auto</span>跟随系统</button>
+                <button class="appearance-opt" type="button" role="radio" aria-checked="false" data-theme-opt="light"><span class="material-symbols-rounded icon">light_mode</span>浅色</button>
+                <button class="appearance-opt" type="button" role="radio" aria-checked="false" data-theme-opt="dark"><span class="material-symbols-rounded icon">dark_mode</span>深色</button>
+              </div>
+            </div>
+            <span class="theme-status" id="appearance-status" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="gap-crumb">
+      <nav class="crumbs" aria-label="面包屑">
+        <a href="directory.html">首页</a>
+        <span class="material-symbols-rounded sep" aria-hidden="true">chevron_right</span>
+        <a href="directory.html">docs</a>
+        <span class="material-symbols-rounded sep" aria-hidden="true">chevron_right</span>
+        <span class="current">设计规范.md</span>
+      </nav>
+    </div>
+
+    <aside class="nav-panel" id="nav-panel" aria-label="全站导航">
+      <div class="nav-head">
+        <span class="material-symbols-rounded icon">account_tree</span>
+        <span class="nav-head-title">mdview</span>
+        <button class="md-icon-btn md-icon-btn-sm" type="button" data-nav-close aria-label="关闭导航"><span class="material-symbols-rounded icon">close</span></button>
+      </div>
+      <div class="nav-search">
+        <div class="md-search-bar md-search-bar-sm"><span class="material-symbols-rounded icon">search</span><input type="search" placeholder="搜索文件名和内容" aria-label="导航内搜索"></div>
+      </div>
+      <div class="nav-tree">
+        <div class="nav-group">
+          <button class="md-nav-item nav-group-toggle" type="button" aria-expanded="true"><span class="material-symbols-rounded icon">folder_open</span><span>docs</span><span class="material-symbols-rounded icon nav-chevron">chevron_right</span></button>
+          <div class="nav-children">
+            <a class="md-nav-item" href="directory.html"><span class="material-symbols-rounded icon">folder</span><span>目录列表</span></a>
+            <a class="md-nav-item is-active" href="doc.html"><span class="material-symbols-rounded icon">description</span><span>设计规范.md</span></a>
+            <a class="md-nav-item" href="source.html"><span class="material-symbols-rounded icon">code</span><span>main.rs</span></a>
+            <a class="md-nav-item" href="source-html.html"><span class="material-symbols-rounded icon">html</span><span>demo.html</span></a>
+            <a class="md-nav-item" href="archive.html"><span class="material-symbols-rounded icon">folder_zip</span><span>preview.zip</span></a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button class="md-nav-item nav-group-toggle" type="button" aria-expanded="false"><span class="material-symbols-rounded icon">folder</span><span>guides</span><span class="material-symbols-rounded icon nav-chevron">chevron_right</span></button>
+          <div class="nav-children" hidden>
+            <a class="md-nav-item nav-child-1" href="#"><span class="material-symbols-rounded icon">article</span><span>install.md</span></a>
+          </div>
+        </div>
+        <div class="nav-group-label">页面原型</div>
+        <a class="md-nav-item" href="search.html"><span class="material-symbols-rounded icon">search</span><span>搜索页</span></a>
+        <a class="md-nav-item" href="icons.html"><span class="material-symbols-rounded icon">apps</span><span>图标目录</span></a>
+      </div>
+    </aside>
+    <div class="nav-scrim" id="nav-scrim"></div>
+
+    <div class="shell has-toc" id="shell">
+      <main class="main">
+        <div class="content-card">
+          <div class="island-head">
+            <div class="island-actions">
+              <button class="md-icon-btn" type="button" data-find-toggle aria-label="在文件中查找" aria-expanded="false" title="在文件中查找"><span class="material-symbols-rounded icon">find_in_page</span></button>
+              <button class="md-icon-btn" type="button" data-copy="auto" data-copy-icon aria-label="复制全文" title="复制全文"><span class="material-symbols-rounded icon">content_copy</span></button>
+              <button class="md-icon-btn" type="button" aria-label="下载" title="下载"><span class="material-symbols-rounded icon">download</span></button>
+              <div class="more-menu">
+                <button class="md-icon-btn more-btn" type="button" id="export-toggle" data-export-toggle aria-label="导出" aria-expanded="false" title="导出"><span class="material-symbols-rounded icon">ios_share</span></button>
+                <div class="export-menu" id="export-menu" hidden>
+                  <div class="md-menu" role="menu" aria-label="导出">
+                    <button class="md-menu-item" type="button" role="menuitem" data-copy="已生成图片"><span class="material-symbols-rounded icon">image</span><span>导出图片<span class="menu-desc">整页 PNG 快照</span></span></button>
+                    <button class="md-menu-item" type="button" role="menuitem" data-copy="已打开打印对话框"><span class="material-symbols-rounded icon">picture_as_pdf</span><span>导出 PDF<span class="menu-desc">使用浏览器打印</span></span></button>
+                    <div class="md-menu-divider"></div>
+                    <button class="md-menu-item" type="button" role="menuitem" data-copy="已导出单文件 HTML"><span class="material-symbols-rounded icon">html</span><span>导出 HTML<span class="menu-desc">单文件，内嵌字体与样式</span></span></button>
+                    <button class="md-menu-item" type="button" role="menuitem" data-copy="已导出离线包"><span class="material-symbols-rounded icon">folder_zip</span><span>导出离线包<span class="menu-desc">当前目录及子资源</span></span></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="island-meta">
+              <span>Markdown</span><span class="island-meta-sep">·</span><span>12.4 KB</span><span class="island-meta-sep">·</span><span>286 行</span><span class="island-meta-sep">·</span><span>修改于 12-17 10:24</span>
+            </div>
+            <div class="find-panel" id="find-panel" role="search" aria-label="在文件中查找" hidden>
+              <input id="find-input" class="find-input" type="search" placeholder="在文件中查找" aria-label="在文件中查找" autocomplete="off">
+              <span class="find-count" id="find-count" role="status" aria-live="polite">0/0</span>
+              <button class="md-icon-btn md-icon-btn-sm find-prev" type="button" aria-label="上一个匹配" title="上一个"><span class="material-symbols-rounded icon">keyboard_arrow_up</span></button>
+              <button class="md-icon-btn md-icon-btn-sm find-next" type="button" aria-label="下一个匹配" title="下一个"><span class="material-symbols-rounded icon">keyboard_arrow_down</span></button>
+              <button class="md-icon-btn md-icon-btn-sm find-close" type="button" aria-label="关闭查找" title="关闭"><span class="material-symbols-rounded icon">close</span></button>
+            </div>
+          </div>
+
+          <details class="toc-inline">
+            <summary>本页目录</summary>
+            <div class="toc-list">
+              <a class="toc-link active" href="#colors">颜色系统</a>
+              <a class="toc-link toc-h3" href="#color-roles">色彩角色</a>
+              <a class="toc-link" href="#typography">字体与排版</a>
+              <a class="toc-link" href="#components">组件与状态层</a>
+              <a class="toc-link" href="#motion">动效与图标</a>
+              <a class="toc-link" href="#export">导出与离线</a>
+            </div>
+          </details>
+
+          <article class="doc-prose">
+            <div class="markdown-body">
+              <h1>mdview 设计规范</h1>
+              <p>本文档记录 mdview 的 Material 3 视觉系统：冷灰 tonal 色阶作为界面主体，蓝色只用于<strong>链接、焦点环与选中态</strong>，错误态保留红色。界面结构继续遵循现有外壳约定，只替换视觉 token 与组件形态。</p>
+              <p>示例链接：<a href="#colors">颜色系统</a> · <a href="#components">组件与状态层</a> · <a href="#motion">动效与图标</a>。行内代码如 <code>--md-sys-color-accent</code> 使用 Roboto Mono，与源码页保持一致。</p>
+
+              <h2 id="colors">颜色系统</h2>
+              <p>所有颜色来自 M3 tonal palette。浅色与深色各维护一份完整 color roles，系统深色与手动深色必须逐项一致。</p>
+              <div class="callout note">
+                <span class="material-symbols-rounded icon" aria-hidden="true">info</span>
+                <div>
+                  <p class="callout-title">蓝色是点缀，不是主色</p>
+                  <p>主按钮、顶栏、卡片和导航使用冷灰角色；accent 只出现在链接、焦点、选中项与文件图标上。</p>
+                </div>
+              </div>
+              <h3 id="color-roles">色彩角色</h3>
+              <table>
+                <thead><tr><th>角色</th><th>浅色</th><th>深色</th><th>用途</th></tr></thead>
+                <tbody>
+                  <tr><td><code>primary</code></td><td>#5A5F67</td><td>#C2C6D1</td><td>主按钮、品牌灰阶</td></tr>
+                  <tr><td><code>accent</code></td><td>#345DA4</td><td>#ADC6FF</td><td>链接、焦点环、选中</td></tr>
+                  <tr><td><code>surface</code></td><td>#FDFCFF</td><td>#111317</td><td>主岛与内容面</td></tr>
+                  <tr><td><code>error</code></td><td>#B4271F</td><td>#FFB4AA</td><td>危险操作与错误</td></tr>
+                </tbody>
+              </table>
+
+              <h2 id="typography">字体与排版</h2>
+              <p>全站界面与正文统一使用内嵌 Roboto，中文回退到系统中文字体；代码块、行号与源码页使用内嵌 Roboto Mono。</p>
+              <ul>
+                <li>正文行高保持 28px，长文阅读宽度不超过 1200px。</li>
+                <li>标题使用 500 字重，H2 保留细分隔线以强化层级。</li>
+                <li class="task-list-item"><input type="checkbox" checked disabled> 已引入 Roboto / Roboto Mono 拉丁子集</li>
+                <li class="task-list-item"><input type="checkbox" checked disabled> 已内嵌 Material Symbols Rounded 可变字体</li>
+                <li class="task-list-item"><input type="checkbox" disabled> 页面迁移与探针重写</li>
+              </ul>
+
+              <h2 id="components">组件与状态层</h2>
+              <p>所有可交互组件使用 M3 状态层：hover 8%、focus 10%、pressed 10%，并叠加 ripple 扩散动画。</p>
+              <blockquote><p>引用块使用 accent container 底色与 4px 强调边，避免长段引用与正文混在一起。</p></blockquote>
+              <div class="callout tip">
+                <span class="material-symbols-rounded icon" aria-hidden="true">lightbulb</span>
+                <div>
+                  <p class="callout-title">导出 HTML 也内嵌字体</p>
+                  <p>单文件 HTML 导出会内嵌 Roboto 与 Roboto Mono，保证离线打开时观感一致。</p>
+                </div>
+              </div>
+              <div class="callout warning">
+                <span class="material-symbols-rounded icon" aria-hidden="true">warning</span>
+                <div>
+                  <p class="callout-title">Chromium 88 基线不变</p>
+                  <p>不能使用 color-mix()、light-dark()、:has()、@layer 或 CSS 嵌套；新增样式继续通过基线检查。</p>
+                </div>
+              </div>
+
+              <h3 id="code-sample">代码示例</h3>
+              <div class="code-block">
+                <div class="code-bar">
+                  <span class="lang"><span class="material-symbols-rounded icon" aria-hidden="true">code</span>Rust</span>
+                  <button class="md-icon-btn" type="button" data-copy="auto" data-copy-icon aria-label="复制代码" title="复制代码"><span class="material-symbols-rounded icon">content_copy</span></button>
+                </div>
+                <pre><code><span class="tok-com">// 冷灰主色 + 蓝色点缀的 M3 角色</span>
+<span class="tok-kw">pub struct</span> <span class="tok-type">Theme</span> {
+    <span class="tok-kw">pub</span> primary: &<span class="tok-kw">'static</span> <span class="tok-kw">str</span>,
+    <span class="tok-kw">pub</span> surface: &<span class="tok-kw">'static</span> <span class="tok-kw">str</span>,
+    <span class="tok-kw">pub</span> accent: &<span class="tok-kw">'static</span> <span class="tok-kw">str</span>,
+}
+
+<span class="tok-kw">impl</span> <span class="tok-fn">Theme</span> {
+    <span class="tok-kw">pub fn</span> <span class="tok-fn">light</span>() -&gt; <span class="tok-kw">Self</span> {
+        <span class="tok-type">Self</span> {
+            primary: <span class="tok-str">"#5a5f67"</span>,
+            surface: <span class="tok-str">"#fdfcff"</span>,
+            accent: <span class="tok-str">"#345da4"</span>,
+        }
+    }
+}</code></pre>
+              </div>
+
+              <h2 id="motion">动效与图标</h2>
+              <p>标准 M3 动效使用 100–500ms 时长与 emphasized 缓动。所有过渡、ripple 和浮层入场在 <code>prefers-reduced-motion: reduce</code> 下关闭。</p>
+              <ol>
+                <li>按钮 / 菜单项 / 导航项：状态层 + ripple。</li>
+                <li>浮层、菜单、抽屉：透明度与缩放/位移入场，200–300ms。</li>
+                <li>TOC 岛保留约 240ms 的淡入，首帧即占据两列轨道。</li>
+              </ol>
+              <figure class="md-image-card">
+                <div class="image-art" data-open-media role="button" tabindex="0" aria-label="放大查看示意图">
+                  <span class="material-symbols-rounded icon" aria-hidden="true">image</span>
+                </div>
+                <figcaption>图 1 · 点击图片可打开 M3 媒体预览并缩放（原型演示）</figcaption>
+              </figure>
+
+              <h2 id="export">导出与离线</h2>
+              <p>导出菜单使用 M3 menu 组件：图片、PDF、单文件 HTML 与离线包。单文件 HTML 内嵌 Roboto、Roboto Mono 与样式，保持零外部请求。</p>
+              <hr>
+              <p>页面底部留白 56px；主岛在 ≥1280px 时右侧让出 TOC 岛宽度与 32px 间距。</p>
+            </div>
+          </article>
+        </div>
+
+        <button class="totop-fab" type="button" aria-label="回到顶部" title="回到顶部"><span class="material-symbols-rounded icon">arrow_upward</span></button>
+      </main>
+
+      <aside class="toc-rail" id="toc-rail" aria-label="本页目录">
+        <div class="toc-thin">
+          <button class="toc-rail-btn" type="button" aria-label="展开大纲"><span class="material-symbols-rounded icon">toc</span></button>
+          <span class="toc-tick is-active"></span>
+          <span class="toc-tick is-h3"></span>
+          <span class="toc-tick"></span>
+          <span class="toc-tick"></span>
+          <span class="toc-tick"></span>
+          <span class="toc-tick"></span>
+          <div class="toc-tip">
+            <a class="active" href="#colors">颜色系统</a>
+            <a href="#color-roles">· 色彩角色</a>
+            <a href="#typography">字体与排版</a>
+            <a href="#components">组件与状态层</a>
+            <a href="#motion">动效与图标</a>
+            <a href="#export">导出与离线</a>
+          </div>
+        </div>
+
+        <div class="toc-island">
+          <div class="toc-island-title"><span class="material-symbols-rounded icon" aria-hidden="true">toc</span>本页目录</div>
+          <div class="toc-island-list">
+            <a class="toc-link active" href="#colors">颜色系统</a>
+            <a class="toc-link toc-h3" href="#color-roles">色彩角色</a>
+            <a class="toc-link" href="#typography">字体与排版</a>
+            <a class="toc-link" href="#components">组件与状态层</a>
+            <a class="toc-link toc-h3" href="#code-sample">代码示例</a>
+            <a class="toc-link" href="#motion">动效与图标</a>
+            <a class="toc-link" href="#export">导出与离线</a>
+          </div>
+          <div class="toc-island-foot">
+            <button class="totop-btn" type="button"><span class="material-symbols-rounded icon">arrow_upward</span>回到顶部</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="media-scrim" id="media-scrim" hidden>
+    <div class="media-viewer" role="dialog" aria-modal="true" aria-label="图片预览">
+      <div class="media-viewer-head">
+        <span class="media-viewer-title">图 1 · 示意图</span>
+        <button class="md-icon-btn md-icon-btn-sm" type="button" data-zoom-out aria-label="缩小" title="缩小"><span class="material-symbols-rounded icon">zoom_out</span></button>
+        <button class="md-icon-btn md-icon-btn-sm" type="button" data-zoom-in aria-label="放大" title="放大"><span class="material-symbols-rounded icon">zoom_in</span></button>
+        <button class="md-icon-btn md-icon-btn-sm" type="button" data-zoom-reset aria-label="适应窗口" title="适应窗口"><span class="material-symbols-rounded icon">fit_screen</span></button>
+        <button class="md-icon-btn md-icon-btn-sm" type="button" data-zoom-full aria-label="原始大小" title="原始大小"><span class="material-symbols-rounded icon">open_in_full</span></button>
+        <button class="md-icon-btn md-icon-btn-sm" type="button" data-close-media aria-label="关闭预览" title="关闭"><span class="material-symbols-rounded icon">close</span></button>
+      </div>
+      <div class="media-viewer-body">
+        <div class="media-card-art media-zoom-target">
+          <span class="material-symbols-rounded icon" aria-hidden="true">image</span>
+          <span class="caption">图 1 · 1440 × 900</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="proto-bar" aria-label="原型评审工具条">
+    <a class="proto-home" href="../index.html"><span class="material-symbols-rounded icon">grid_view</span><span class="label">画廊</span></a>
+    <span class="proto-sep"></span>
+    <span class="proto-current">Markdown 文档页</span>
+    <button class="proto-btn proto-theme" type="button" data-proto-toggle-theme aria-label="切换浅色/深色" title="切换浅色/深色"><span class="material-symbols-rounded icon">dark_mode</span></button>
+    <a class="proto-btn" href="../viewer.html?src=pages/doc.html&amp;w=390&amp;title=Markdown%20文档页"><span class="material-symbols-rounded icon">mobile</span><span>390px</span></a>
+  </nav>
+</body>
+</html>

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HTML 源码页 · mdview Material 3 原型</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="../styles/material.css">
+  <link rel="stylesheet" href="../styles/prototype.css">
+  <script src="../assets/prototype.js" defer></script>
+</head>
+<body data-page="source">
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="../index.html" aria-label="返回原型画廊"><img src="../assets/favicon.svg" alt="" width="26" height="26"></a>
+      <button class="md-icon-btn" id="nav-toggle" type="button" aria-label="打开全站导航" aria-expanded="false" title="全站导航"><span class="material-symbols-rounded icon">menu</span></button>
+      <div class="topbar-title"><h1>index.html</h1></div>
+      <div class="topbar-actions">
+        <div class="search-wrap">
+          <button class="md-icon-btn" id="search-open" type="button" aria-label="全局搜索" aria-expanded="false" title="全局搜索"><span class="material-symbols-rounded icon">search</span></button>
+          <div class="search-pop" id="search-pop" hidden>
+            <form class="search-form" action="search.html" method="get" role="search">
+              <span class="material-symbols-rounded icon">search</span>
+              <input id="search-input" type="search" placeholder="搜索文件名和内容" aria-label="搜索文件名和内容" autocomplete="off">
+              <button class="search-submit" type="submit">搜索</button>
+            </form>
+            <div class="search-hint"><span><kbd class="kbd">Enter</kbd> 打开搜索页</span><span><kbd class="kbd">Esc</kbd> 关闭</span></div>
+          </div>
+        </div>
+        <div class="appearance-wrap">
+          <button class="md-icon-btn" id="appearance-toggle" type="button" aria-label="外观" aria-expanded="false" title="外观"><span class="material-symbols-rounded icon">palette</span></button>
+          <div class="appearance-pop" id="appearance-pop" hidden>
+            <div class="appearance-group">
+              <div class="appearance-label">风格</div>
+              <div class="appearance-options"><button class="appearance-opt" type="button" aria-checked="true" disabled><span class="material-symbols-rounded icon">palette</span>Material 3</button></div>
+            </div>
+            <div class="appearance-group">
+              <div class="appearance-label" id="appearance-theme-label">明暗</div>
+              <div class="appearance-options" role="radiogroup" aria-labelledby="appearance-theme-label">
+                <button class="appearance-opt" type="button" role="radio" aria-checked="true" data-theme-opt="system"><span class="material-symbols-rounded icon">brightness_auto</span>跟随系统</button>
+                <button class="appearance-opt" type="button" role="radio" aria-checked="false" data-theme-opt="light"><span class="material-symbols-rounded icon">light_mode</span>浅色</button>
+                <button class="appearance-opt" type="button" role="radio" aria-checked="false" data-theme-opt="dark"><span class="material-symbols-rounded icon">dark_mode</span>深色</button>
+              </div>
+            </div>
+            <span class="theme-status" id="appearance-status" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="gap-crumb">
+      <nav class="crumbs" aria-label="面包屑">
+        <a href="directory.html">首页</a>
+        <span class="material-symbols-rounded sep" aria-hidden="true">chevron_right</span>
+        <a href="directory.html">docs</a>
+        <span class="material-symbols-rounded sep" aria-hidden="true">chevron_right</span>
+        <span class="current">index.html</span>
+      </nav>
+    </div>
+
+    <aside class="nav-panel" id="nav-panel" aria-label="全站导航">
+      <div class="nav-head">
+        <span class="material-symbols-rounded icon">account_tree</span>
+        <span class="nav-head-title">mdview</span>
+        <button class="md-icon-btn md-icon-btn-sm" type="button" data-nav-close aria-label="关闭导航"><span class="material-symbols-rounded icon">close</span></button>
+      </div>
+      <div class="nav-search">
+        <div class="md-search-bar md-search-bar-sm"><span class="material-symbols-rounded icon">search</span><input type="search" placeholder="搜索文件名和内容" aria-label="导航内搜索"></div>
+      </div>
+      <div class="nav-tree">
+        <div class="nav-group">
+          <button class="md-nav-item nav-group-toggle" type="button" aria-expanded="true"><span class="material-symbols-rounded icon">folder_open</span><span>docs</span><span class="material-symbols-rounded icon nav-chevron">chevron_right</span></button>
+          <div class="nav-children">
+            <a class="md-nav-item" href="directory.html"><span class="material-symbols-rounded icon">folder</span><span>目录列表</span></a>
+            <a class="md-nav-item" href="doc.html"><span class="material-symbols-rounded icon">description</span><span>设计规范.md</span></a>
+            <a class="md-nav-item" href="source.html"><span class="material-symbols-rounded icon">code</span><span>main.rs</span></a>
+            <a class="md-nav-item is-active" href="source-html.html"><span class="material-symbols-rounded icon">html</span><span>index.html</span></a>
+            <a class="md-nav-item" href="archive.html"><span class="material-symbols-rounded icon">folder_zip</span><span>preview.zip</span></a>
+          </div>
+        </div>
+        <div class="nav-group-label">页面原型</div>
+        <a class="md-nav-item" href="search.html"><span class="material-symbols-rounded icon">search</span><span>搜索页</span></a>
+        <a class="md-nav-item" href="icons.html"><span class="material-symbols-rounded icon">apps</span><span>图标目录</span></a>
+      </div>
+    </aside>
+    <div class="nav-scrim" id="nav-scrim"></div>
+
+    <main class="shell">
+      <div class="content-card">
+        <div class="island-head">
+          <div class="island-actions">
+            <div class="md-segmented" role="tablist" aria-label="HTML 视图" style="margin-right:6px">
+              <a class="md-segment" href="#"><span class="material-symbols-rounded icon">visibility</span>预览</a>
+              <a class="md-segment is-selected" href="source-html.html"><span class="material-symbols-rounded icon">code</span>源码</a>
+            </div>
+            <button class="md-icon-btn" type="button" data-find-toggle aria-label="在文件中查找" aria-expanded="false" title="在文件中查找"><span class="material-symbols-rounded icon">find_in_page</span></button>
+            <button class="md-icon-btn" type="button" data-copy="auto" data-copy-icon aria-label="复制全文" title="复制全文"><span class="material-symbols-rounded icon">content_copy</span></button>
+            <div class="more-menu">
+              <button class="md-icon-btn more-btn" type="button" aria-label="更多" aria-expanded="false" title="更多"><span class="material-symbols-rounded icon">more_vert</span></button>
+              <div class="more-panel" hidden>
+                <div class="page-actions">
+                  <button class="md-menu-item" type="button" data-copy="main.rs"><span class="material-symbols-rounded icon">link</span>复制链接</button>
+                  <a class="md-menu-item" href="#"><span class="material-symbols-rounded icon">download</span>下载文件</a>
+                  <a class="md-menu-item" href="#"><span class="material-symbols-rounded icon">open_in_new</span>在新标签打开</a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="island-meta">
+            <span>HTML</span><span class="island-meta-sep">·</span><span>4.8 KB</span><span class="island-meta-sep">·</span><span>132 行</span><span class="island-meta-sep">·</span><span>编码 UTF-8</span><span class="island-meta-sep">·</span><span>修改于 12-17 09:12</span>
+          </div>
+          <div class="find-panel" id="find-panel" role="search" aria-label="在文件中查找" hidden>
+            <input id="find-input" class="find-input" type="search" placeholder="在文件中查找" aria-label="在文件中查找" autocomplete="off">
+            <span class="find-count" id="find-count" role="status" aria-live="polite">0/0</span>
+            <button class="md-icon-btn md-icon-btn-sm find-prev" type="button" aria-label="上一个匹配" title="上一个"><span class="material-symbols-rounded icon">keyboard_arrow_up</span></button>
+            <button class="md-icon-btn md-icon-btn-sm find-next" type="button" aria-label="下一个匹配" title="下一个"><span class="material-symbols-rounded icon">keyboard_arrow_down</span></button>
+            <button class="md-icon-btn md-icon-btn-sm find-close" type="button" aria-label="关闭查找" title="关闭"><span class="material-symbols-rounded icon">close</span></button>
+          </div>
+        </div>
+
+        <div class="source-html-note"><span class="material-symbols-rounded icon" aria-hidden="true">info</span><span>HTML 源码查看页。<code>?raw=1</code> 始终是源码页；预览按 Trust 状态在当前 origin 或第二 origin 打开，未信任根默认跳转第二 origin。</span></div>
+        <div class="source-scroll">
+          <div class="source-lines" id="source-lines">
+            <div class="source-line"><span class="ln">1</span><span class="lc"><span class="tok-meta">&lt;!doctype html&gt;</span></span></div>
+            <div class="source-line"><span class="ln">2</span><span class="lc"><span class="tok-tag">&lt;html</span> <span class="tok-attr">lang</span>=<span class="tok-str">"zh-CN"</span><span class="tok-tag">&gt;</span></span></div>
+            <div class="source-line"><span class="ln">3</span><span class="lc"><span class="tok-tag">&lt;head&gt;</span></span></div>
+            <div class="source-line"><span class="ln">4</span><span class="lc">  <span class="tok-tag">&lt;meta</span> <span class="tok-attr">charset</span>=<span class="tok-str">"utf-8"</span><span class="tok-tag">&gt;</span></span></div>
+            <div class="source-line"><span class="ln">5</span><span class="lc">  <span class="tok-tag">&lt;meta</span> <span class="tok-attr">name</span>=<span class="tok-str">"viewport"</span> <span class="tok-attr">content</span>=<span class="tok-str">"width=device-width, initial-scale=1"</span><span class="tok-tag">&gt;</span></span></div>
+            <div class="source-line"><span class="ln">6</span><span class="lc">  <span class="tok-tag">&lt;title&gt;</span>mdview 演示页面<span class="tok-tag">&lt;/title&gt;</span></span></div>
+            <div class="source-line"><span class="ln">7</span><span class="lc">  <span class="tok-tag">&lt;link</span> <span class="tok-attr">rel</span>=<span class="tok-str">"stylesheet"</span> <span class="tok-attr">href</span>=<span class="tok-str">"style.css"</span><span class="tok-tag">&gt;</span></span></div>
+            <div class="source-line"><span class="ln">8</span><span class="lc"><span class="tok-tag">&lt;/head&gt;</span></span></div>
+            <div class="source-line"><span class="ln">9</span><span class="lc"><span class="tok-tag">&lt;body&gt;</span></span></div>
+            <div class="source-line is-target"><span class="ln">10</span><span class="lc">  <span class="tok-tag">&lt;main</span> <span class="tok-attr">class</span>=<span class="tok-str">"hero"</span><span class="tok-tag">&gt;</span></span></div>
+            <div class="source-line"><span class="ln">11</span><span class="lc">    <span class="tok-tag">&lt;h1&gt;</span>离线 Markdown 预览<span class="tok-tag">&lt;/h1&gt;</span></span></div>
+            <div class="source-line"><span class="ln">12</span><span class="lc">    <span class="tok-tag">&lt;p&gt;</span>单文件、零外部请求，支持全文搜索与压缩包虚拟目录。<span class="tok-tag">&lt;/p&gt;</span></span></div>
+            <div class="source-line"><span class="ln">13</span><span class="lc">    <span class="tok-tag">&lt;a</span> <span class="tok-attr">class</span>=<span class="tok-str">"button"</span> <span class="tok-attr">href</span>=<span class="tok-str">"docs/设计规范.md"</span><span class="tok-tag">&gt;</span>查看设计规范<span class="tok-tag">&lt;/a&gt;</span></span></div>
+            <div class="source-line"><span class="ln">14</span><span class="lc">  <span class="tok-tag">&lt;/main&gt;</span></span></div>
+            <div class="source-line"><span class="ln">15</span><span class="lc">  <span class="tok-tag">&lt;script</span> <span class="tok-attr">src</span>=<span class="tok-str">"app.js"</span><span class="tok-tag">&gt;&lt;/script&gt;</span></span></div>
+            <div class="source-line"><span class="ln">16</span><span class="lc"><span class="tok-tag">&lt;/body&gt;</span></span></div>
+            <div class="source-line"><span class="ln">17</span><span class="lc"><span class="tok-tag">&lt;/html&gt;</span></span></div>
+          </div>
+          <div class="minimap" aria-hidden="true">
+            <div class="minimap-slider"></div>
+            <div class="minimap-bars">
+              <span class="minimap-line c"></span><span class="minimap-line k"></span><span class="minimap-line f"></span>
+              <span class="minimap-line c"></span><span class="minimap-line s"></span><span class="minimap-line"></span>
+              <span class="minimap-line k"></span><span class="minimap-line c"></span><span class="minimap-line f"></span>
+              <span class="minimap-line"></span><span class="minimap-line s"></span><span class="minimap-line c"></span>
+              <span class="minimap-line k"></span><span class="minimap-line f"></span><span class="minimap-line"></span>
+              <span class="minimap-line c"></span><span class="minimap-line k"></span><span class="minimap-line s"></span>
+              <span class="minimap-line"></span><span class="minimap-line f"></span><span class="minimap-line c"></span>
+              <span class="minimap-line k"></span><span class="minimap-line"></span><span class="minimap-line s"></span>
+              <span class="minimap-line c"></span><span class="minimap-line f"></span><span class="minimap-line k"></span>
+              <span class="minimap-line"></span><span class="minimap-line c"></span><span class="minimap-line s"></span>
+              <span class="minimap-line k"></span><span class="minimap-line f"></span><span class="minimap-line c"></span>
+              <span class="minimap-line"></span><span class="minimap-line k"></span><span class="minimap-line s"></span>
+              <span class="minimap-line c"></span><span class="minimap-line f"></span><span class="minimap-line"></span>
+              <span class="minimap-line k"></span><span class="minimap-line c"></span><span class="minimap-line s"></span>
+              <span class="minimap-line"></span><span class="minimap-line f"></span><span class="minimap-line k"></span>
+              <span class="minimap-line c"></span><span class="minimap-line"></span><span class="minimap-line s"></span>
+              <span class="minimap-line f"></span><span class="minimap-line c"></span><span class="minimap-line k"></span>
+              <span class="minimap-line"></span><span class="minimap-line s"></span><span class="minimap-line c"></span>
+              <span class="minimap-line f"></span><span class="minimap-line"></span><span class="minimap-line k"></span>
+              <span class="minimap-line c"></span><span class="minimap-line s"></span><span class="minimap-line"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="source-status">
+          <span>UTF-8</span><span>·</span><span>LF</span><span>·</span><span>第 1–18 行 / 共 132 行</span>
+          <span class="spacer"></span>
+          <span class="md-chip"><span class="material-symbols-rounded icon" aria-hidden="true">bolt</span>高亮就绪</span>
+          <span class="md-chip"><span class="material-symbols-rounded icon" aria-hidden="true">map</span>缩小视图</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <nav class="proto-bar" aria-label="原型评审工具条">
+    <a class="proto-home" href="../index.html"><span class="material-symbols-rounded icon">grid_view</span><span class="label">画廊</span></a>
+    <span class="proto-sep"></span>
+    <span class="proto-current">HTML 源码页</span>
+    <button class="proto-btn proto-theme" type="button" data-proto-toggle-theme aria-label="切换浅色/深色" title="切换浅色/深色"><span class="material-symbols-rounded icon">dark_mode</span></button>
+    <a class="proto-btn" href="../viewer.html?src=pages/source-html.html&amp;w=390&amp;title=HTML%20源码页"><span class="material-symbols-rounded icon">mobile</span><span>390px</span></a>
+  </nav>
+</body>
+</html>

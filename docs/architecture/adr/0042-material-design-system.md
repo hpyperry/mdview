@@ -1,0 +1,64 @@
+# Material 3 视觉系统：冷灰 + 蓝点缀、单一风格、内嵌字体与全量图标
+
+- Status: accepted（设计口径已确认；原型阶段已交付，生产迁移分阶段进行，迁移完成后
+  将 ADR 0039 标为 superseded）
+- Date: 2026-12-17
+
+## 背景
+
+现有界面由手写 `app.css` 与 18 + 25 个内联线性 SVG 图标组成，外观有 `xcode` /
+`classic` 两套风格预设和三份手写色板。用户希望统一为 Material Design 3 观感，
+并引入更多官方图标。2026-12-17 的 grilling 轮次确认了路线、兼容基线与交付方式。
+
+## 决定
+
+1. **采用 Material 3**（Material You）视觉语言，不引入 Tailwind 与 `@material/web`；
+   继续手写 CSS + M3 token（color roles、type scale、shape、elevation、state layer、
+   motion），由 esbuild 打包，保持单文件、零外部请求与 Chromium 88 基线（ADR 0024）。
+2. **换皮 + M3 组件升级，保留外壳布局**：不改变全宽外壳、顶栏 + 缝隙面包屑 + 主岛 +
+   TOC 岛结构、`.content-card` 滚动容器、操作顺序（搜索/复制/下载/其余）、岛屿边界
+   与交互契约。组件升级为 M3 视觉、状态层、ripple 与标准 M3 动效，并在
+   `prefers-reduced-motion: reduce` 下关闭动效与 ripple。
+3. **单一 Material 风格**：删除 `xcode` / `classic` 两套预设，只保留 Material 风格
+   与系统 / 浅色 / 深色三态；`data-style` 与 `mdview-style` 迁移阶段移除。
+4. **冷灰为主 + 蓝点缀**：以冷灰 tonal palette 承担界面主体（背景、顶栏、卡片、导航、
+   主按钮），蓝色只用于链接、焦点环、选中态与少量主 CTA 点缀；错误态保留红色；
+   logo 与 favicon 保留现有品牌蓝。浅色与深色各一份完整 color roles，系统深色与
+   手动深色两份 token 继续由 `tests/check-css-baseline.mjs` 逐项比对。
+5. **字体**：全站界面与正文统一内嵌 Roboto 可变字体（拉丁子集，OFL 1.1），中文回退
+   系统中文字体；代码块、源码页与行号内嵌 Roboto Mono（OFL 1.1）。导出单文件 HTML
+   也内嵌 Roboto 与 Roboto Mono，避免每个导出文件多出数 MB 的图标字体（仅界面使用
+   Material Symbols）。
+6. **图标**：全量引入 Material Symbols Rounded 可变字体（npm `material-symbols@0.51.0`，
+   3,949 个图标，Apache-2.0，woff2 约 5.2 MB），离线内嵌进二进制，通过
+   `/_assets/...?__mdview=asset&v=<hash>` 提供；界面图标统一用字形连字渲染；保留
+   `assets/file-icons/` 的 40 个彩色 Material 文件类型图标。产品内不新增图标目录路由，
+   可搜索图标目录只作为原型评审页存在。
+7. **原型先行**：全部页面类型、桌面 / 390px 移动布局与主要浮层以可交互 HTML 原型
+   评审，原型直接复用目标 token 文件与接近生产的 DOM 结构，放在
+   `docs/prototypes/material/`，后续实现尽量直接搬运。
+8. **交付流程**：主 Issue + `feat/material-design` 分支；按项目梳理、原型、图标接入、
+   页面迁移分阶段本地提交，阶段评审后再 push / 开 PR；同步更新受影响的 ADR、F-xx、
+   夹具、浏览器探针与测试报告。
+
+## 考虑过的替代方案
+
+- **Tailwind v3 / v4**：Tailwind 只提供原子类，不提供 Material 组件与观感；v4 需要
+  Chromium 111+，与 88 基线冲突；v3 需大改 Rust 模板类名与导出取色逻辑，收益低。
+- **`@material/web` Web Components**：组件完整，但依赖现代浏览器特性与额外运行时，
+  与 Chromium 88 和单文件体积约束冲突。
+- **M3 默认紫或纯单色灰**：默认紫丢掉现有品牌识别；纯灰让链接/选中/焦点状态区分变弱，
+  最终取冷灰主体 + 蓝点缀。
+- **全量 SVG sprite 代替字体**：无字体闪烁，但每页 HTML 都携带数 MB sprite；可变字体
+  一次缓存且支持 FILL/wght 轴。
+- **只补 UI 所需图标**：不满足“全量引入”的目标。
+
+## 后果
+
+- 迁移阶段需重写 `app.css` 的色板与组件规则，调整 `export.ts` 裁剪与 `offline.rs`，
+  更新 `tests/check-css-baseline.mjs` 的深色比对与大量浏览器探针断言。
+- 发布二进制预计增加约 5.5 MB 字体体积；导出 HTML 增加约 170 KB 内嵌字体。
+- 现有 40 个彩色文件类型图标与 Trust / CSP / 路径 / 搜索等非视觉硬约束保持不变。
+- 关联文档：[项目梳理](../../design/material-design-audit.md)、
+  [图标与字体接入方案](../../design/icon-integration.md)、
+  [原型画廊](../../prototypes/material/README.md)。

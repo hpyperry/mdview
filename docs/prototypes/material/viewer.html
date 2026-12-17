@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>390px 预览 · mdview Material 3 原型</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/material.css">
+  <link rel="stylesheet" href="styles/prototype.css">
+  <script src="assets/prototype.js" defer></script>
+</head>
+<body class="viewer-body">
+  <header class="viewer-bar">
+    <a class="md-icon-btn" href="index.html" aria-label="返回画廊" title="返回画廊"><span class="material-symbols-rounded icon">arrow_back</span></a>
+    <span class="viewer-title" id="viewer-title">390px 预览</span>
+    <a class="md-btn md-btn-text md-btn-sm" id="viewer-desktop" href="#">桌面</a>
+    <a class="md-btn md-btn-text md-btn-sm" id="viewer-mobile" href="#">390px</a>
+    <a class="md-btn md-btn-tonal md-btn-sm" id="viewer-open" href="#" target="_blank" rel="noopener"><span class="material-symbols-rounded icon">open_in_new</span>打开原页</a>
+    <button class="md-icon-btn" type="button" data-viewer-theme aria-label="切换浅色/深色" title="切换浅色/深色"><span class="material-symbols-rounded icon">dark_mode</span></button>
+  </header>
+  <div class="viewer-stage">
+    <iframe id="viewer-frame" class="viewer-frame-mobile" title="页面原型预览" allow="clipboard-write"></iframe>
+  </div>
+</body>
+</html>
