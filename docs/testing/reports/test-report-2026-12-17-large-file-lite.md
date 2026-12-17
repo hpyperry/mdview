@@ -1,7 +1,7 @@
 # 超大文件轻量源码测试报告（2026-12-17）
 
 - 关联：PR [#133](https://github.com/hpyperry/mdview/pull/133) / F-05 / F-122 / [ADR 0044](../../architecture/adr/0044-oversized-preview-lite-source.md)
-- 夹具：`tests/fixtures/large-file-lite/README.md`（可直接作为 `--root`，`--max-preview 100`）
+- 夹具：`tests/fixtures/large-file-lite/README.md`（可直接作为 `--root`，`--max-preview 1M`）
 - 类型：test（后端/HTTP + 浏览器 DOM 验证）
 
 ## 环境
@@ -13,7 +13,7 @@
 | 平台 | macOS 27.2.1 arm64 |
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 159.0.8154.60 headless |
-| 被测根 | `tests/fixtures/large-file-lite/`（`target/release/mdview --root ... --trust --max-preview 100 --port 18420`） |
+| 被测根 | `tests/fixtures/large-file-lite/`（`target/release/mdview --root ... --trust --max-preview 1M --port 18420`） |
 | 端口 | 18420 |
 
 ## 自动套件
@@ -44,7 +44,7 @@ lite-check big.html?raw=1: lite="1" anchors=0 hljs=0 minimap=false findOpen=fals
 
 | 编号 | 场景 | 操作 | 预期 | 结果 | 证据 |
 |---|---|---|---|---|---|
-| F-05 / F-122 | Markdown 超限 | 点击 `big.md`（400 字节 > 100 字节上限） | 直接进入源码页，不渲染 Markdown、不下载；`data-source-lite="1"`，无 highlight.js/css、无 minimap、无页内查找、无 `#L` 锚点，顶部显示轻量提示 | 通过 | `../evidence/2026-12-17/lite-markdown-source.png`、黑盒 `超限 Markdown 直接显示轻量源码` |
+| F-05 / F-122 | Markdown 超限 | 点击 `big.md`（约 1.5 MiB > 1 MiB 上限） | 直接进入源码页，不渲染 Markdown、不下载；`data-source-lite="1"`，无 highlight.js/css、无 minimap、无页内查找、无 `#L` 锚点，顶部显示轻量提示 | 通过 | `../evidence/2026-12-17/lite-markdown-source.png`、黑盒 `超限 Markdown 直接显示轻量源码` |
 | F-122 | 源码/文本超限 | 打开 `big.rs`、`big.txt` | 完整全文 + 行号；轻量模式关闭语法高亮、minimap、页内查找和行锚点；保留复制/下载 | 通过 | `../evidence/2026-12-17/lite-source-desktop.png`、单测 `max_preview_uses_lightweight_source` |
 | F-122 | HTML 超限 | 打开 `big.html`，再访问 `big.html?raw=1` | 正常渲染原文；源码页轻量并保留“预览”入口 | 通过 | 黑盒 `超限 HTML 正常渲染` / `超限 HTML 源码轻量模式` |
 | F-05 | 显式下载 | `big.md?download=1` | 仍返回 `Content-Disposition: attachment` 与完整原字节 | 通过 | 黑盒 `超限 Markdown 仍可显式下载` |

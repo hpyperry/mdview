@@ -2,12 +2,12 @@
 
 - 关联：PR #133 / F-05 / F-122 / [ADR 0044](../../../docs/architecture/adr/0044-oversized-preview-lite-source.md)
 - 关联测试报告：[test-report-2026-12-17-large-file-lite.md](../../../docs/testing/reports/test-report-2026-12-17-large-file-lite.md)
-- 夹具根：`tests/fixtures/large-file-lite/`（可直接作为 `--root`，本目录所有 big.* 文件都超过 100 字节）
+- 夹具根：`tests/fixtures/large-file-lite/`（可直接作为 `--root`，本目录 big.* 文件各约 1.5 MiB，配合 `--max-preview 1M` 进入轻量模式）
 - 启动：
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/large-file-lite --trust --max-preview 100 --port 8003 --port-tries 0
+./target/release/mdview --root tests/fixtures/large-file-lite --trust --max-preview 1M --port 8003 --port-tries 0
 ```
 
 - 入口：`/`、`/big.md`、`/big.rs`、`/big.txt`、`/big.html`、`/big.html?raw=1`、`/pixel.png`
