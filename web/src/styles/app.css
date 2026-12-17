@@ -2411,6 +2411,9 @@ body[data-page="other"] .content-card { box-shadow: none; }
 }
 @media (min-width: 1100px) and (max-width: 1279px) {
   .shell.has-toc:not(.no-toc) { grid-template-columns: minmax(0, 1fr) var(--toc-rail); }
+  /* 细轨模式：toc-pop / toc-tip 是绝对定位子元素，toc-rail 必须有定位上下文，
+     否则会相对 .shell 定位到视口左侧外，点击看起来“不生效”。 */
+  .shell.has-toc .toc-rail { position: relative; top: 0; }
   .toc-pop { background: var(--md-sys-color-surface-container-high); }
 }
 

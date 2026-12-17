@@ -27,7 +27,7 @@
 | 文档链接 | `node tests/check-doc-links.mjs` | `doc links: ok (854 checked)` |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=339 FAIL=0（新增 10 项字体资产/版本/外观断言） |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=576 FAIL=0（更新外观/图标断言并新增导出字体断言） |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=578 FAIL=0（更新外观/图标断言并新增导出字体断言） |
 | 源码页性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 | 全量本地验收 | `bash tests/run-all.sh` | 全部通过（见结论） |
@@ -67,15 +67,17 @@
 | F-121 | 图标与字体 | 探针/黑盒/单测 | 图标字体 `font/woff2`、immutable、版本 hash；无标记 404；旧图标名全部映射；文件图标保留 | 通过 | `selftest-rust.sh`、`cargo test` 输出 |
 | F-121 | 导出字体 | 导出单文件 HTML / 离线包 | HTML 3 个 `data:font/woff2;base64,`、无 `/_assets/` 字体 URL；离线包 `offline.css` 同 | 通过 | 探针（浏览器）与 `build_zip_handles_chinese_markdown_links`（Rust） |
 | F-121 | 减少动态效果 | 探针 `prefers-reduced-motion: reduce` | 卡片动画 `none`、过渡 `0s`、ripple 不挂载 | 通过 | 探针输出 |
-| F-121 | 布局回归 | 探针 1440/1600/1280/1200/390 轮次 | 主岛/TOC/目录/源码布局与旧几何一致，576 项全过 | 通过 | 探针输出 |
+| F-121 | 布局回归 | 探针 1440/1600/1280/1200/390 轮次 | 主岛/TOC/目录/源码布局与旧几何一致，578 项全过 | 通过 | 探针输出 |
 
 ## 发现与修复
 
+- 视觉巡览/人工点击发现并修正：1100–1279px 细轨模式下 `.toc-rail` 被桌面规则设为 `position: static`，导致绝对定位的 `.toc-pop` 与 `.toc-tip` 以 `.shell` 为包含块跑到视口左侧外，点击大纲浮层看起来“不生效”；已在该断点为 `.toc-rail` 设置 `position: relative; top: 0`，并补充面板/浮层在视口内且可被 `elementFromPoint` 命中的探针断言（浏览器探针 578 项）。
 - 开发中发现并修正：`.totop` 被状态层选择器误设为 `position: relative`，已显式保持
   `position: fixed`（回顶按钮让开 minimap 断言恢复通过）；目录日期/大小列 `font`
   简写覆盖了 `font-variant-numeric: tabular-nums`，已补回；通用文件回退图标尺寸
   调回 16px；`prefers-reduced-motion` 改用 `animation: none` / `transition: none`
   以保持旧探针 `0s` 断言；离线包与 HTML 导出补测字体内嵌、去除站点字体 URL。
+- 新增视觉巡览脚本 `tests/visual-walkthrough.mjs`：生成独立临时夹具（目录/文档/源码/HTML/压缩包/搜索/媒体），用真实指针事件与 CDP 遍历 33 个页面与交互状态，逐一截图并检查横向溢出、字体、Console/JS/网络错误；结果 33/33 通过，画册见 `../evidence/2026-12-17/walkthrough/index.html`。
 - 旧测试更新（设计口径变化，不是绕过）：外观「风格」单选改为固定 Material 3 与
   明暗三态；导出完成/下载图标从 SVG path 改为字体图标 `data-icon="check"`；
   图标回退从 `svg.icon` 改为字体图标 `draft`；TOC active 项改为 accent container

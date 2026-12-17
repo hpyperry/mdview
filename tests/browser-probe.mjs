@@ -2099,6 +2099,10 @@ async function main() {
       'TOC 悬停标题横向可读',
       (await evaluate('(() => { const t = document.querySelector(".toc-tip"); if (!t) return false; const r = t.getBoundingClientRect(); return r.width > r.height; })()')) === true,
     );
+    check(
+      'TOC 悬停标题在视口内',
+      (await evaluate('(() => { const t = document.querySelector(".toc-tip"); if (!t) return false; const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })()')) === true,
+    );
     await evaluate('document.querySelector(".toc-tick.is-h1").dispatchEvent(new PointerEvent("pointerleave", { bubbles: false }))');
     check('TOC 移出隐藏标题', await waitFor('document.querySelector(".toc-tip") === null', 2000));
     check('TOC 悬停细轨不展开面板', (await evaluate('document.querySelector(".toc-pop") === null')) === true);
@@ -2111,6 +2115,21 @@ async function main() {
     check('TOC 固定可关闭', await waitFor('document.querySelector(".toc-pop") === null', 2000));
     await evaluate('document.getElementById("toc-rail").querySelector(".toc-rail-btn").click()');
     check('TOC 面板可展开', await waitFor('document.querySelectorAll(".toc-pop .toc-link").length === 7', 2000));
+    const tocPopGeometry = await evaluate(`(() => {
+      const pop = document.querySelector('.toc-pop');
+      const link = pop?.querySelector('.toc-link');
+      if (!pop || !link) return null;
+      const pr = pop.getBoundingClientRect();
+      const lr = link.getBoundingClientRect();
+      const hit = document.elementFromPoint(lr.left + lr.width / 2, lr.top + lr.height / 2);
+      return {
+        inViewport: pr.left >= 0 && pr.right <= innerWidth && pr.top >= 0 && pr.bottom <= innerHeight,
+        hitInside: Boolean(hit && link.contains(hit)),
+        left: Math.round(pr.left),
+        right: Math.round(pr.right),
+      };
+    })()`);
+    check('TOC 面板在视口内且可点击', tocPopGeometry?.inViewport === true && tocPopGeometry?.hitInside === true, JSON.stringify(tocPopGeometry));
     check('TOC 面板无标题噪声', (await evaluate('document.querySelector(".toc-pop-head")?.textContent.trim() === ""')) === true);
     check(
       'TOC 面板当前项使用选中底色',
