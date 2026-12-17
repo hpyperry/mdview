@@ -4,8 +4,6 @@
 //! styles are produced by `web/build.mjs` into Cargo's OUT_DIR.
 
 pub const HIGHLIGHT_JS: &[u8] = include_bytes!("../assets/highlight.min.js");
-pub const FAVICON_SVG: &str = include_str!("../assets/favicon.svg");
-pub const FAVICON_PNG: &[u8] = include_bytes!("../assets/favicon.png");
 pub const ROBOTO_NORMAL: &[u8] = include_bytes!("../assets/fonts/roboto-latin-wght-normal.woff2");
 pub const ROBOTO_ITALIC: &[u8] = include_bytes!("../assets/fonts/roboto-latin-wght-italic.woff2");
 pub const ROBOTO_MONO: &[u8] =
@@ -34,8 +32,6 @@ pub fn asset_version() -> &'static str {
             APP_JS,
             HLWORKER_JS,
             APP_CSS.as_bytes(),
-            FAVICON_SVG.as_bytes(),
-            FAVICON_PNG,
             ROBOTO_NORMAL,
             ROBOTO_ITALIC,
             ROBOTO_MONO,

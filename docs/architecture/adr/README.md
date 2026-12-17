@@ -44,9 +44,10 @@
 | [0034](0034-topbar-title-gap-crumb-island-head.md) | 顶栏文件名、缝隙面包屑与主岛功能区 | accepted | 2026-11-07 |
 | [0035](0035-source-page-fill-and-worker-highlight.md) | 源码页铺满主岛与大块高亮 Worker | accepted | 2026-11-07 |
 | [0036](0036-wide-content-group.md) | 超宽屏外壳铺满，进入 Markdown 时主岛让出目录岛宽度 | accepted | 2026-11-11 |
-| [0037](0037-brand-mark-and-favicon.md) | 品牌标记：蓝色 M 方块与嵌入 favicon | accepted | 2026-11-11 |
+| [0037](0037-brand-mark-and-favicon.md) | 品牌标记：蓝色 M 方块与嵌入 favicon | superseded by [0043](0043-home-icon-no-brand-mark.md) | 2026-11-11 |
 | [0038](0038-resource-loading-and-compression.md) | 资源按需加载与文本压缩 | accepted | 2026-11-11 |
 | [0039](0039-appearance-presets.md) | 外观预设：风格与明暗分离 | superseded by [0042](0042-material-design-system.md) | 2026-12-07 |
 | [0040](0040-comrak-as-baseline.md) | Markdown 基准：以 comrak 为准 | accepted | 2026-12-07 |
 | [0041](0041-media-preview-island.md) | 媒体预览岛：弹层查看器，原字节不变 | accepted | 2026-12-07 |
 | [0042](0042-material-design-system.md) | Material 3 视觉系统：GitHub 浅色 + Dracula 深色、单一风格、内嵌字体与全量图标 | accepted（已落地） | 2026-12-17 |
+| [0043](0043-home-icon-no-brand-mark.md) | 顶栏首页入口改用 home 图标，移除品牌标与 favicon | accepted | 2026-12-17 |

@@ -31,8 +31,8 @@ use walkdir::WalkDir;
 
 use crate::archive::{self, ArchiveRequest, ArchiveStore, Extracted};
 use crate::assets::{
-    APP_CSS, APP_JS, FAVICON_PNG, FAVICON_SVG, HIGHLIGHT_CSS, HIGHLIGHT_JS, HLWORKER_JS,
-    MARKDOWN_CSS, MATERIAL_SYMBOLS_FONT, ROBOTO_ITALIC, ROBOTO_MONO, ROBOTO_NORMAL,
+    APP_CSS, APP_JS, HIGHLIGHT_CSS, HIGHLIGHT_JS, HLWORKER_JS, MARKDOWN_CSS, MATERIAL_SYMBOLS_FONT,
+    ROBOTO_ITALIC, ROBOTO_MONO, ROBOTO_NORMAL,
 };
 use crate::cli::Cli;
 use crate::encoding;
@@ -325,8 +325,6 @@ pub fn app(state: AppState) -> Router {
         .route("/_assets/app.css", get(asset_app_css))
         .route("/_assets/app.js", get(asset_app_js))
         .route("/_assets/hlworker.js", get(asset_hlworker_js))
-        .route("/_assets/favicon.svg", get(asset_favicon_svg))
-        .route("/_assets/favicon.png", get(asset_favicon_png))
         .route(
             "/_assets/roboto-latin-wght-normal.woff2",
             get(asset_roboto_normal),
@@ -532,35 +530,6 @@ async fn asset_hlworker_js(
         "text/javascript; charset=utf-8",
     )
     .await
-}
-
-async fn asset_favicon_svg(
-    State(state): State<AppState>,
-    method: Method,
-    uri: Uri,
-    headers: HeaderMap,
-    Query(query): Query<HashMap<String, String>>,
-) -> Response {
-    asset_or_file(
-        state,
-        method,
-        uri,
-        headers,
-        query,
-        FAVICON_SVG.as_bytes(),
-        "image/svg+xml",
-    )
-    .await
-}
-
-async fn asset_favicon_png(
-    State(state): State<AppState>,
-    method: Method,
-    uri: Uri,
-    headers: HeaderMap,
-    Query(query): Query<HashMap<String, String>>,
-) -> Response {
-    asset_or_file(state, method, uri, headers, query, FAVICON_PNG, "image/png").await
 }
 
 async fn asset_roboto_normal(
@@ -3862,6 +3831,9 @@ fn icon(name: &str) -> &'static str {
         "more" => {
             "<span class=\"icon material-symbols-rounded\" data-icon=\"more_vert\" aria-hidden=\"true\"></span>"
         }
+        "home" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"home\" aria-hidden=\"true\"></span>"
+        }
         "panel" => {
             "<span class=\"icon material-symbols-rounded\" data-icon=\"menu\" aria-hidden=\"true\"></span>"
         }
@@ -4442,15 +4414,13 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
          <link rel=\"stylesheet\" href=\"/_assets/markdown.css?__mdview=asset&v={version}\">\
          {highlight_css}\
          <link rel=\"stylesheet\" href=\"/_assets/app.css?__mdview=asset&v={version}\">\
-         <link rel=\"icon\" type=\"image/svg+xml\" href=\"/_assets/favicon.svg?__mdview=asset&v={version}\">\
-         <link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/_assets/favicon.png?__mdview=asset&v={version}\">\
+         <link rel=\"icon\" href=\"data:,\">\
          <script nonce=\"{nonce}\" src=\"/_assets/app.js?__mdview=asset&v={version}\" defer></script>\
          {highlight_js}\
          </head><body data-totop=\"1\" data-page=\"{page_class}\" data-islands=\"{islands}\" \
          data-current-path=\"{current_path}\" data-current-dir=\"{current_is_dir}\">\
          <div class=\"{app_class}\"><header class=\"topbar\">\
-         <a class=\"brand\" href=\"/\" aria-label=\"返回首页\"><img class=\"brand-mark\" \
-         src=\"/_assets/favicon.svg?__mdview=asset&v={version}\" alt=\"\" width=\"24\" height=\"24\"></a>\
+         <a class=\"icon-btn brand\" href=\"/\" aria-label=\"返回首页\">{home}</a>\
          <button class=\"icon-btn nav-toggle\" id=\"nav-toggle\" type=\"button\" aria-label=\"打开全站导航\" \
          data-tip=\"全站导航\" aria-expanded=\"false\">{panel}</button>\
          {topbar_title}\
@@ -4491,6 +4461,7 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         current_path = escape_html(current_path),
         current_is_dir = current_is_dir,
         panel = icon("panel"),
+        home = icon("home"),
         app_class = app_class,
         gap_crumb = page
             .gap_crumb
@@ -7688,32 +7659,6 @@ mod tests {
         );
         assert!(body.len() > 10_000);
 
-        let (status, headers, body) = call(
-            app.clone(),
-            Method::GET,
-            "/_assets/favicon.svg?__mdview=asset",
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(
-            headers.get(header::CONTENT_TYPE).unwrap().to_str().unwrap(),
-            "image/svg+xml"
-        );
-        assert!(String::from_utf8(body).unwrap().contains("<svg"));
-
-        let (status, headers, body) = call(
-            app.clone(),
-            Method::GET,
-            "/_assets/favicon.png?__mdview=asset",
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(
-            headers.get(header::CONTENT_TYPE).unwrap().to_str().unwrap(),
-            "image/png"
-        );
-        assert!(body.starts_with(b"\x89PNG\r\n\x1a\n"));
-
         let (_, _, body) = call(app.clone(), Method::GET, "/a.md").await;
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("/_assets/markdown.css?__mdview=asset"));
@@ -7721,9 +7666,10 @@ mod tests {
         assert!(html.contains("/_assets/app.css?__mdview=asset"));
         assert!(html.contains("name=\"description\""));
         assert!(html.contains("/_assets/app.js?__mdview=asset"));
-        assert!(html.contains("rel=\"icon\" type=\"image/svg+xml\""));
-        assert!(html.contains("/_assets/favicon.png?__mdview=asset"));
-        assert!(html.contains("class=\"brand\""));
+        assert!(html.contains("rel=\"icon\" href=\"data:,\""));
+        assert!(!html.contains("favicon."));
+        assert!(html.contains("class=\"icon-btn brand\""));
+        assert!(html.contains("data-icon=\"home\""));
         assert!(html.contains(&format!(
             "__mdview=asset&v={}",
             crate::assets::asset_version()
