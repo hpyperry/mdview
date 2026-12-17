@@ -2071,6 +2071,26 @@ async function main() {
       Math.abs(dirShell.cardLeft - dirShell.barLeft) <= 1 && Math.abs(dirShell.cardRight - dirShell.barRight) <= 1 && Math.abs(dirShell.cardWidth - dirShell.barWidth) <= 2,
       JSON.stringify(dirShell),
     );
+    const rootGap = await evaluate(`(() => {
+      const bar = document.querySelector('.topbar').getBoundingClientRect();
+      const card = document.querySelector('.content-card').getBoundingClientRect();
+      const gap = document.querySelector('.gap-crumb')?.getBoundingClientRect();
+      return { distance: Math.round(card.top - bar.bottom), gapHeight: gap ? Math.round(gap.height) : 0 };
+    })()`);
+    await goto('/sub/');
+    await waitFor('document.querySelector(".card-scrollbar") !== null', 3000);
+    const subGap = await evaluate(`(() => {
+      const bar = document.querySelector('.topbar').getBoundingClientRect();
+      const card = document.querySelector('.content-card').getBoundingClientRect();
+      const gap = document.querySelector('.gap-crumb')?.getBoundingClientRect();
+      return { distance: Math.round(card.top - bar.bottom), gapHeight: gap ? Math.round(gap.height) : 0 };
+    })()`);
+    check(
+      '根目录与子目录主岛顶部间距一致',
+      rootGap.distance === subGap.distance && rootGap.gapHeight === subGap.gapHeight && rootGap.distance === 38,
+      JSON.stringify({ rootGap, subGap }),
+    );
+    await goto('/page.md');
     await goto('/page.md');
     check('1440 常驻目录岛', await waitFor('document.body?.dataset.hasToc === "1" && getComputedStyle(document.getElementById("toc-island")).display === "flex"', 3000));
     const docShell = await evaluate(`(() => {

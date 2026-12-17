@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T12:49:23.715Z",
+  "generatedAt": "2026-12-17T13:01:33.666Z",
   "binary": "/Users/hpy/dev/PROJECTS/vibes/md-preview/target/release/mdview",
   "chrome": "Google Chrome 159.0.8154.60",
   "outDir": "/Users/hpy/dev/PROJECTS/vibes/md-preview/docs/testing/evidence/2026-12-17/walkthrough",
@@ -15,7 +15,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1153
+      "ms": 1141
     },
     {
       "name": "directory-dark",
@@ -26,7 +26,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(40, 42, 54)",
       "issues": [],
-      "ms": 431
+      "ms": 437
     },
     {
       "name": "directory-nav-open",
@@ -37,7 +37,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 412
+      "ms": 415
     },
     {
       "name": "directory-search-pop",
@@ -48,7 +48,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 991
+      "ms": 972
     },
     {
       "name": "directory-appearance-pop",
@@ -59,7 +59,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 996
+      "ms": 990
     },
     {
       "name": "directory-row-more",
@@ -70,7 +70,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 970
+      "ms": 954
     },
     {
       "name": "directory-media-preview",
@@ -81,7 +81,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1020
+      "ms": 1006
     },
     {
       "name": "directory-sort",
@@ -92,7 +92,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 966
+      "ms": 980
     },
     {
       "name": "archive-directory",
@@ -103,7 +103,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1140
+      "ms": 1119
     },
     {
       "name": "doc-light",
@@ -114,7 +114,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1181
+      "ms": 1156
     },
     {
       "name": "doc-dark",
@@ -125,7 +125,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(40, 42, 54)",
       "issues": [],
-      "ms": 451
+      "ms": 450
     },
     {
       "name": "doc-code-copied",
@@ -147,7 +147,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1111
+      "ms": 1081
     },
     {
       "name": "doc-export-menu",
@@ -158,7 +158,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 978
+      "ms": 949
     },
     {
       "name": "doc-media-dialog",
@@ -169,7 +169,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1026
+      "ms": 1031
     },
     {
       "name": "doc-large-image",
@@ -180,7 +180,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1429
+      "ms": 1422
     },
     {
       "name": "doc-thin-toc",
@@ -191,7 +191,7 @@
       "viewport": "1200x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1283
+      "ms": 1277
     },
     {
       "name": "doc-thin-toc-pop",
@@ -202,7 +202,7 @@
       "viewport": "1200x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 347
+      "ms": 333
     },
     {
       "name": "doc-thin-toc-click",
@@ -213,7 +213,7 @@
       "viewport": "1200x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 637
+      "ms": 612
     },
     {
       "name": "doc-tablet-1180",
@@ -224,7 +224,7 @@
       "viewport": "1180x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1249
+      "ms": 1255
     },
     {
       "name": "doc-mobile",
@@ -246,7 +246,7 @@
       "viewport": "390x844",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1242
+      "ms": 1240
     },
     {
       "name": "search-results",
@@ -257,7 +257,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1316
+      "ms": 1286
     },
     {
       "name": "search-empty",
@@ -268,7 +268,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1138
+      "ms": 1134
     },
     {
       "name": "search-dark",
@@ -279,7 +279,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(40, 42, 54)",
       "issues": [],
-      "ms": 1146
+      "ms": 1144
     },
     {
       "name": "source-light",
@@ -290,7 +290,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1157
+      "ms": 1155
     },
     {
       "name": "source-dark",
@@ -301,7 +301,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(40, 42, 54)",
       "issues": [],
-      "ms": 435
+      "ms": 436
     },
     {
       "name": "source-find",
@@ -312,7 +312,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1287
+      "ms": 1310
     },
     {
       "name": "source-large",
@@ -323,7 +323,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(40, 42, 54)",
       "issues": [],
-      "ms": 1201
+      "ms": 1195
     },
     {
       "name": "source-html",
@@ -334,7 +334,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1157
+      "ms": 1160
     },
     {
       "name": "html-standalone",
@@ -345,7 +345,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 939
+      "ms": 940
     },
     {
       "name": "trust-interstitial",
@@ -356,7 +356,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 957
+      "ms": 959
     },
     {
       "name": "error-404",
@@ -367,7 +367,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 950
+      "ms": 948
     },
     {
       "name": "print-doc",
@@ -378,7 +378,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(255, 255, 255)",
       "issues": [],
-      "ms": 1191
+      "ms": 1195
     }
   ]
 }
