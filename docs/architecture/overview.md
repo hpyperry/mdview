@@ -33,7 +33,7 @@
 | 服务器契约 | 保留旧 URL/CLI；新增 Trust 与安全级别参数 | ADR 0004 / 0006 |
 | Markdown 解析器 | comrak 0.56 + 必要的安全/视觉自定义层 | [ADR 0040](adr/0040-comrak-as-baseline.md) |
 | 语义基准 | **comrak 行为**；扩展集含表格、任务列表、脚注、提示块、定义列表、emoji、上下标、高亮/插入/剧透、数学标记与标题 id；`data:image/*` 放行、`vscode:` 链接拒绝 | ADR 0040 |
-| 视觉基准 | Material 3：冷灰 tonal 表面 + 蓝色点缀，单一 Material 风格 × 三态明暗；保留文档站外壳、最多 1200px 阅读行与 16px 正文；内嵌 Roboto / Roboto Mono 与全量 Material Symbols Rounded 字体；代码高亮继续用 VS Code CSS/配色 | ADR 0008 / [0028](adr/0028-full-width-shell-and-toc-split.md) / [0042](adr/0042-material-design-system.md) |
+| 视觉基准 | Material 3：浅色 GitHub 配色 + 深色 Dracula 配色，单一 Material 风格 × 三态明暗；保留文档站外壳、最多 1200px 阅读行与 16px 正文；内嵌 Roboto / Roboto Mono 与全量 Material Symbols Rounded 字体；代码高亮继续用 VS Code CSS/配色 | ADR 0008 / [0028](adr/0028-full-width-shell-and-toc-split.md) / [0042](adr/0042-material-design-system.md) |
 | 代码高亮 | 内嵌完整 highlight.js，浏览器端；沿用 VS Code 的 highlight.css | ADR 0038 |
 | 裸 HTML | 始终透传；靠 Trust + CSP 约束 | [ADR 0006](adr/0006-html-trust-and-csp.md) |
 | Trust | 启动时按根目录询问；存用户配置目录；未信任时每次打开 `.md` 都拦 | ADR 0006 |

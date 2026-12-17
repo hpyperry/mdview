@@ -77,7 +77,7 @@ ADR：[0042](../architecture/adr/0042-material-design-system.md) ·
 | 现有约定 | 改造后 |
 |---|---|
 | ADR 0039 两套风格预设 xcode / classic + 明暗三态 | 删除两套预设，只保留单一 Material 3 风格与系统/浅色/深色 |
-| 三份色板副本（Xcode + classic 各两份深色） | 一套冷灰 + 蓝点缀色板，只保留系统深色与手动深色两份，按同一规则校验 |
+| 三份色板副本（Xcode + classic 各两份深色） | 一套 Material 3 色板：浅色 GitHub + 深色 Dracula，只保留系统深色与手动深色两份，按同一规则校验 |
 | 只用系统字体栈、不打包字体 | 内嵌 Roboto、Roboto Mono 拉丁子集，中文回退系统字体；导出 HTML 也内嵌两套字体 |
 | 18 + 25 个手写线性 SVG 图标 | 全量 Material Symbols Rounded 可变字体离线内嵌；保留 40 个彩色文件类型图标 |
 | 静态视觉、hover 仅换背景 | M3 状态层 + ripple + 标准 M3 动效，尊重 `prefers-reduced-motion` |

@@ -27,15 +27,14 @@
 | 文档链接 | `node tests/check-doc-links.mjs` | `doc links: ok (854 checked)` |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=339 FAIL=0（新增 10 项字体资产/版本/外观断言） |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=575 FAIL=0（更新外观/图标断言并新增导出字体断言） |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=576 FAIL=0（更新外观/图标断言并新增导出字体断言） |
 | 源码页性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 | 全量本地验收 | `bash tests/run-all.sh` | 全部通过（见结论） |
 
 ## 实现摘要
 
-- `web/src/styles/app.css`：Material 3 冷灰 token（`#ededf2` 背景 / `#fdfcff` 表面 /
-  `#345da4` 蓝色点缀 / `#b4271f` 错误红），系统深色与手动深色两份 token 同步；
+- `web/src/styles/app.css`：Material 3 双取色 token——浅色 GitHub（`#f6f8fa` 背景 / `#ffffff` 表面 / `#0969da` 主色 / `#ddf4ff` 容器 / `#cf222e` 错误红），深色 Dracula（`#282a36` 背景与表面 / `#44475a` 当前行 / `#bd93f9` 紫色主色 / `#8be9fd` 青色次色 / `#ff79c6` 粉色第三色 / `#ff5555` 错误红，语法高亮同步 Dracula），系统深色与手动深色两份 token 同步；
   删除 `data-style` / classic 色板；补充 M3 组件视觉层、状态层与 ripple；
   `@font-face` 使用 `__MDVIEW_ASSET_VERSION__` 占位符并通过 `https://mdview.invalid`
   占位主机避免 esbuild 尝试打包字体。
@@ -57,9 +56,10 @@
 
 | 编号 | 场景 | 操作 | 预期 | 结果 | 证据 |
 |---|---|---|---|---|---|
-| F-121 | 目录页 | 打开 `/` | 冷灰背景、白色主岛、彩色文件类型图标、Material Symbols 文件夹/操作图标、目录列对齐 | 通过 | `../evidence/2026-12-17/production-directory.png` |
+| F-121 | 目录页 | 打开 `/` | GitHub 浅色背景、白色主岛、彩色文件类型图标、Material Symbols 文件夹/操作图标、目录列对齐 | 通过 | `../evidence/2026-12-17/production-directory.png` |
 | F-121 | 文档页（浅色） | 打开 `/guide.md` | M3 标题/表格/代码块/引用/提示块/任务列表，Roboto 与 Roboto Mono 生效，sticky 操作栏与 TOC 岛正常 | 通过 | `../evidence/2026-12-17/production-doc.png` |
-| F-121 | 文档页（深色） | 深色主题打开 `/guide.md` | 冷灰深色 surface、蓝色链接/选中、`--bg`/`--surface` token 同步 | 通过 | `../evidence/2026-12-17/production-doc-dark.png` |
+| F-121 | 文档页（深色） | 深色主题打开 `/guide.md` | Dracula 深色 surface、紫色/青色交互状态、`--bg`/`--surface` token 同步 | 通过 | `../evidence/2026-12-17/production-doc-dark.png` |
+| F-121 | 目录页（深色） | 深色主题打开 `/` | Dracula `#282a36` 背景、`#44475a` 容器、紫色/青色交互状态 | 通过 | `../evidence/2026-12-17/production-directory-dark.png` |
 | F-121 | 源码页 | 打开 `/demo.rs` | 行号 12px、语法高亮、minimap、回顶按钮让开 minimap | 通过 | `../evidence/2026-12-17/production-source.png` |
 | F-121 | 搜索页 | 打开 `/search?__mdview=search&q=Material` | M3 搜索栏、结果分组卡片、高亮与继续搜索按钮 | 通过 | `../evidence/2026-12-17/production-search.png` |
 | F-121 | 文本源码页 | 打开 `/notes.txt` | 文本源码样式与图标正常 | 通过 | `../evidence/2026-12-17/production-text.png` |
@@ -67,7 +67,7 @@
 | F-121 | 图标与字体 | 探针/黑盒/单测 | 图标字体 `font/woff2`、immutable、版本 hash；无标记 404；旧图标名全部映射；文件图标保留 | 通过 | `selftest-rust.sh`、`cargo test` 输出 |
 | F-121 | 导出字体 | 导出单文件 HTML / 离线包 | HTML 3 个 `data:font/woff2;base64,`、无 `/_assets/` 字体 URL；离线包 `offline.css` 同 | 通过 | 探针（浏览器）与 `build_zip_handles_chinese_markdown_links`（Rust） |
 | F-121 | 减少动态效果 | 探针 `prefers-reduced-motion: reduce` | 卡片动画 `none`、过渡 `0s`、ripple 不挂载 | 通过 | 探针输出 |
-| F-121 | 布局回归 | 探针 1440/1600/1280/1200/390 轮次 | 主岛/TOC/目录/源码布局与旧几何一致，575 项全过 | 通过 | 探针输出 |
+| F-121 | 布局回归 | 探针 1440/1600/1280/1200/390 轮次 | 主岛/TOC/目录/源码布局与旧几何一致，576 项全过 | 通过 | 探针输出 |
 
 ## 发现与修复
 

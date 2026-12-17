@@ -49,4 +49,4 @@
 | [0039](0039-appearance-presets.md) | 外观预设：风格与明暗分离 | superseded by [0042](0042-material-design-system.md) | 2026-12-07 |
 | [0040](0040-comrak-as-baseline.md) | Markdown 基准：以 comrak 为准 | accepted | 2026-12-07 |
 | [0041](0041-media-preview-island.md) | 媒体预览岛：弹层查看器，原字节不变 | accepted | 2026-12-07 |
-| [0042](0042-material-design-system.md) | Material 3 视觉系统：冷灰 + 蓝点缀、单一风格、内嵌字体与全量图标 | accepted（已落地） | 2026-12-17 |
+| [0042](0042-material-design-system.md) | Material 3 视觉系统：GitHub 浅色 + Dracula 深色、单一风格、内嵌字体与全量图标 | accepted（已落地） | 2026-12-17 |

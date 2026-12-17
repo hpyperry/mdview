@@ -1,4 +1,4 @@
-# Material 3 视觉系统：冷灰 + 蓝点缀、单一风格、内嵌字体与全量图标
+# Material 3 视觉系统：GitHub 浅色 + Dracula 深色、单一风格、内嵌字体与全量图标
 
 - Status: accepted（已落地：原型、生产样式/页面/岛屿/导出/图标与字体迁移全部完成，ADR 0039 标为 superseded）
 - Date: 2026-12-17
@@ -20,8 +20,12 @@
    `prefers-reduced-motion: reduce` 下关闭动效与 ripple。
 3. **单一 Material 风格**：删除 `xcode` / `classic` 两套预设，只保留 Material 风格
    与系统 / 浅色 / 深色三态；`data-style` 与 `mdview-style` 迁移阶段移除。
-4. **冷灰为主 + 蓝点缀**：以冷灰 tonal palette 承担界面主体（背景、顶栏、卡片、导航、
-   主按钮），蓝色只用于链接、焦点环、选中态与少量主 CTA 点缀；错误态保留红色；
+4. **浅色 GitHub + 深色 Dracula**：继续只保留单一 Material 3 组件/shell 风格，但
+   明暗两套使用不同取色。浅色沿用 GitHub 配色（`#f6f8fa` 背景 / `#ffffff` 表面 /
+   `#0969da` 主色 / `#ddf4ff` 容器 / `#cf222e` 错误红 / `#fff8c5` 搜索高亮）；
+   深色使用 Dracula 配色（`#282a36` 背景/表面 / `#44475a` 当前行/最高容器 /
+   `#bd93f9` 紫色主色 / `#8be9fd` 青色次色 / `#ff79c6` 粉色第三色 /
+   `#ff5555` 错误红），代码高亮 token 也切到 Dracula 主题色。错误态保留红色；
    logo 与 favicon 保留现有品牌蓝。浅色与深色各一份完整 color roles，系统深色与
    手动深色两份 token 继续由 `tests/check-css-baseline.mjs` 逐项比对。
 5. **字体**：全站界面与正文统一内嵌 Roboto 可变字体（拉丁子集，OFL 1.1），中文回退
@@ -46,8 +50,9 @@
   Chromium 111+，与 88 基线冲突；v3 需大改 Rust 模板类名与导出取色逻辑，收益低。
 - **`@material/web` Web Components**：组件完整，但依赖现代浏览器特性与额外运行时，
   与 Chromium 88 和单文件体积约束冲突。
-- **M3 默认紫或纯单色灰**：默认紫丢掉现有品牌识别；纯灰让链接/选中/焦点状态区分变弱，
-  最终取冷灰主体 + 蓝点缀。
+- **M3 默认紫 / 纯单色灰 / 冷灰主色 / 全站同一种蓝**：纯灰与冷灰主色观感沉闷，
+  全站同一种蓝又被认为缺少层次；最终采用浅色 GitHub + 深色 Dracula 两套取色，
+  组件与布局仍共用同一套 Material 3 结构。
 - **全量 SVG sprite 代替字体**：无字体闪烁，但每页 HTML 都携带数 MB sprite；可变字体
   一次缓存且支持 FILL/wght 轴。
 - **只补 UI 所需图标**：不满足“全量引入”的目标。

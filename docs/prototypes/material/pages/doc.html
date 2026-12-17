@@ -141,7 +141,7 @@
           <article class="doc-prose">
             <div class="markdown-body">
               <h1>mdview 设计规范</h1>
-              <p>本文档记录 mdview 的 Material 3 视觉系统：冷灰 tonal 色阶作为界面主体，蓝色只用于<strong>链接、焦点环与选中态</strong>，错误态保留红色。界面结构继续遵循现有外壳约定，只替换视觉 token 与组件形态。</p>
+              <p>本文档记录 mdview 的 Material 3 视觉系统：浅色采用 GitHub 配色、深色采用 Dracula 配色，用于<strong>链接、焦点环与选中态</strong>，错误态保留红色。界面结构继续遵循现有外壳约定，只替换视觉 token 与组件形态。</p>
               <p>示例链接：<a href="#colors">颜色系统</a> · <a href="#components">组件与状态层</a> · <a href="#motion">动效与图标</a>。行内代码如 <code>--md-sys-color-accent</code> 使用 Roboto Mono，与源码页保持一致。</p>
 
               <h2 id="colors">颜色系统</h2>
@@ -149,18 +149,18 @@
               <div class="callout note">
                 <span class="material-symbols-rounded icon" aria-hidden="true">info</span>
                 <div>
-                  <p class="callout-title">蓝色是点缀，不是主色</p>
-                  <p>主按钮、顶栏、卡片和导航使用冷灰角色；accent 只出现在链接、焦点、选中项与文件图标上。</p>
+                  <p class="callout-title">浅色 GitHub，深色 Dracula</p>
+                  <p>浅色以 GitHub 蓝为主色、白色为表面；深色以 Dracula 紫为主色、当前行灰为容器。</p>
                 </div>
               </div>
               <h3 id="color-roles">色彩角色</h3>
               <table>
                 <thead><tr><th>角色</th><th>浅色</th><th>深色</th><th>用途</th></tr></thead>
                 <tbody>
-                  <tr><td><code>primary</code></td><td>#5A5F67</td><td>#C2C6D1</td><td>主按钮、品牌灰阶</td></tr>
-                  <tr><td><code>accent</code></td><td>#345DA4</td><td>#ADC6FF</td><td>链接、焦点环、选中</td></tr>
-                  <tr><td><code>surface</code></td><td>#FDFCFF</td><td>#111317</td><td>主岛与内容面</td></tr>
-                  <tr><td><code>error</code></td><td>#B4271F</td><td>#FFB4AA</td><td>危险操作与错误</td></tr>
+                  <tr><td><code>primary</code></td><td>#0969DA</td><td>#BD93F9</td><td>主按钮、链接、选中</td></tr>
+                  <tr><td><code>accent</code></td><td>#0969DA</td><td>#BD93F9</td><td>链接、焦点环、选中</td></tr>
+                  <tr><td><code>surface</code></td><td>#FFFFFF</td><td>#282A36</td><td>主岛与内容面</td></tr>
+                  <tr><td><code>error</code></td><td>#CF222E</td><td>#FF5555</td><td>危险操作与错误</td></tr>
                 </tbody>
               </table>
 
@@ -198,7 +198,7 @@
                   <span class="lang"><span class="material-symbols-rounded icon" aria-hidden="true">code</span>Rust</span>
                   <button class="md-icon-btn" type="button" data-copy="auto" data-copy-icon aria-label="复制代码" title="复制代码"><span class="material-symbols-rounded icon">content_copy</span></button>
                 </div>
-                <pre><code><span class="tok-com">// 冷灰主色 + 蓝色点缀的 M3 角色</span>
+                <pre><code><span class="tok-com">// 浅色 GitHub + 深色 Dracula 的 M3 角色</span>
 <span class="tok-kw">pub struct</span> <span class="tok-type">Theme</span> {
     <span class="tok-kw">pub</span> primary: &<span class="tok-kw">'static</span> <span class="tok-kw">str</span>,
     <span class="tok-kw">pub</span> surface: &<span class="tok-kw">'static</span> <span class="tok-kw">str</span>,
@@ -208,9 +208,9 @@
 <span class="tok-kw">impl</span> <span class="tok-fn">Theme</span> {
     <span class="tok-kw">pub fn</span> <span class="tok-fn">light</span>() -&gt; <span class="tok-kw">Self</span> {
         <span class="tok-type">Self</span> {
-            primary: <span class="tok-str">"#5a5f67"</span>,
-            surface: <span class="tok-str">"#fdfcff"</span>,
-            accent: <span class="tok-str">"#345da4"</span>,
+            primary: <span class="tok-str">"#0969da"</span>,
+            surface: <span class="tok-str">"#ffffff"</span>,
+            accent: <span class="tok-str">"#0969da"</span>,
         }
     }
 }</code></pre>

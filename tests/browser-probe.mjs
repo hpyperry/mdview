@@ -1099,7 +1099,7 @@ async function main() {
         cssDark: css.includes('[data-theme="dark"]'),
         cssLightOnly: !css.includes('html[data-theme="light"]'),
         cssClassicOnly: !css.includes('html[data-style="classic"]'),
-        bodyDark: css.includes('--md-sys-color-surface: #111317') || css.includes('--md-sys-color-surface:#111317'),
+        bodyDark: css.includes('--md-sys-color-surface: #282a36') || css.includes('--md-sys-color-surface:#282a36'),
         embeddedFonts: text.split('data:font/woff2;base64,').length - 1,
         remoteFont: css.includes('/_assets/'),
       };
@@ -1627,7 +1627,7 @@ async function main() {
       && linkedCheck.bState.links['external'] === 'https://example.com/', JSON.stringify(linkedCheck.bState.links));
     check('从 HTML 页切回 Markdown 恢复样式与复制', linkedCheck.backMarkdown.heading === 'A 文档'
       && linkedCheck.backMarkdown.copyCount === 1
-      && linkedCheck.backMarkdown.bodyBg === 'rgb(253, 252, 255)'
+      && linkedCheck.backMarkdown.bodyBg === 'rgb(255, 255, 255)'
       && linkedCheck.backMarkdown.hasHtmlHeading === false, JSON.stringify(linkedCheck.backMarkdown));
     check('内嵌 HTML 的 head 与 body 脚本都执行', linkedCheck.cState.heading === 'C 内嵌页'
       && linkedCheck.cState.headScript === 'c-ok'
@@ -1733,7 +1733,20 @@ async function main() {
         style: document.documentElement.dataset.style || '',
       };
     })()`);
-    check('Material 3 冷灰 + 蓝点缀色板', materialPalette.bg === '#ededf2' && materialPalette.surface === '#fdfcff' && materialPalette.accent === '#345da4' && materialPalette.style === '', JSON.stringify(materialPalette));
+    check('Material 3 GitHub 浅色色板', materialPalette.bg === '#f6f8fa' && materialPalette.surface === '#ffffff' && materialPalette.accent === '#0969da' && materialPalette.style === '', JSON.stringify(materialPalette));
+    const draculaPalette = await evaluate(`(() => {
+      document.documentElement.dataset.theme = 'dark';
+      const root = getComputedStyle(document.documentElement);
+      const result = {
+        bg: root.getPropertyValue('--bg').trim(),
+        surface: root.getPropertyValue('--surface').trim(),
+        accent: root.getPropertyValue('--accent').trim(),
+        container: root.getPropertyValue('--md-sys-color-surface-container-highest').trim(),
+      };
+      delete document.documentElement.dataset.theme;
+      return result;
+    })()`);
+    check('Material 3 Dracula 深色色板', draculaPalette.bg === '#282a36' && draculaPalette.surface === '#282a36' && draculaPalette.accent === '#bd93f9' && draculaPalette.container === '#44475a', JSON.stringify(draculaPalette));
     const resilientPrefs = await evaluate(`(() => {
       const original = Storage.prototype.setItem;
       Storage.prototype.setItem = () => { throw new Error('blocked'); };
@@ -2101,7 +2114,7 @@ async function main() {
     check('TOC 面板无标题噪声', (await evaluate('document.querySelector(".toc-pop-head")?.textContent.trim() === ""')) === true);
     check(
       'TOC 面板当前项使用选中底色',
-      (await evaluate('getComputedStyle(document.querySelector(".toc-pop .toc-link.active")).backgroundColor')) === 'rgb(216, 226, 255)',
+      (await evaluate('getComputedStyle(document.querySelector(".toc-pop .toc-link.active")).backgroundColor')) === 'rgb(221, 244, 255)',
     );
     await evaluate('document.querySelectorAll(".toc-pop .toc-link")[3].focus()');
     check(
@@ -2189,7 +2202,7 @@ async function main() {
     );
     check(
       '1600 当前项使用选中底色',
-      (await evaluate('getComputedStyle(document.querySelector("#toc-island .toc-link.active")).backgroundColor')) === 'rgb(216, 226, 255)',
+      (await evaluate('getComputedStyle(document.querySelector("#toc-island .toc-link.active")).backgroundColor')) === 'rgb(221, 244, 255)',
     );
     await scrollContentToBottom();
     await evaluate('document.querySelector("#toc-island .toc-link").click()');

@@ -31,7 +31,7 @@ bash tests/run-all.sh
 [ADR 0023](docs/architecture/adr/0023-dev-build-artifact-size.md)。
 
 必须全绿：`cargo test`（121 单元 + 137 渲染兼容 + golden 语料）、339 项黑盒 HTTP、
-9 项 pty 信任测试、575 项 headless Chrome 验收、4 项源码页性能预算。
+9 项 pty 信任测试、576 项 headless Chrome 验收、4 项源码页性能预算。
 
 ## 协作流程
 
@@ -249,8 +249,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 23. **CSS 基线是 Chromium 88 + Material 3 单一风格**：`web/src/styles/` 与
     `assets/*.css` 不得使用 `light-dark()`、`color-mix()`、现代颜色函数、`:has`、
     `@container`、CSS 嵌套、`accent-color`、`dvh` 等基线外语法（`inset`/`aspect-ratio`/
-    `:is`/`:where` 在 88 上可用）。色板只有一套 Material 3（`:root` 浅色冷灰 +
-    蓝色点缀 + 错误红）：`prefers-color-scheme` 与 `[data-theme="dark"]` 两份深色
+    `:is`/`:where` 在 88 上可用）。色板只有一套 Material 3，但浅色与深色各用一套取色（浅色 GitHub 风格 `#f6f8fa`/`#ffffff`/`#0969da`，深色 Dracula 风格 `#282a36`/`#44475a`/`#bd93f9`，错误红）：`prefers-color-scheme` 与 `[data-theme="dark"]` 两份深色
     必须逐项一致；深色只在 `@media screen` 生效，打印/导出回落到浅色 token；
     不再有 `data-style` / `data-style="classic"` / `mdview-style`。半透明层次用
     `--topbar-bg`/`--surface-translucent`/`--accent-wash`/`--hover`。

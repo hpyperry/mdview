@@ -216,7 +216,7 @@
 
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
-| F-121 | Material 3 视觉系统与设计原型 | 全站统一 Material 3：冷灰 tonal 色阶为主、蓝色仅做链接/焦点/选中点缀、错误保留红、保留蓝色品牌标记；手写 CSS + M3 token，保留 Chromium 88 与现有外壳/TOC/滚动/操作顺序；单一 Material 风格与系统/浅色/深色三态，删除 xcode/classic 与 `mdview-style`；全站内嵌 Roboto（正体/斜体）与 Roboto Mono（中文系统回退），单文件 HTML 导出与离线包也内嵌两套字体（data URI）；全量 3,949 个 Material Symbols Rounded 可变字体离线内嵌（`font/woff2`、immutable、计入资产 hash），保留 40 个彩色文件类型图标，产品内不新增图标路由；M3 状态层 + ripple + 标准动效并支持 prefers-reduced-motion。可交互原型画廊与图标目录保留在 `docs/prototypes/material/` 作设计参考 | 单元/渲染/黑盒/浏览器探针、CSS 基线、导出字体断言、视觉截图；[复测文档](../../tests/fixtures/material-design/README.md) · [测试报告](../testing/reports/browser-report-2026-12-17-material-design-migration.md) · [原型报告](../testing/reports/browser-report-2026-12-17-material-prototype.md) | ✅ 自动 |
+| F-121 | Material 3 视觉系统与设计原型 | 全站统一 Material 3：浅色采用 GitHub 配色（`#f6f8fa` 背景/`#ffffff` 表面/`#0969da` 主色/`#ddf4ff` 容器），深色采用 Dracula 配色（`#282a36` 背景与表面/`#44475a` 容器/`#bd93f9` 紫色主色/`#8be9fd` 青色次色，代码高亮同步 Dracula token），错误保留红，保留蓝色品牌标记；手写 CSS + M3 token，保留 Chromium 88 与现有外壳/TOC/滚动/操作顺序；单一 Material 风格与系统/浅色/深色三态，删除 xcode/classic 与 `mdview-style`；全站内嵌 Roboto（正体/斜体）与 Roboto Mono（中文系统回退），单文件 HTML 导出与离线包也内嵌两套字体（data URI）；全量 3,949 个 Material Symbols Rounded 可变字体离线内嵌（`font/woff2`、immutable、计入资产 hash），保留 40 个彩色文件类型图标，产品内不新增图标路由；M3 状态层 + ripple + 标准动效并支持 prefers-reduced-motion。可交互原型画廊与图标目录保留在 `docs/prototypes/material/` 作设计参考 | 单元/渲染/黑盒/浏览器探针、CSS 基线、导出字体断言、视觉截图；[复测文档](../../tests/fixtures/material-design/README.md) · [测试报告](../testing/reports/browser-report-2026-12-17-material-design-migration.md) · [原型报告](../testing/reports/browser-report-2026-12-17-material-prototype.md) | ✅ 自动 |
 
 ## 变更规则
 

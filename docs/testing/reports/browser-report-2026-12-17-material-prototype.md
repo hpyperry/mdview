@@ -64,10 +64,10 @@ TOTAL=23 PASS=23 FAIL=0
 | 编号 | 场景 | 操作 | 预期 | 结果 | 证据 |
 |---|---|---|---|---|---|
 | F-121 | 原型画廊 | 打开 `docs/prototypes/material/index.html` | 9 个页面卡片缩略图齐全，设计基础区展示色板/字体/组件/图标入口 | 通过 | `../evidence/2026-12-17/gallery.png` |
-| F-121 | 目录页 | 打开 `pages/directory.html`，切换深浅、打开导航/搜索/更多菜单/媒体预览 | 冷灰表面 + 彩色文件图标，五列对齐，浮层与媒体预览可开合，按钮 ripple 正常 | 通过 | `../evidence/2026-12-17/directory.png` |
+| F-121 | 目录页 | 打开 `pages/directory.html`，切换深浅、打开导航/搜索/更多菜单/媒体预览 | 浅色 GitHub 配色表面 + 彩色文件图标，五列对齐，浮层与媒体预览可开合，按钮 ripple 正常 | 通过 | `../evidence/2026-12-17/directory.png` |
 | F-121 | 压缩包目录页 | 打开 `pages/archive.html` | 包信息横幅与下载压缩包按钮显示正常 | 通过 | `../evidence/2026-12-17/archive.png` |
 | F-121 | Markdown 文档页（浅色） | 1440px 打开 `pages/doc.html` | 顶栏居中文件名、sticky 操作栏、M3 正文/表格/代码块/提示块，TOC 岛与主岛同高 | 通过 | `../evidence/2026-12-17/doc.png` |
-| F-121 | Markdown 文档页（深色） | `pages/doc.html?theme=dark` | 深色冷灰 surface、蓝色链接/选中、正文与 TOC 对比度正常 | 通过 | `../evidence/2026-12-17/doc-dark.png` |
+| F-121 | Markdown 文档页（深色） | `pages/doc.html?theme=dark` | 深色 Dracula surface、紫色/青色链接与选中、正文与 TOC 对比度正常 | 通过 | `../evidence/2026-12-17/doc-dark.png` |
 | F-121 | 文档页细轨 | 1180px 打开 `pages/doc.html` | 1100–1279px 显示右侧 24px 细轨与悬停大纲 | 通过 | `../evidence/2026-12-17/doc-tablet-1180.png` |
 | F-121 | 文档页 390px | 经 `viewer.html` 打开 390px 预览 | 正文单列铺满、内联目录、无横向溢出，预览内隐藏评审条 | 通过 | `../evidence/2026-12-17/mobile-doc.png` |
 | F-121 | 目录页 390px | 经 `viewer.html` 打开 390px 预览 | 隐藏大小/时间列，行操作完整可见，名称最多两行 | 通过 | `../evidence/2026-12-17/mobile-directory.png` |

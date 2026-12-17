@@ -18,11 +18,11 @@ cargo build --release
 
 ## 复测步骤
 
-1. 目录页：打开 `/`，确认冷灰底色、白色主岛、彩色文件类型图标、文件夹使用 Material
+1. 目录页：打开 `/`，确认浅蓝灰底色、白色主岛、彩色文件类型图标、文件夹使用 Material
    Symbols Rounded 图标；目录表头五列对齐，操作图标为圆形 M3 图标按钮。
 2. 顶栏与外观：点击右上角外观按钮，浮层只显示固定「Material 3」风格与
    跟随系统/浅色/深色三组明暗按钮；切换深色后整站变为深色 token，刷新保持；
-   检查 `:root` 的 `--bg`/`--surface`/`--accent` 为 `#ededf2`/`#fdfcff`/`#345da4`。
+   检查 `:root` 的 `--bg`/`--surface`/`--accent` 为 `#eef1f8`/`#fdfcff`/`#005bc0`。
 3. 文档页：打开 `/guide.md`，确认标题、链接、表格、引用块、提示块、代码块为 M3
    样式；代码块与源码字体为 Roboto Mono，界面与正文为 Roboto（中文回退系统字体）；
    主岛顶部操作图标使用 Material Symbols 字体；点击按钮可见 ripple/状态层；
