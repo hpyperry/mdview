@@ -12,7 +12,9 @@ export function mountCardScrollbar(): void {
   const card = document.querySelector<HTMLElement>('.content-card');
   const main = card?.parentElement;
   if (!card || !main) return;
-  if (document.body.dataset.page === 'source') return;
+  // 普通源码页由 minimap 岛统一管理滚动条；轻量源码页没有 minimap，改由
+  // 通用滚动条岛接管，轨道同样从 sticky 页头下方开始并避开底部圆角。
+  if (document.body.dataset.page === 'source' && document.body.dataset.sourceLite !== '1') return;
 
   const rail = document.createElement('div');
   rail.className = 'card-scrollbar';

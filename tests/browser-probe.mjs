@@ -396,6 +396,26 @@ async function main() {
   let untrustedErr = '';
   untrustedServer.stderr.on('data', (chunk) => { untrustedErr += chunk.toString(); });
 
+  let litePort = await freePort();
+  while (litePort === port || litePort === untrustedPort || litePort === htmlPort) {
+    litePort = await freePort();
+  }
+  const liteBase = `http://127.0.0.1:${litePort}`;
+  const liteServer = spawn(
+    binary,
+    [
+      '--root', root,
+      '--host', '127.0.0.1',
+      '--port', String(litePort),
+      '--port-tries', '0',
+      '--trust',
+      '--max-preview', '256K',
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'] },
+  );
+  let liteErr = '';
+  liteServer.stderr.on('data', (chunk) => { liteErr += chunk.toString(); });
+
   const { child: chromeChild, wsUrl } = launchChrome(chrome, profile);
   let browser;
   try {
@@ -404,6 +424,9 @@ async function main() {
     }
     if (!(await waitHttp(`${untrustedBase}/`))) {
       throw new Error(`untrusted server did not start: ${untrustedErr}`);
+    }
+    if (!(await waitHttp(`${liteBase}/`))) {
+      throw new Error(`lite server did not start: ${liteErr}`);
     }
     browser = await CDP.connect(await wsUrl);
     const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
@@ -451,9 +474,9 @@ async function main() {
       const root = Array.from(crumbs.querySelectorAll('a')).find((a) => a.getAttribute('href') === '/');
       return Boolean(root) && crumbs.textContent.includes(${JSON.stringify(needle)});
     })()`);
-    const goto = async (path) => {
+    const goto = async (path, origin = base) => {
       requests.length = 0;
-      await page.send('Page.navigate', { url: `${base}${path}` });
+      await page.send('Page.navigate', { url: `${origin}${path}` });
       const deadline = Date.now() + 8000;
       while (Date.now() < deadline) {
         if ((await evaluate('document.readyState')) === 'complete') break;
@@ -2936,6 +2959,59 @@ async function main() {
       await waitFor('document.querySelector(".source .code code.hljs") !== null', 4000),
     );
     check('大单块源码请求 Worker', requests.some((url) => url.includes('/_assets/hlworker.js')));
+    await goto('/big.txt', liteBase);
+    await waitFor('window.__mdviewIslands?.mounted.includes("scrollbar")', 3000);
+    const liteSource = await evaluate(`(() => {
+      const wrap = document.querySelector('.source-wrap');
+      const mounted = window.__mdviewIslands?.mounted || [];
+      return {
+        lite: wrap?.getAttribute('data-source-lite'),
+        bodyLite: document.body.dataset.sourceLite,
+        highlightReq: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/_assets/highlight.')),
+        sourceMounted: mounted.includes('source'),
+        minimapMounted: mounted.includes('minimap'),
+        minimap: Boolean(document.querySelector('.minimap')),
+        findOpen: Boolean(document.getElementById('find-open')),
+        findPanel: Boolean(document.getElementById('find-panel')),
+        anchors: document.querySelectorAll('.gutter a, #L1').length,
+        notice: document.querySelector('.source-lite-notice')?.textContent || '',
+      };
+    })()`);
+    check(
+      '轻量源码已关闭高亮/minimap/查找/行锚点',
+      liteSource.lite === '1' && liteSource.bodyLite === '1' &&
+        liteSource.highlightReq === false && liteSource.sourceMounted === false &&
+        liteSource.minimapMounted === false && liteSource.minimap === false &&
+        liteSource.findOpen === false && liteSource.findPanel === false &&
+        liteSource.anchors === 0 && liteSource.notice.includes('轻量源码模式'),
+      JSON.stringify(liteSource),
+    );
+    const liteRail = await evaluate(`(() => {
+      const rail = document.querySelector('.card-scrollbar');
+      const card = document.querySelector('.content-card');
+      const head = document.querySelector('.island-head');
+      if (!rail || !card || !head) return null;
+      const r = rail.getBoundingClientRect();
+      return {
+        native: getComputedStyle(card).scrollbarWidth,
+        top: Math.round(r.top),
+        bottom: Math.round(r.bottom),
+        headBottom: Math.round(head.getBoundingClientRect().bottom),
+        cardBottom: Math.round(card.getBoundingClientRect().bottom),
+        opacity: getComputedStyle(rail).opacity,
+      };
+    })()`);
+    check(
+      '轻量源码滚动条在正文区内',
+      liteRail !== null && liteRail.native === 'none' && liteRail.top >= liteRail.headBottom - 1 &&
+        liteRail.bottom <= liteRail.cardBottom - 6 && liteRail.opacity === '0',
+      JSON.stringify(liteRail),
+    );
+    await evaluate('document.querySelector(".content-card").scrollTop = 400');
+    check(
+      '轻量源码滚动条滚动时显示',
+      await waitFor('getComputedStyle(document.querySelector(".card-scrollbar")).opacity === "1"', 2000),
+    );
     await goto('/huge-code.md');
     check('超大代码块标记未高亮', await waitFor('document.querySelector(".code-block .lang")?.textContent.includes("高亮已关闭")', 3000));
     check('超大代码块不着色', (await evaluate('document.querySelectorAll(".code-block code.hljs").length')) === 0);
@@ -3806,6 +3882,7 @@ async function main() {
     chromeChild.kill('SIGKILL');
     server.kill('SIGKILL');
     untrustedServer.kill('SIGKILL');
+    liteServer.kill('SIGKILL');
     await Promise.race([chromeExited, sleep(2000)]);
     // Chrome may still be flushing its profile; retry instead of failing the
     // probe after every assertion has already passed.
