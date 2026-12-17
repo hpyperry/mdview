@@ -871,29 +871,61 @@ async function main() {
     await evaluate('document.querySelector("[data-media=fit]").click()');
     await sleep(80);
     check('适应窗口恢复比例', (await evaluate('document.querySelector(".media-scale")?.textContent')) === '100%');
+    const rotatePoint = await evaluate(`(() => {
+      const rect = document.querySelector('[data-media=rotate]').getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rotatePoint.x, y: rotatePoint.y });
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: rotatePoint.x, y: rotatePoint.y, button: 'left', clickCount: 1 });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rotatePoint.x, y: rotatePoint.y, button: 'left', clickCount: 1 });
+    await sleep(120);
+    const beforeSpace = await evaluate(`({
+      focus: document.activeElement?.tagName,
+      transform: document.querySelector('.media-image')?.style.transform || '',
+    })`);
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: ' ', code: 'Space', text: ' ', unmodifiedText: ' ',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: ' ', code: 'Space',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await sleep(120);
+    const afterSpace = await evaluate(`({
+      focus: document.activeElement?.tagName,
+      transform: document.querySelector('.media-image')?.style.transform || '',
+    })`);
+    check(
+      '媒体按钮鼠标点击不抢焦点且空格不重复触发',
+      beforeSpace.focus === 'DIALOG' && afterSpace.focus === 'DIALOG' &&
+        beforeSpace.transform.includes('rotate(90deg)') && afterSpace.transform === beforeSpace.transform,
+      JSON.stringify({ beforeSpace, afterSpace }),
+    );
     const closeAnim = await evaluate(`(async () => {
       document.querySelector('[data-media=close]').click();
       await new Promise((resolve) => setTimeout(resolve, 30));
       const dialog = document.querySelector('dialog.media-viewer');
-      const inner = document.querySelector('.media-inner');
       const keys = (node) => (node?.getAnimations?.() || []).flatMap((animation) =>
         (animation.effect?.getKeyframes?.() || []).flatMap((frame) => Object.keys(frame)));
+      const dialogKeys = keys(dialog);
+      const opacity = dialog ? Number(getComputedStyle(dialog).opacity) : 1;
       return {
         open: dialog?.open === true,
         closing: dialog?.classList.contains('is-closing') === true,
-        opacity: dialog ? getComputedStyle(dialog).opacity : '',
+        opacity,
         backdrop: dialog ? getComputedStyle(dialog, '::backdrop').animationName : '',
-        dialogKeys: keys(dialog),
-        innerKeys: keys(inner),
+        dialogKeys,
         reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
       };
     })()`);
     check(
-      '关闭动画背景与内容同步淡出且不淡出 dialog 本体',
+      '关闭动画 dialog 与遮罩同步淡出',
       closeAnim.reduced ||
-        (closeAnim.open === true && closeAnim.closing && closeAnim.opacity === '1' &&
+        (closeAnim.open === true && closeAnim.closing &&
+          closeAnim.opacity > 0 && closeAnim.opacity < 1 &&
           closeAnim.backdrop === 'media-backdrop-out' &&
-          !closeAnim.dialogKeys.includes('opacity') && closeAnim.innerKeys.includes('opacity')),
+          closeAnim.dialogKeys.includes('opacity') && closeAnim.dialogKeys.includes('transform')),
       JSON.stringify(closeAnim),
     );
     check('关闭按钮生效', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
@@ -3522,10 +3554,109 @@ async function main() {
     await sleep(120);
     const videoState = await evaluate(`(() => {
       const video = document.querySelector('video.media-video');
-      return { has: Boolean(video), controls: video?.controls === true, src: video?.getAttribute('src'), buttons: [...document.querySelectorAll('.media-btn')].map((b) => b.getAttribute('aria-label')).join(',') };
+      return {
+        has: Boolean(video),
+        controls: video?.controls === true,
+        src: video?.getAttribute('src'),
+        autoplay: video?.autoplay === true,
+        paused: video?.paused === true,
+        buttons: [...document.querySelectorAll('.media-btn')].map((b) => b.getAttribute('aria-label')).join(','),
+      };
     })()`);
     check('视频用原生控件', videoState.has && videoState.controls && videoState.src === '/clip.mp4', JSON.stringify(videoState));
+    check('视频默认暂停不自动播放', videoState.autoplay === false && videoState.paused === true, JSON.stringify(videoState));
     check('视频隐藏图片工具', videoState.buttons === '网页全屏,全屏,关闭', JSON.stringify(videoState));
+    const mediaFocus = await evaluate(`(() => {
+      const dialog = document.querySelector('dialog.media-viewer');
+      const video = document.querySelector('video.media-video');
+      return {
+        active: document.activeElement?.tagName,
+        dialogOutline: dialog ? getComputedStyle(dialog).outlineStyle : '',
+        videoOutline: video ? getComputedStyle(video).outlineStyle : '',
+      };
+    })()`);
+    check(
+      '预览岛与视频打开无蓝色描边',
+      mediaFocus.active === 'DIALOG' && mediaFocus.dialogOutline === 'none' && mediaFocus.videoOutline === 'none',
+      JSON.stringify(mediaFocus),
+    );
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: ' ', code: 'Space', text: ' ', unmodifiedText: ' ',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: ' ', code: 'Space',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await sleep(180);
+    const playing = await evaluate('document.querySelector("video.media-video")?.paused === false');
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: ' ', code: 'Space', text: ' ', unmodifiedText: ' ',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: ' ', code: 'Space',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await sleep(120);
+    const pausedAgain = await evaluate('document.querySelector("video.media-video")?.paused === true');
+    check('空格切换视频播放与暂停', playing === true && pausedAgain === true, JSON.stringify({ playing, pausedAgain }));
+    await evaluate('document.querySelector("video.media-video")?.focus()');
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: ' ', code: 'Space', text: ' ', unmodifiedText: ' ',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: ' ', code: 'Space',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await sleep(180);
+    const focusPlaying = await evaluate('document.querySelector("video.media-video")?.paused === false');
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: ' ', code: 'Space', text: ' ', unmodifiedText: ' ',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: ' ', code: 'Space',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await sleep(120);
+    const focusPaused = await evaluate(`(() => {
+      const dialog = document.querySelector('dialog.media-viewer');
+      const video = document.querySelector('video.media-video');
+      return {
+        paused: video?.paused === true,
+        active: document.activeElement?.tagName,
+        dialogOutline: dialog ? getComputedStyle(dialog).outlineStyle : '',
+        videoOutline: video ? getComputedStyle(video).outlineStyle : '',
+      };
+    })()`);
+    check(
+      '视频聚焦后空格只切换一次且无蓝框',
+      focusPlaying === true && focusPaused.paused === true && focusPaused.active === 'VIDEO' &&
+        focusPaused.dialogOutline === 'none' && focusPaused.videoOutline === 'none',
+      JSON.stringify({ focusPlaying, focusPaused }),
+    );
+    const videoGeo = await evaluate(`(() => {
+      const video = document.querySelector('video.media-video');
+      const stage = document.querySelector('.media-stage');
+      video.style.width = '1920px';
+      video.style.height = 'auto';
+      const v = video.getBoundingClientRect();
+      const s = stage.getBoundingClientRect();
+      return {
+        dx: Math.abs((v.left + v.right) / 2 - (s.left + s.right) / 2),
+        dy: Math.abs((v.top + v.bottom) / 2 - (s.top + s.bottom) / 2),
+        inside: v.left >= s.left + 15 && v.right <= s.right - 15 + 1 && v.top >= s.top + 15 && v.bottom <= s.bottom - 15 + 1,
+        width: Math.round(v.width),
+        height: Math.round(v.height),
+      };
+    })()`);
+    check(
+      '大视频预览居中且落在舞台内',
+      videoGeo.dx <= 1 && videoGeo.dy <= 1 && videoGeo.inside,
+      JSON.stringify(videoGeo),
+    );
     await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
     check('Esc 关闭视频预览', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
 
@@ -3534,11 +3665,100 @@ async function main() {
     await sleep(120);
     const audioState = await evaluate(`(() => {
       const audio = document.querySelector('audio.media-audio');
-      return { has: Boolean(audio), controls: audio?.controls === true, src: audio?.getAttribute('src'), name: document.querySelector('.media-name')?.textContent };
+      return {
+        has: Boolean(audio),
+        controls: audio?.controls === true,
+        src: audio?.getAttribute('src'),
+        autoplay: audio?.autoplay === true,
+        paused: audio?.paused === true,
+        name: document.querySelector('.media-name')?.textContent,
+      };
     })()`);
     check('音频用原生控件', audioState.has && audioState.controls && audioState.src === '/tone.wav', JSON.stringify(audioState));
+    check('音频默认暂停不自动播放', audioState.autoplay === false && audioState.paused === true, JSON.stringify(audioState));
+    const audioGeo = await evaluate(`(() => {
+      const card = document.querySelector('.media-audio-card');
+      const stage = document.querySelector('.media-stage');
+      const audio = document.querySelector('audio.media-audio');
+      const c = card.getBoundingClientRect();
+      const s = stage.getBoundingClientRect();
+      const a = audio.getBoundingClientRect();
+      return {
+        dx: Math.abs((c.left + c.right) / 2 - (s.left + s.right) / 2),
+        dy: Math.abs((c.top + c.bottom) / 2 - (s.top + s.bottom) / 2),
+        cardInside: c.left >= s.left - 1 && c.right <= s.right + 1 && c.top >= s.top - 1 && c.bottom <= s.bottom + 1,
+        audioInside: a.left >= c.left - 1 && a.right <= c.right + 1 && a.top >= c.top - 1 && a.bottom <= c.bottom + 1,
+      };
+    })()`);
+    check(
+      '音频卡片居中且控件不溢出',
+      audioGeo.dx <= 1 && audioGeo.dy <= 1 && audioGeo.cardInside && audioGeo.audioInside,
+      JSON.stringify(audioGeo),
+    );
     await evaluate('document.querySelector("[data-media=close]").click()');
     await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000);
+
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await goto('/');
+    await evaluate(`[...document.querySelectorAll('.dir-row[data-media="image"] .nm')].find((a) => a.getAttribute('href') === '/wide.png').click()`);
+    check('窄屏图片预览打开', await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000));
+    await sleep(350);
+    const mobileImage = await evaluate(`(() => {
+      const toolbar = document.querySelector('.media-toolbar');
+      const actions = document.querySelector('.media-actions');
+      const name = document.querySelector('.media-name');
+      const tr = toolbar.getBoundingClientRect();
+      const ar = actions.getBoundingClientRect();
+      const nr = name.getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('.media-btn')].map((button) => button.getBoundingClientRect());
+      const stage = document.querySelector('.media-stage').getBoundingClientRect();
+      const image = document.querySelector('.media-image').getBoundingClientRect();
+      return {
+        toolbarOverflow: toolbar.scrollWidth <= toolbar.clientWidth + 1,
+        actionsInside: ar.left >= tr.left - 1 && ar.right <= tr.right + 1,
+        buttonsInside: buttons.every((r) => r.left >= tr.left - 1 && r.right <= tr.right + 1 && r.top >= tr.top - 1 && r.bottom <= tr.bottom + 1),
+        nameVisible: nr.width > 20 && nr.right <= tr.right + 1,
+        closeVisible: buttons.at(-1).right <= tr.right + 1,
+        buttonMin: buttons.every((r) => r.width >= 32 && r.height >= 32),
+        imageCentered: Math.abs((image.left + image.right) / 2 - (stage.left + stage.right) / 2) <= 1 &&
+          Math.abs((image.top + image.bottom) / 2 - (stage.top + stage.bottom) / 2) <= 1,
+        imageInside: image.left >= stage.left - 1 && image.right <= stage.right + 1 && image.top >= stage.top - 1 && image.bottom <= stage.bottom + 1,
+      };
+    })()`);
+    check(
+      '窄屏媒体工具条与图片不溢出',
+      mobileImage.toolbarOverflow && mobileImage.actionsInside && mobileImage.buttonsInside &&
+        mobileImage.nameVisible && mobileImage.closeVisible && mobileImage.buttonMin &&
+        mobileImage.imageCentered && mobileImage.imageInside,
+      JSON.stringify(mobileImage),
+    );
+    await evaluate('document.querySelector("[data-media=close]").click()');
+    await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000);
+    await evaluate(`[...document.querySelectorAll('.dir-row[data-media="audio"] .nm')][0].click()`);
+    check('窄屏音频预览打开', await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000));
+    await sleep(350);
+    const mobileAudio = await evaluate(`(() => {
+      const card = document.querySelector('.media-audio-card');
+      const audio = document.querySelector('audio.media-audio');
+      const stage = document.querySelector('.media-stage');
+      const c = card.getBoundingClientRect();
+      const a = audio.getBoundingClientRect();
+      const s = stage.getBoundingClientRect();
+      return {
+        centered: Math.abs((c.left + c.right) / 2 - (s.left + s.right) / 2) <= 1 &&
+          Math.abs((c.top + c.bottom) / 2 - (s.top + s.bottom) / 2) <= 1,
+        inside: c.left >= s.left - 1 && c.right <= s.right + 1 && c.top >= s.top - 1 && c.bottom <= s.bottom + 1,
+        audioInside: a.left >= c.left - 1 && a.right <= c.right + 1,
+      };
+    })()`);
+    check(
+      '窄屏音频卡片居中且不溢出',
+      mobileAudio.centered && mobileAudio.inside && mobileAudio.audioInside,
+      JSON.stringify(mobileAudio),
+    );
+    await evaluate('document.querySelector("[data-media=close]").click()');
+    await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000);
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 320, deviceScaleFactor: 1, mobile: false });
 
     const rawMedia = await evaluate(`(async () => {
       const image = await fetch('/wide.png');
