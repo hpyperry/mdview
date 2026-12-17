@@ -1,6 +1,6 @@
 # Material 3 可交互原型测试报告（2026-12-17）
 
-- 关联：主 Issue 待发布（草稿 `docs/prototypes/material/ISSUE_DRAFT.md`）/ F-121
+- 关联：Issue [#132](https://github.com/hpyperry/mdview/issues/132) / F-121
 - 夹具：`tests/fixtures/material-prototype/README.md`（README-only；入口为原型画廊）
 - 类型：browser（原型视觉 + 交互演示）
 

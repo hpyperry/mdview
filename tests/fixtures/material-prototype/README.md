@@ -1,6 +1,6 @@
 # Material 3 设计原型复测文档
 
-- 关联：主 Issue 待发布（草稿见 `docs/prototypes/material/ISSUE_DRAFT.md`）/ F-121
+- 关联：Issue [#132](https://github.com/hpyperry/mdview/issues/132) / F-121
 - 关联测试报告：[`browser-report-2026-12-17-material-prototype.md`](../../../docs/testing/reports/browser-report-2026-12-17-material-prototype.md)
 - 证据：`docs/testing/evidence/2026-12-17/`
 - 夹具类型：README-only（本阶段不修改 Rust 服务与生产页面，不需要 `--root` 夹具）

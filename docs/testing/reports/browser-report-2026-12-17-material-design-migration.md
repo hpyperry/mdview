@@ -1,6 +1,6 @@
 # Material 3 生产迁移测试报告（2026-12-17）
 
-- 关联：主 Issue 待发布（草稿 `docs/prototypes/material/ISSUE_DRAFT.md`）/ F-121
+- 关联：Issue [#132](https://github.com/hpyperry/mdview/issues/132) / F-121
 - 夹具：`tests/fixtures/material-design/README.md`（可直接作为 `--root`）
 - 类型：browser（视觉 + 交互 + 导出）；含 Rust 单测、黑盒与性能/冒烟
 
@@ -92,5 +92,5 @@
 ## 结论
 
 通过。Material 3 生产迁移完成：样式、外观三态、字体与全量图标、ripple/动效、
-导出内嵌字体与离线包均已落地，全部本地套件转绿；可进入评审与 PR 阶段。主 Issue
-仍因本机 `gh` token 失效待补建（草稿 `docs/prototypes/material/ISSUE_DRAFT.md`）。
+导出内嵌字体与离线包均已落地，全部本地套件转绿；可进入评审与 PR 阶段。主 Issue 为
+[#132](https://github.com/hpyperry/mdview/issues/132)（草稿 `docs/prototypes/material/ISSUE_DRAFT.md` 保留为历史）。

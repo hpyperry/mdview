@@ -1,6 +1,6 @@
 # Material 3 生产迁移复测文档
 
-- 关联：主 Issue 待发布（草稿 `docs/prototypes/material/ISSUE_DRAFT.md`）/ F-121
+- 关联：Issue [#132](https://github.com/hpyperry/mdview/issues/132) / F-121
 - 关联测试报告：[`browser-report-2026-12-17-material-design-migration.md`](../../../docs/testing/reports/browser-report-2026-12-17-material-design-migration.md)
 - 原型画廊：[`docs/prototypes/material/`](../../../docs/prototypes/material/README.md) · 原型报告：[`browser-report-2026-12-17-material-prototype.md`](../../../docs/testing/reports/browser-report-2026-12-17-material-prototype.md)
 - 证据：`docs/testing/evidence/2026-12-17/`

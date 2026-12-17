@@ -1,6 +1,6 @@
-# 主 Issue 草稿（因 gh 认证失效暂未发布）
+# Issue #132 草稿（已发布）
 
-> 使用 `docs/agents/issue-tracker.md` 的 `gh issue create` 发布；正文可直接作为 Issue body。
+> 已发布为 [#132](https://github.com/hpyperry/mdview/issues/132)；本文保留为草稿记录。
 
 ## 目标
 
