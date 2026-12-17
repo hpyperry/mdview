@@ -1,6 +1,6 @@
 # 外观预设：风格与明暗分离
 
-- Status: accepted
+- Status: superseded by [0042](0042-material-design-system.md)（2026-12-17 起单一 Material 3 风格，移除 xcode/classic 预设与 data-style）
 - Date: 2026-12-07
 
 现有外观只有主题三态（[F-54](../../reference/features.md)），排版与配色写死在

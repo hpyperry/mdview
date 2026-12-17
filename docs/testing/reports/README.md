@@ -58,3 +58,6 @@
 | 2026-12-16 | 目录表头排序与文件夹时间显示 | [browser-report-2026-12-16-dir-header-sort.md](browser-report-2026-12-16-dir-header-sort.md) | [`../evidence/2026-12-16/`](../evidence/2026-12-16/) | F-118 |
 | 2026-12-16 | 导出 HTML 选择菜单与离线包中文链接修复 | [browser-report-2026-12-16-export-html-menu.md](browser-report-2026-12-16-export-html-menu.md) | [`../evidence/2026-12-16/`](../evidence/2026-12-16/) | F-119 / F-115 |
 | 2026-12-16 | 目录列表文件类型图标 | [browser-report-2026-12-16-file-type-icons.md](browser-report-2026-12-16-file-type-icons.md) | [`../evidence/2026-12-16/`](../evidence/2026-12-16/) | F-120 |
+| 2026-12-17 | Material 3 可交互原型与全量图标目录 | [browser-report-2026-12-17-material-prototype.md](browser-report-2026-12-17-material-prototype.md) | [`../evidence/2026-12-17/`](../evidence/2026-12-17/) | F-121 |
+| 2026-12-17 | Material 3 生产迁移（样式/图标字体/导出内嵌） | [browser-report-2026-12-17-material-design-migration.md](browser-report-2026-12-17-material-design-migration.md) | [`../evidence/2026-12-17/`](../evidence/2026-12-17/) | F-121 |
+| 2026-12-17 | 超大文件轻量源码（取消自动下载） | [test-report-2026-12-17-large-file-lite.md](test-report-2026-12-17-large-file-lite.md) | [`../evidence/2026-12-17/`](../evidence/2026-12-17/) | F-05 / F-122 |

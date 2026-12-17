@@ -4,7 +4,9 @@
 //! assets, renders reachable Markdown documents to offline HTML and copies
 //! reachable HTML documents with their local links rewritten.
 
-use crate::assets::{APP_CSS, HIGHLIGHT_CSS, HIGHLIGHT_JS, MARKDOWN_CSS};
+use crate::assets::{
+    APP_CSS, HIGHLIGHT_CSS, HIGHLIGHT_JS, MARKDOWN_CSS, ROBOTO_ITALIC, ROBOTO_MONO, ROBOTO_NORMAL,
+};
 use crate::encoding;
 use crate::render::render_markdown_with_sourcepos;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -453,6 +455,69 @@ fn rewrite_css_text(text: &str, current_rel: &str, map: &BTreeMap<String, String
     out
 }
 
+fn base64_encode(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = u32::from(chunk[0]);
+        let b1 = if chunk.len() > 1 {
+            u32::from(chunk[1])
+        } else {
+            0
+        };
+        let b2 = if chunk.len() > 2 {
+            u32::from(chunk[2])
+        } else {
+            0
+        };
+        out.push(TABLE[((b0 >> 2) & 63) as usize] as char);
+        out.push(TABLE[(((b0 << 4) | (b1 >> 4)) & 63) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[(((b1 << 2) | (b2 >> 6)) & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(b2 & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+fn strip_font_faces(css: &str) -> String {
+    let mut out = String::with_capacity(css.len());
+    let mut rest = css;
+    while let Some(index) = rest.find("@font-face") {
+        out.push_str(&rest[..index]);
+        let after = &rest[index + "@font-face".len()..];
+        if let Some(end) = after.find('}') {
+            rest = &after[end + 1..];
+        } else {
+            rest = "";
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// 导出离线包时内嵌 Roboto / Roboto Mono 拉丁子集，去除站点字体 URL。
+fn offline_fonts_css() -> String {
+    let face = |family: &str, style: &str, weight: &str, bytes: &[u8]| {
+        format!(
+            "@font-face{{font-family:\"{family}\";font-style:{style};font-weight:{weight};font-display:swap;src:url(\"data:font/woff2;base64,{}\") format(\"woff2\");}}",
+            base64_encode(bytes)
+        )
+    };
+    format!(
+        "{}\n{}\n{}",
+        face("Roboto", "normal", "100 900", ROBOTO_NORMAL),
+        face("Roboto", "italic", "100 900", ROBOTO_ITALIC),
+        face("Roboto Mono", "normal", "100 700", ROBOTO_MONO)
+    )
+}
+
 const OFFLINE_EXTRA_CSS: &str = "\nhtml, body { height: auto; overflow: visible; }\nhtml { background: var(--surface); }\nbody { margin: 0; background: var(--surface); color: var(--fg); }\nbody > .doc-prose { padding: 0 16px 48px; }\n.doc-prose .markdown-body { max-width: min(1200px, calc(100vw - 32px)); margin: 0 auto; padding: 25px 30px 40px; }\nhtml.no-export-js .copy-btn { display: none; }\n@media print { .code-bar, .copy-btn { display: none; } body > .doc-prose { padding: 0; } .doc-prose .markdown-body { max-width: none; padding: 0; } }\n";
 
 const OFFLINE_PAGE_SCRIPT: &str = r#"<script>
@@ -558,7 +623,7 @@ pub fn build_zip(
     root: &Path,
     entry_rel: &str,
     follow_links: bool,
-    style: &str,
+    _style: &str,
     theme: &str,
 ) -> std::io::Result<BuiltPackage> {
     let root_canon = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
@@ -640,18 +705,24 @@ pub fn build_zip(
     }
 
     let mut page_entries: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    let css = format!("{APP_CSS}\n{MARKDOWN_CSS}\n{HIGHLIGHT_CSS}\n{OFFLINE_EXTRA_CSS}");
+    let css = format!(
+        "{}
+{}
+{}
+{}
+{}",
+        offline_fonts_css(),
+        strip_font_faces(APP_CSS),
+        MARKDOWN_CSS,
+        HIGHLIGHT_CSS,
+        OFFLINE_EXTRA_CSS
+    );
     page_entries.insert("_mdview/offline.css".to_string(), css.into_bytes());
     page_entries.insert(
         "_mdview/highlight.min.js".to_string(),
         HIGHLIGHT_JS.to_vec(),
     );
 
-    let normalized_style = if style == "classic" {
-        "classic"
-    } else {
-        "xcode"
-    };
     let normalized_theme = if theme == "dark" { "dark" } else { "light" };
 
     for (rel, kind) in &docs {
@@ -673,7 +744,7 @@ pub fn build_zip(
                     .and_then(|name| name.to_str())
                     .unwrap_or("document");
                 let page = format!(
-                    "<!doctype html><html lang=\"zh-CN\" class=\"no-export-js\" data-style=\"{normalized_style}\" data-theme=\"{normalized_theme}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><link rel=\"stylesheet\" href=\"{prefix}_mdview/offline.css\"><script src=\"{prefix}_mdview/highlight.min.js\"></script></head><body><div class=\"doc-prose\" data-mdview-markdown=\"1\"><article class=\"markdown-body\">{rewritten}</article></div>{OFFLINE_PAGE_SCRIPT}</body></html>"
+                    "<!doctype html><html lang=\"zh-CN\" class=\"no-export-js\" data-theme=\"{normalized_theme}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><link rel=\"stylesheet\" href=\"{prefix}_mdview/offline.css\"><script src=\"{prefix}_mdview/highlight.min.js\"></script></head><body><div class=\"doc-prose\" data-mdview-markdown=\"1\"><article class=\"markdown-body\">{rewritten}</article></div>{OFFLINE_PAGE_SCRIPT}</body></html>"
                 );
                 page_entries.insert(pkg_path, page.into_bytes());
             }
@@ -790,6 +861,25 @@ mod tests {
         assert!(
             index_html.contains("href=\"目录/标.md.html\""),
             "{index_html}"
+        );
+        assert!(!index_html.contains("data-style="), "{index_html}");
+        let mut offline_css = String::new();
+        std::io::Read::read_to_string(
+            &mut archive.by_name("_mdview/offline.css").unwrap(),
+            &mut offline_css,
+        )
+        .unwrap();
+        assert!(offline_css.contains("@font-face"), "{offline_css:.200}");
+        assert!(offline_css.contains("Roboto Mono"), "{offline_css:.200}");
+        assert_eq!(
+            offline_css.matches("data:font/woff2;base64,").count(),
+            3,
+            "offline css should embed three font faces"
+        );
+        assert!(!offline_css.contains("mdview.invalid"), "stale font host");
+        assert!(
+            !offline_css.contains("/_assets/roboto-latin-wght-normal.woff2"),
+            "offline css should not reference server font URL"
         );
     }
 }

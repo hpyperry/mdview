@@ -13,21 +13,22 @@
 | 分支 | `release/v3.0.3` |
 | 平台 | macOS 27.2.1 arm64 |
 | Rust | 1.96（edition 2024，`rust-version = 1.93`） |
-| 产物 | `target/release/mdview`，约 **7.6 MB**（LTO + strip，内嵌 highlight.js、岛屿前端与压缩包解码器） |
+| 产物 | `target/release/mdview`，约 **14 MB**（LTO + strip，内嵌 highlight.js、岛屿前端、Material Symbols Rounded 5.2 MB、Roboto/Roboto Mono 与压缩包解码器） |
 
 ## 自动化结果
 
 | 套件 | 命令 | 结果 |
 |---|---|---|
-| 单元/集成 | `cargo test --lib` | **118 passed** |
+| 单元/集成 | `cargo test --lib` | **121 passed** |
 | Golden | `cargo test --test golden` | **32 cases passed** |
 | 渲染兼容 | `cargo test --test render_compat` | **137 passed** |
 | 静态检查 | `cargo clippy --all-targets -- -D warnings` | **通过** |
 | 格式 | `cargo fmt --all --check` | **通过** |
 | CSS 基线 | `node tests/check-css-baseline.mjs` | **通过**（Chromium 88 黑名单 + 深色色板同步） |
 | Web 类型 | `npm --prefix web run typecheck` | **通过** |
-| 黑盒 HTTP | `bash tests/selftest-rust.sh` | **PASS=329 FAIL=0** |
-| 浏览器验收 | `node tests/browser-probe.mjs` | **PASS=577 FAIL=0** |
+| 黑盒 HTTP | `bash tests/selftest-rust.sh` | **PASS=360 FAIL=0** |
+| 浏览器验收 | `node tests/browser-probe.mjs` | **PASS=603 FAIL=0** |
+| 视觉巡览 | `node tests/visual-walkthrough.mjs` | **34 状态 / 34 通过**（截图画廊在 `evidence/2026-12-17/walkthrough/index.html`） |
 | 源码页性能 | `node tests/perf-source.mjs` | **4 项预算通过** |
 | TTY 信任 | `bash tests/trust-tty.sh` | **PASS=9 FAIL=0** |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | **PASS=7 FAIL=0** |
@@ -59,6 +60,7 @@
 - Markdown：标题/粗体/删除线/任务列表只读 checkbox/裸 HTML/表格 `style` 与四边描边/标题无 id；
 - 源码页：文件名为标题、类型/大小/行数/修改时间标签、行锚点、第 5 行内容、`预览`、下载入口；大于 256 KB 的文件
   全文输出为 24 个分块、服务端保留末行、无 `?text=1` 文本通道；
+- 轻量源码：超过 `--max-preview` 不再强制下载；Markdown 直接显示轻量源码，HTML 正常渲染而源码页轻量，源码页关闭语法高亮、minimap、页内查找和行锚点；显式 `?download=1` 仍为附件；
 - 岛屿清单：文档页 `appearance nav search totop toc linetarget code media`，源码页
   `appearance nav search totop source`，搜索页与 `--no-search` 各自收敛；
 - 导航分层：初始只到三层、第三层目录占位、`dir=` 只返回直接子项、`active` 脊柱
@@ -75,7 +77,7 @@
   （含搜索只覆盖放行类型）；
 - Trust：拦截面、一次性令牌、复用拒绝、raw/download 绕过；
 - CSP：nonce、`form-action 'self'`、`base-uri`、nosniff；
-- 参数：`--no-search`、`--max-preview`（超限下载 + 搜索跳过）、端口占用回退。
+- 参数：`--no-search`、`--max-preview`（超限 Markdown 直接轻量源码、源码页轻量、搜索跳过、不再强制下载；图片/音视频仍预览）、端口占用回退。
 
 ## 渲染一致性
 
@@ -89,7 +91,7 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
 
 ## 浏览器验证
 
-`tests/browser-probe.mjs` 在真实 headless Chrome 里跑 **482 项**断言：
+`tests/browser-probe.mjs` 在真实 headless Chrome 里跑 **603 项**断言：
 
 - 岛屿：文档页按需水合 toc/linetarget/code/media，目录页挂 media 给媒体行弹层；
 - HTML 文件：trusted 根原文顶层、脚本/localStorage/同源 fetch 正常；untrusted 根 302 到第二 origin，module/sessionStorage/Service Worker/同源 fetch/相对 CSS 全部正常，主 origin 无 iframe 外壳；源码页切换、SVG 直开脚本不执行、目录大小/时间列对齐；
@@ -129,14 +131,14 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
   正文可读，服务端不输出高亮 span；大源码仍读得到末行与总行数；
 - 页面请求全部是本机资源，无外部请求。
 
-另用 headless Chrome 截图核对过文档站外壳、最多 1200px 阅读行（16px、1.7 行高）、两套外观预设、vs/vs2015 代码配色、
+另用 headless Chrome 截图核对过文档站外壳、最多 1200px 阅读行（16px、1.7 行高）、Material 3 单一风格与明暗三态、vs/vs2015 代码配色、
 源码页行号、深色/浅色与移动端布局。
 
 ## CI（GitHub Actions）
 
 - 最近一次远程完整绿色：`CI · 41444350375`（2026-11-02，PR #35），8/8 job
   成功；macOS/Ubuntu/Windows 测试、Node 类型检查、4 目标构建全绿。
-- 本地 `run-all.sh` 当前为 310/482。
+- 本地 `run-all.sh` 当前为 360/603。
 - Release 由 annotated tag `v*` 触发 `release.yml`；发布结果以对应 GitHub Release
   为准。
 - 岛屿架构首跑 `39421064321` 暴露两个 CI 问题：Linux Chrome 因新增的
@@ -145,7 +147,7 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
   参数、DevTools 超时 30s，并加 `Cross.toml` 透传预构建路径。
 - 更早的 `39285530389` 曾受 GitHub Actions `degraded_performance` 影响，
   8 个 job 长时间 queued；那是平台事件，不是代码失败。
-- 测试矩阵覆盖：`cargo test`、黑盒 310、TTY 9、浏览器 482、源码页性能 4；
+- 测试矩阵覆盖：`cargo test`、黑盒 360、TTY 9、浏览器 603、源码页性能 4；
   Windows 跳过 pty/浏览器/性能，其余全跑。
 - artifact 冒烟：macOS arm64、Linux x86_64 musl、Windows x86_64 通过；
   Linux arm64 musl 只构建（x86 runner 无法执行 arm64）。

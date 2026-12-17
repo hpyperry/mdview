@@ -9,6 +9,8 @@
 | 目录 | 内容 | 入口 |
 |---|---|---|
 | `architecture/` | 设计方案与 ADR 决策记录 | [overview.md](architecture/overview.md) · [ADRs](architecture/adr/README.md) |
+| `design/` | Material 3 项目梳理与图标/字体接入方案 | [material-design-audit.md](design/material-design-audit.md) · [icon-integration.md](design/icon-integration.md) |
+| `prototypes/material/` | Material 3 可交互 HTML 原型画廊（设计评审用，非生产） | [README.md](prototypes/material/README.md) |
 | `guides/` | 安装/运行/Trust、渲染边界、代码块专项、本地构建卫生 | [install.md](guides/install.md) · [advanced.md](guides/advanced.md) · [code-blocks.md](guides/code-blocks.md) · [build-hygiene.md](guides/build-hygiene.md) |
 | `manual/` | 面向使用者的功能手册与截图 | [README.md](manual/README.md) |
 | `reference/` | 功能矩阵与追踪编号 | [features.md](reference/features.md) |

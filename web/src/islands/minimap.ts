@@ -116,7 +116,7 @@ export function mountMinimap(): void {
   const main = card?.parentElement;
   const sourceWrap = document.querySelector<HTMLElement>('.source-wrap');
   const code = document.querySelector<HTMLElement>('.source .code code, .source-chunk .code code');
-  if (!card || !main || !sourceWrap || !code) return;
+  if (!card || !main || !sourceWrap || sourceWrap.hasAttribute('data-source-lite') || !code) return;
 
   const host = document.createElement('div');
   host.className = 'minimap';
@@ -611,7 +611,7 @@ export function mountMinimap(): void {
     });
     themeObserver.observe(root, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-style', 'data-theme-mode'],
+      attributeFilter: ['data-theme', 'data-theme-mode'],
     });
     const colorObserver = new MutationObserver((mutations) => {
       for (const mutation of mutations) {

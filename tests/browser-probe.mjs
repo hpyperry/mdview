@@ -198,6 +198,24 @@ async function writeFixture(root) {
     (_, i) => `## Long Section ${String(i + 1).padStart(2, '0')}\n\n第 ${i + 1} 节正文。`,
   ).join('\n\n');
   await writeFile(join(root, 'long.md'), `# Long Document\n\n${longSections}\n\n${filler}\n`);
+  await writeFile(
+    join(root, 'large.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 2400 1600"><rect width="2400" height="1600" fill="#0969da"/><rect x="400" y="300" width="1600" height="1000" rx="48" fill="#ddf4ff"/><circle cx="1200" cy="800" r="320" fill="#bd93f9"/></svg>\n',
+  );
+  await writeFile(join(root, 'large-image.md'), '# Large Image\n\n![large](large.svg)\n');
+  await writeFile(
+    join(root, 'table-columns.md'),
+    '# 表格列宽\n\n| 名称 | 状态 | 说明 |\n| --- | --- | --- |\n| alpha | OK | ' + 'https://example.com/' + 'a'.repeat(120) + ' |\n',
+  );
+  await writeFile(
+    join(root, 'export-bottom.md'),
+    '# Bottom Marker\n\n' + Array.from({ length: 60 }, (_, i) => `Bottom paragraph ${i + 1} export check.`).join('\n\n') + '\n\n<div style="height:24px;background:rgb(255,0,0)"></div>\n',
+  );
+  await writeFile(
+    join(root, 'wide-table.md'),
+    '# Wide Table\n\n| 列一 | 列二 | 列三 | 列四 |\n| --- | --- | --- | --- |\n| ' + 'A'.repeat(120) + ' | ' + 'https://example.com/' + 'b'.repeat(120) + ' | 短 | 末尾很长的一段中文内容用来测试打印分页与列宽分配是否会被裁切 |\n',
+  );
+
   await writeFile(join(root, 'sub', 'page.md'), '# Sub\n\n[上级](/) · ![图](img.png)\n');
   await writeFile(
     join(root, 'page.html'),
@@ -378,6 +396,26 @@ async function main() {
   let untrustedErr = '';
   untrustedServer.stderr.on('data', (chunk) => { untrustedErr += chunk.toString(); });
 
+  let litePort = await freePort();
+  while (litePort === port || litePort === untrustedPort || litePort === htmlPort) {
+    litePort = await freePort();
+  }
+  const liteBase = `http://127.0.0.1:${litePort}`;
+  const liteServer = spawn(
+    binary,
+    [
+      '--root', root,
+      '--host', '127.0.0.1',
+      '--port', String(litePort),
+      '--port-tries', '0',
+      '--trust',
+      '--max-preview', '256K',
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'] },
+  );
+  let liteErr = '';
+  liteServer.stderr.on('data', (chunk) => { liteErr += chunk.toString(); });
+
   const { child: chromeChild, wsUrl } = launchChrome(chrome, profile);
   let browser;
   try {
@@ -386,6 +424,9 @@ async function main() {
     }
     if (!(await waitHttp(`${untrustedBase}/`))) {
       throw new Error(`untrusted server did not start: ${untrustedErr}`);
+    }
+    if (!(await waitHttp(`${liteBase}/`))) {
+      throw new Error(`lite server did not start: ${liteErr}`);
     }
     browser = await CDP.connect(await wsUrl);
     const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
@@ -433,9 +474,9 @@ async function main() {
       const root = Array.from(crumbs.querySelectorAll('a')).find((a) => a.getAttribute('href') === '/');
       return Boolean(root) && crumbs.textContent.includes(${JSON.stringify(needle)});
     })()`);
-    const goto = async (path) => {
+    const goto = async (path, origin = base) => {
       requests.length = 0;
-      await page.send('Page.navigate', { url: `${base}${path}` });
+      await page.send('Page.navigate', { url: `${origin}${path}` });
       const deadline = Date.now() + 8000;
       while (Date.now() < deadline) {
         if ((await evaluate('document.readyState')) === 'complete') break;
@@ -575,37 +616,56 @@ async function main() {
     check('文档面包屑完整', await crumbsComplete('.gap-crumb .crumbs', 'page.md'));
     check('顶栏显示文件名', (await evaluate('document.querySelector(".topbar-title h1")?.textContent')) === 'page.md');
     check(
-      '顶栏 logo 在导航左侧并链接首页',
+      '顶栏首页按钮使用 home 图标并链接首页',
       (await evaluate(`(() => {
         const brand = document.querySelector('.topbar .brand');
-        const img = brand?.querySelector('img.brand-mark');
+        const icon = brand?.querySelector('.icon.material-symbols-rounded');
         const nav = document.getElementById('nav-toggle')?.getBoundingClientRect();
         const box = brand?.getBoundingClientRect();
         return Boolean(brand) &&
           brand.getAttribute('href') === '/' &&
-          img?.getAttribute('src')?.includes('/_assets/favicon.svg?__mdview=asset') === true &&
+          brand.getAttribute('aria-label') === '返回首页' &&
+          icon?.dataset.icon === 'home' &&
+          brand.querySelector('img') === null &&
           Boolean(nav && box && box.right <= nav.left);
       })()`)) === true,
     );
+    const topbarIcons = await evaluate(`(() => {
+      const els = ['.topbar .brand', '#nav-toggle', '#search-open', '#appearance-toggle']
+        .map((selector) => document.querySelector(selector));
+      if (els.some((el) => !el)) return { ok: false, reason: 'missing' };
+      const rects = els.map((el) => el.getBoundingClientRect());
+      const icons = els.map((el) => el.querySelector('.icon.material-symbols-rounded')?.getBoundingClientRect());
+      if (icons.some((rect) => !rect)) return { ok: false, reason: 'missing icon' };
+      const center = (rect) => [Math.round((rect.left + rect.right) * 50) / 100, Math.round((rect.top + rect.bottom) * 50) / 100];
+      const sizes = rects.map((rect) => [Math.round(rect.width), Math.round(rect.height)]);
+      const centers = rects.map(center);
+      const iconCenters = icons.map(center);
+      const leftGap = Math.round((rects[1].left - rects[0].right) * 100) / 100;
+      const rightGap = Math.round((rects[3].left - rects[2].right) * 100) / 100;
+      const sameY = centers.every((point) => Math.abs(point[1] - centers[0][1]) < 0.01);
+      const iconCentered = iconCenters.every((point, index) =>
+        Math.abs(point[0] - centers[index][0]) < 0.01 && Math.abs(point[1] - centers[index][1]) < 0.01);
+      return {
+        ok: sizes.every(([w, h]) => w === 32 && h === 32) &&
+          sameY && iconCentered && Math.abs(leftGap - rightGap) < 0.01 && leftGap === 4,
+        sizes, centers, iconCenters, leftGap, rightGap, sameY, iconCentered,
+      };
+    })()`);
     check(
-      'favicon 双链接',
-      (await evaluate(`(() => {
-        const links = [...document.querySelectorAll('link[rel="icon"]')];
-        return links.length === 2 &&
-          links.some((link) => link.type === 'image/svg+xml' && link.href.includes('/_assets/favicon.svg?__mdview=asset')) &&
-          links.some((link) => link.type === 'image/png' && link.href.includes('/_assets/favicon.png?__mdview=asset'));
-      })()`)) === true,
+      '顶栏两侧图标等距且同一水平线',
+      topbarIcons.ok === true,
+      JSON.stringify(topbarIcons),
     );
     check(
-      'favicon 资产可访问',
-      (await evaluate(`Promise.all([
-        fetch('/_assets/favicon.svg?__mdview=asset'),
-        fetch('/_assets/favicon.png?__mdview=asset'),
-      ]).then(([svg, png]) =>
-        svg.ok && png.ok &&
-        svg.headers.get('content-type') === 'image/svg+xml' &&
-        png.headers.get('content-type') === 'image/png'
-      )`)) === true,
+      '不提供品牌标与自定义 favicon',
+      (await evaluate(`(() => {
+        const html = document.documentElement.outerHTML;
+        const links = [...document.querySelectorAll('link[rel="icon"]')];
+        return document.querySelector('img.brand-mark') === null &&
+          !html.includes('favicon.svg') && !html.includes('favicon.png') &&
+          links.length === 1 && links[0].getAttribute('href') === 'data:,';
+      })()`)) === true,
     );
     check(
       '主岛文件信息',
@@ -834,7 +894,62 @@ async function main() {
     await evaluate('document.querySelector("[data-media=fit]").click()');
     await sleep(80);
     check('适应窗口恢复比例', (await evaluate('document.querySelector(".media-scale")?.textContent')) === '100%');
-    await evaluate('document.querySelector("[data-media=close]").click()');
+    const rotatePoint = await evaluate(`(() => {
+      const rect = document.querySelector('[data-media=rotate]').getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rotatePoint.x, y: rotatePoint.y });
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: rotatePoint.x, y: rotatePoint.y, button: 'left', clickCount: 1 });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rotatePoint.x, y: rotatePoint.y, button: 'left', clickCount: 1 });
+    await sleep(120);
+    const beforeSpace = await evaluate(`({
+      focus: document.activeElement?.tagName,
+      transform: document.querySelector('.media-image')?.style.transform || '',
+    })`);
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: ' ', code: 'Space', text: ' ', unmodifiedText: ' ',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: ' ', code: 'Space',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await sleep(120);
+    const afterSpace = await evaluate(`({
+      focus: document.activeElement?.tagName,
+      transform: document.querySelector('.media-image')?.style.transform || '',
+    })`);
+    check(
+      '媒体按钮鼠标点击不抢焦点且空格不重复触发',
+      beforeSpace.focus === 'DIALOG' && afterSpace.focus === 'DIALOG' &&
+        beforeSpace.transform.includes('rotate(90deg)') && afterSpace.transform === beforeSpace.transform,
+      JSON.stringify({ beforeSpace, afterSpace }),
+    );
+    const closeAnim = await evaluate(`(async () => {
+      document.querySelector('[data-media=close]').click();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      const dialog = document.querySelector('dialog.media-viewer');
+      const keys = (node) => (node?.getAnimations?.() || []).flatMap((animation) =>
+        (animation.effect?.getKeyframes?.() || []).flatMap((frame) => Object.keys(frame)));
+      const dialogKeys = keys(dialog);
+      const opacity = dialog ? Number(getComputedStyle(dialog).opacity) : 1;
+      return {
+        open: dialog?.open === true,
+        closing: dialog?.classList.contains('is-closing') === true,
+        opacity,
+        backdrop: dialog ? getComputedStyle(dialog, '::backdrop').animationName : '',
+        dialogKeys,
+        reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      };
+    })()`);
+    check(
+      '关闭动画 dialog 与遮罩同步淡出',
+      closeAnim.reduced ||
+        (closeAnim.open === true && closeAnim.closing &&
+          closeAnim.backdrop === 'media-backdrop-out' &&
+          closeAnim.dialogKeys.includes('opacity') && closeAnim.dialogKeys.includes('transform')),
+      JSON.stringify(closeAnim),
+    );
     check('关闭按钮生效', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
     check('鼠标关闭不留下焦点框', (await evaluate('document.activeElement !== document.querySelector("a.zoom")')) === true);
     await evaluate(`document.querySelector('a.zoom').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))`);
@@ -845,6 +960,41 @@ async function main() {
     })()`);
     check('Esc 取消关闭预览岛', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
     check('键盘关闭把焦点还给图片链接', await waitFor('document.activeElement === document.querySelector("a.zoom")', 2000));
+
+    await goto('/large-image.md');
+    await evaluate(`document.querySelector('a.zoom').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))`);
+    check('大图预览打开', await waitFor('document.querySelector("dialog.media-viewer")?.open === true && document.querySelector(".media-image")?.complete === true && document.querySelector(".media-image")?.naturalWidth > 0', 3000));
+    await sleep(150);
+    const largeImage = await evaluate(`(() => {
+      const img = document.querySelector('.media-image');
+      const stage = document.querySelector('.media-stage');
+      const ir = img.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      return {
+        fitLabel: document.querySelector('.media-scale')?.textContent || '',
+        centerDx: Math.abs((ir.left + ir.width / 2) - (sr.left + sr.width / 2)),
+        centerDy: Math.abs((ir.top + ir.height / 2) - (sr.top + sr.height / 2)),
+        inside: ir.left >= sr.left - 1 && ir.right <= sr.right + 1 && ir.top >= sr.top - 1 && ir.bottom <= sr.bottom + 1,
+      };
+    })()`);
+    check(
+      '大图预览自适应居中',
+      largeImage.centerDx <= 2 && largeImage.centerDy <= 2 && largeImage.inside && largeImage.fitLabel !== '100%',
+      JSON.stringify(largeImage),
+    );
+    await evaluate('document.querySelector("[data-media=close]").click()');
+    await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000);
+
+    await goto('/table-columns.md');
+    const columns = await evaluate(`(() => {
+      const cells = document.querySelectorAll('.markdown-body tbody td');
+      const second = cells[1].getBoundingClientRect();
+      const third = cells[2].getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(cells[1]);
+      return { secondWidth: Math.round(second.width), secondLines: range.getClientRects().length, thirdWidth: Math.round(third.width) };
+    })()`);
+    check('表格短列正常平铺', columns.secondWidth >= 45 && columns.secondLines === 1 && columns.thirdWidth > columns.secondWidth, JSON.stringify(columns));
 
     console.log('== blockquote spacing ==');
     await goto('/quote.md');
@@ -956,7 +1106,7 @@ async function main() {
         const doneObserver = new MutationObserver(() => {
           if (png.classList.contains('is-done')) {
             window.__exportDoneSeen = true;
-            window.__exportDonePath = png.querySelector('svg.icon path')?.getAttribute('d') || '';
+            window.__exportDonePath = png.querySelector('.icon')?.dataset.icon || '';
             window.__exportDoneDisabled = png.disabled;
             window.__exportDoneStatus = document.querySelector('.export-status')?.textContent || '';
           }
@@ -1008,7 +1158,7 @@ async function main() {
     check('导出显示进度条', exported.progressSeen === true, JSON.stringify(exported));
     check('导出完成后收起进度条', exported.progressGone === true, JSON.stringify(exported));
     check('导出 PNG 完成图标', await waitFor('window.__exportDoneSeen === true', 3000));
-    check('导出 PNG 完成图标是勾', (await evaluate('window.__exportDonePath')) === 'M20 6 9 17l-5-5');
+    check('导出 PNG 完成图标是勾', (await evaluate('window.__exportDonePath')) === 'check');
     check('导出完成期间禁用按钮', (await evaluate('window.__exportDoneDisabled')) === true);
     check('导出完成无状态文案', (await evaluate('window.__exportDoneStatus')) === '');
     await sleep(650);
@@ -1052,11 +1202,15 @@ async function main() {
         code: text.includes('class="code-block"'),
         sourcepos: text.includes('data-sourcepos='),
         scrollable: text.includes('height: auto; overflow: visible'),
+        fontFaces: css.includes('@font-face'),
+        embeddedFonts: text.split('data:font/woff2;base64,').length - 1,
+        remoteFont: css.includes('/_assets/'),
       };
     })()`);
     check('导出 HTML 下载文件', htmlExport.ok === true && String(htmlExport.download).endsWith('.html'), JSON.stringify(htmlExport));
     check('导出 HTML 是完整文档', htmlExport.doctype === true && htmlExport.body === true, JSON.stringify(htmlExport));
     check('导出 HTML 内嵌样式', htmlExport.css === true, JSON.stringify(htmlExport));
+    check('导出 HTML 内嵌 Roboto 与 Roboto Mono', htmlExport.fontFaces === true && htmlExport.embeddedFonts === 3 && htmlExport.remoteFont === false, JSON.stringify(htmlExport));
     check('导出 HTML 剪掉外壳样式', htmlExport.cssShell === false, JSON.stringify(htmlExport));
     check('导出 HTML 只留当前主题色板', htmlExport.cssThemeOnly === true, JSON.stringify(htmlExport));
     check('导出 HTML 保留主题变量', htmlExport.cssVars === true, JSON.stringify(htmlExport));
@@ -1095,13 +1249,16 @@ async function main() {
         cssDark: css.includes('[data-theme="dark"]'),
         cssLightOnly: !css.includes('html[data-theme="light"]'),
         cssClassicOnly: !css.includes('html[data-style="classic"]'),
-        bodyDark: css.includes('--surface: #262628') || css.includes('--surface:#262628'),
+        bodyDark: css.includes('--md-sys-color-surface: #282a36') || css.includes('--md-sys-color-surface:#282a36'),
+        embeddedFonts: text.split('data:font/woff2;base64,').length - 1,
+        remoteFont: css.includes('/_assets/'),
       };
     })()`);
     check('深色导出 HTML 跟随主题', darkHtmlExport.ok === true && darkHtmlExport.theme === 'dark', JSON.stringify(darkHtmlExport));
     check('深色导出保留深色色板', darkHtmlExport.cssDark === true && darkHtmlExport.cssLightOnly === true, JSON.stringify(darkHtmlExport));
-    check('深色导出只留当前预设', darkHtmlExport.cssClassicOnly === true, JSON.stringify(darkHtmlExport));
+    check('深色导出不再保留旧风格预设', darkHtmlExport.cssClassicOnly === true, JSON.stringify(darkHtmlExport));
     check('深色导出不再保留浅色色板', darkHtmlExport.bodyDark === true, JSON.stringify(darkHtmlExport));
+    check('深色导出同样内嵌字体', darkHtmlExport.embeddedFonts === 3 && darkHtmlExport.remoteFont === false, JSON.stringify(darkHtmlExport));
     await sleep(650);
     const offlineExport = await evaluate(`(async () => {
       const originalClick = HTMLAnchorElement.prototype.click;
@@ -1133,21 +1290,21 @@ async function main() {
       const link = [...document.querySelectorAll('.island-actions a.action')].find((a) => a.href.includes('?download=1'));
       link.addEventListener('click', (event) => event.preventDefault(), { once: true });
       link.click();
-      const path = link.querySelector('svg.icon path')?.getAttribute('d');
+      const icon = link.querySelector('.icon')?.dataset.icon;
       const aria = link.getAttribute('aria-disabled');
       const pointerEvents = getComputedStyle(link).pointerEvents;
       let secondPrevented = null;
       const guard = (event) => { secondPrevented = event.defaultPrevented; link.removeEventListener('click', guard); };
       link.addEventListener('click', guard);
       link.click();
-      return { path, aria, pointerEvents, secondPrevented, done: link.classList.contains('is-done') };
+      return { icon, aria, pointerEvents, secondPrevented, done: link.classList.contains('is-done') };
     })()`);
-    check('下载完成图标是勾', downloadDone.path === 'M20 6 9 17l-5-5', JSON.stringify(downloadDone));
+    check('下载完成图标是勾', downloadDone.icon === 'check', JSON.stringify(downloadDone));
     check('下载完成期间禁用点击', downloadDone.done === true && downloadDone.aria === 'true' && downloadDone.pointerEvents === 'none' && downloadDone.secondPrevented === true, JSON.stringify(downloadDone));
     await sleep(650);
     check(
       '下载图标恢复',
-      (await evaluate('(() => { const link = [...document.querySelectorAll(".island-actions a.action")].find((a) => a.href.includes("?download=1")); return link?.classList.contains("is-done") === false && link?.getAttribute("aria-disabled") === null && link?.querySelector("svg.icon path")?.getAttribute("d") === "M12 3v12"; })()')) === true,
+      (await evaluate('(() => { const link = [...document.querySelectorAll(".island-actions a.action")].find((a) => a.href.includes("?download=1")); return link?.classList.contains("is-done") === false && link?.getAttribute("aria-disabled") === null && link?.querySelector(".icon")?.dataset.icon === "download"; })()')) === true,
     );
 
     await page.send('Emulation.setEmulatedMedia', { media: 'print' });
@@ -1163,6 +1320,63 @@ async function main() {
     check('打印隐藏顶栏与页头', printState.topbar === 'none' && printState.head === 'none', JSON.stringify(printState));
     check('打印强制浅色', printState.background === 'rgb(255, 255, 255)', JSON.stringify(printState));
     check('打印正文不限宽', printState.maxWidth === 'none', JSON.stringify(printState));
+    await goto('/wide-table.md');
+    await page.send('Emulation.setEmulatedMedia', { media: 'print' });
+    const printTable = await evaluate(`(() => {
+      const wrap = document.querySelector('.markdown-body .table-scroll');
+      const table = wrap?.querySelector('table');
+      const body = document.querySelector('.markdown-body');
+      if (!wrap || !table || !body) return null;
+      const tr = table.getBoundingClientRect();
+      const br = body.getBoundingClientRect();
+      const cells = [...table.querySelectorAll('th, td')];
+      const lastRight = Math.max(...cells.map((cell) => cell.getBoundingClientRect().right));
+      return {
+        display: getComputedStyle(table).display,
+        overflow: getComputedStyle(wrap).overflowX,
+        layout: getComputedStyle(table).tableLayout,
+        insideBody: tr.width <= br.width + 1 && lastRight <= br.right + 1,
+        noOverflow: document.documentElement.scrollWidth <= innerWidth + 1,
+      };
+    })()`);
+    await page.send('Emulation.setEmulatedMedia', { media: '' });
+    check(
+      '打印宽表格不裁切',
+      printTable !== null && printTable.display === 'table' && printTable.overflow === 'visible' && printTable.layout === 'fixed' && printTable.insideBody && printTable.noOverflow,
+      JSON.stringify(printTable),
+    );
+
+    await goto('/export-bottom.md');
+    const bottomExport = await evaluate(`(async () => {
+      const originalCreate = URL.createObjectURL;
+      const originalClick = HTMLAnchorElement.prototype.click;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () {};
+      try {
+        document.getElementById('export-png').click();
+        const deadline = Date.now() + 15000;
+        while (!blob && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
+      } finally {
+        URL.createObjectURL = originalCreate;
+        HTMLAnchorElement.prototype.click = originalClick;
+      }
+      if (!blob) return { ok: false };
+      const bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext('2d');
+      context.drawImage(bitmap, 0, 0);
+      const start = Math.max(0, bitmap.height - 160);
+      const data = context.getImageData(0, start, bitmap.width, bitmap.height - start).data;
+      let red = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 200 && data[i + 1] < 80 && data[i + 2] < 80) red += 1;
+      }
+      return { ok: true, width: bitmap.width, height: bitmap.height, red };
+    })()`);
+    check('导出图片底部不裁切', bottomExport.ok === true && bottomExport.red > 100, JSON.stringify(bottomExport));
 
     console.log('== export image inline ==');
     await goto('/image-export.md');
@@ -1708,6 +1922,7 @@ async function main() {
     console.log('== appearance ==');
     await evaluate('document.getElementById("appearance-toggle").click()');
     check('外观浮层打开', await waitFor('!document.getElementById("appearance-pop").hidden && document.getElementById("appearance-toggle").getAttribute("aria-expanded") === "true"', 1000));
+    check('仅保留 Material 3 风格', (await evaluate('document.querySelectorAll("[data-style-opt]").length')) === 0 && (await evaluate('document.querySelector("#appearance-pop .appearance-opt[disabled]")?.textContent.includes("Material 3")')) === true);
     await evaluate('document.querySelector("[data-theme-opt=light]").click()');
     check('明暗切到浅色', (await evaluate('document.documentElement.dataset.themeMode')) === 'light');
     check('明暗状态反馈', await waitFor('document.getElementById("appearance-status")?.classList.contains("is-visible") && document.getElementById("appearance-status").textContent === "主题：浅色"', 1000));
@@ -1716,30 +1931,37 @@ async function main() {
     await evaluate('document.querySelector("[data-theme-opt=system]").click()');
     check('明暗回到系统', (await evaluate('document.documentElement.dataset.themeMode')) === 'system');
     check('明暗选中态互斥', (await evaluate('document.querySelectorAll("[data-theme-opt][aria-checked=\\"true\\"]").length')) === 1);
-    await evaluate('document.querySelector("[data-style-opt=classic]").click()');
-    check('风格切到经典', (await evaluate('document.documentElement.dataset.style')) === 'classic');
-    check('风格选中态互斥', (await evaluate('document.querySelectorAll("[data-style-opt][aria-checked=\\"true\\"]").length')) === 1);
-    check('风格状态反馈', await waitFor('document.getElementById("appearance-status").textContent === "风格：经典"', 1000));
-    const classicPalette = await evaluate(`(() => {
+    const materialPalette = await evaluate(`(() => {
       const root = getComputedStyle(document.documentElement);
-      return { bg: root.getPropertyValue('--bg').trim(), accent: root.getPropertyValue('--accent').trim() };
+      return {
+        bg: root.getPropertyValue('--bg').trim(),
+        surface: root.getPropertyValue('--surface').trim(),
+        accent: root.getPropertyValue('--accent').trim(),
+        style: document.documentElement.dataset.style || '',
+      };
     })()`);
-    check('经典预设改色板', classicPalette.bg === '#f6f8fa' && classicPalette.accent === '#0969da', JSON.stringify(classicPalette));
-    await evaluate('document.querySelector("[data-style-opt=xcode]").click()');
-    check('风格切回 Xcode', (await evaluate('document.documentElement.dataset.style')) === 'xcode');
-    const xcodePalette = await evaluate(`(() => {
+    check('Material 3 GitHub 浅色色板', materialPalette.bg === '#f6f8fa' && materialPalette.surface === '#ffffff' && materialPalette.accent === '#0969da' && materialPalette.style === '', JSON.stringify(materialPalette));
+    const draculaPalette = await evaluate(`(() => {
+      document.documentElement.dataset.theme = 'dark';
       const root = getComputedStyle(document.documentElement);
-      return { bg: root.getPropertyValue('--bg').trim(), accent: root.getPropertyValue('--accent').trim() };
+      const result = {
+        bg: root.getPropertyValue('--bg').trim(),
+        surface: root.getPropertyValue('--surface').trim(),
+        accent: root.getPropertyValue('--accent').trim(),
+        container: root.getPropertyValue('--md-sys-color-surface-container-highest').trim(),
+      };
+      delete document.documentElement.dataset.theme;
+      return result;
     })()`);
-    check('Xcode 预设改色板', xcodePalette.bg === '#f5f5f7' && xcodePalette.accent === '#007aff', JSON.stringify(xcodePalette));
+    check('Material 3 Dracula 深色色板', draculaPalette.bg === '#282a36' && draculaPalette.surface === '#282a36' && draculaPalette.accent === '#bd93f9' && draculaPalette.container === '#44475a', JSON.stringify(draculaPalette));
     const resilientPrefs = await evaluate(`(() => {
       const original = Storage.prototype.setItem;
       Storage.prototype.setItem = () => { throw new Error('blocked'); };
       const out = [];
-      document.querySelector('[data-style-opt=classic]').click();
-      out.push(document.documentElement.dataset.style);
-      document.querySelector('[data-style-opt=xcode]').click();
-      out.push(document.documentElement.dataset.style);
+      document.querySelector('[data-theme-opt=dark]').click();
+      out.push(document.documentElement.dataset.themeMode);
+      document.querySelector('[data-theme-opt=light]').click();
+      out.push(document.documentElement.dataset.themeMode);
       document.querySelector('[data-theme-opt=dark]').click();
       out.push(document.documentElement.dataset.themeMode);
       document.querySelector('[data-theme-opt=system]').click();
@@ -1747,42 +1969,42 @@ async function main() {
       Storage.prototype.setItem = original;
       return out;
     })()`);
-    check('写入失败偏好仍切换', JSON.stringify(resilientPrefs) === JSON.stringify(['classic', 'xcode', 'dark', 'system']), JSON.stringify(resilientPrefs));
+    check('写入失败偏好仍切换', JSON.stringify(resilientPrefs) === JSON.stringify(['dark', 'light', 'dark', 'system']), JSON.stringify(resilientPrefs));
     await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
     check('Esc 关闭外观浮层', (await evaluate('document.getElementById("appearance-pop").hidden')) === true);
     await evaluate('document.getElementById("appearance-toggle").click()');
     await evaluate('document.body.click()');
     check('点击外部关闭外观浮层', (await evaluate('document.getElementById("appearance-pop").hidden')) === true);
-    check('外观按钮说明当前状态', /Xcode/.test(await evaluate('document.getElementById("appearance-toggle").getAttribute("aria-label")')));
+    check('外观按钮说明当前状态', /Material 3/.test(await evaluate('document.getElementById("appearance-toggle").getAttribute("aria-label")')));
     const beforeNavWidth = await evaluate('document.querySelector(".doc-card").getBoundingClientRect().width');
     await evaluate('document.getElementById("nav-toggle").click()');
     check('导航打开', await waitFor('document.documentElement.dataset.navOpen === "1" && getComputedStyle(document.getElementById("nav-panel")).display !== "none"', 2000));
     check('导航不挤压正文', Math.abs((await evaluate('document.querySelector(".doc-card").getBoundingClientRect().width')) - beforeNavWidth) < 1);
     const lightChevron = await evaluate(`(() => {
-      const svg = document.querySelector('#nav-panel .nav-chevron');
-      const style = getComputedStyle(svg);
-      return { classes: svg.getAttribute('class'), fill: style.fill, stroke: style.stroke, color: style.color };
+      const icon = document.querySelector('#nav-panel .nav-chevron');
+      const style = getComputedStyle(icon);
+      return { classes: icon.getAttribute('class'), icon: icon.dataset.icon, family: style.fontFamily, color: style.color };
     })()`);
     check(
-      '导航三角保留 icon 基类',
-      lightChevron.classes?.split(/\s+/).includes('icon') && lightChevron.fill === 'none' && lightChevron.stroke !== 'none',
+      '导航三角使用 Material Symbols',
+      lightChevron.classes?.split(/\s+/).includes('icon') && lightChevron.icon === 'chevron_right' && /Material Symbols Rounded/.test(lightChevron.family),
       JSON.stringify(lightChevron),
     );
     await evaluate('document.documentElement.dataset.theme = "dark"');
     await sleep(50);
     const darkChevron = await evaluate(`(() => {
-      const svg = document.querySelector('#nav-panel .nav-chevron');
-      const style = getComputedStyle(svg);
+      const icon = document.querySelector('#nav-panel .nav-chevron');
+      const style = getComputedStyle(icon);
       const probe = document.createElement('span');
       probe.style.color = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
       document.body.appendChild(probe);
       const muted = getComputedStyle(probe).color;
       probe.remove();
-      return { fill: style.fill, stroke: style.stroke, color: style.color, muted };
+      return { color: style.color, muted, family: style.fontFamily };
     })()`);
     check(
-      '深色导航三角不是黑块',
-      darkChevron.fill === 'none' && darkChevron.stroke !== 'none' && darkChevron.color === darkChevron.muted,
+      '深色导航三角颜色跟随主题',
+      /Material Symbols Rounded/.test(darkChevron.family) && darkChevron.color === darkChevron.muted,
       JSON.stringify(darkChevron),
     );
     await evaluate('delete document.documentElement.dataset.theme');
@@ -1796,7 +2018,7 @@ async function main() {
     check(
       '渐进搜索结果不重复',
       (await evaluate(`(() => {
-        const paths = [...document.querySelectorAll('.result-group .result-head .path span')].map((node) => node.textContent);
+        const paths = [...document.querySelectorAll('.result-group .result-head .path > span:not(.icon)')].map((node) => node.textContent);
         return new Set(paths).size === 45;
       })()`)) === true,
     );
@@ -1885,24 +2107,55 @@ async function main() {
       JSON.stringify(narrowProse),
     );
     const wideTable = await evaluate(`(() => {
+      const wrap = document.createElement('div');
+      wrap.className = 'table-scroll';
       const table = document.createElement('table');
-      const long = 'x'.repeat(160);
-      table.innerHTML = '<tbody><tr><td>' + long + '</td><td>' + long + '</td></tr></tbody>';
-      document.querySelector('.doc-prose .markdown-body').appendChild(table);
-      const style = getComputedStyle(table);
+      const long = 'x'.repeat(60);
+      table.innerHTML = '<tbody><tr>' + Array.from({ length: 10 }, () => '<td>' + long + '</td>').join('') + '</tr></tbody>';
+      wrap.appendChild(table);
+      document.querySelector('.doc-prose .markdown-body').appendChild(wrap);
+      const style = getComputedStyle(wrap);
       const result = {
         overflowX: style.overflowX,
-        display: style.display,
-        scrollable: table.scrollWidth > table.clientWidth,
-        exceeds: table.scrollWidth > 340,
+        display: getComputedStyle(table).display,
+        scrollable: wrap.scrollWidth > wrap.clientWidth + 1,
+        exceeds: wrap.scrollWidth > 340,
       };
-      table.remove();
+      wrap.remove();
       return result;
     })()`);
     check(
       '390 宽表格横向滚动',
-      wideTable.overflowX === 'auto' && wideTable.display === 'block' && wideTable.scrollable && wideTable.exceeds,
+      wideTable.overflowX === 'auto' && wideTable.display === 'table' && wideTable.scrollable && wideTable.exceeds,
       JSON.stringify(wideTable),
+    );
+    const tableColumns = await evaluate(`(() => {
+      const wrap = document.createElement('div');
+      wrap.className = 'table-scroll';
+      const table = document.createElement('table');
+      table.innerHTML = '<thead><tr><th>名称</th><th>状态</th><th>说明</th></tr></thead><tbody><tr><td>alpha</td><td>正常</td><td>' + 'https://example.com/' + 'a'.repeat(120) + '</td></tr></tbody>';
+      wrap.appendChild(table);
+      document.querySelector('.doc-prose .markdown-body').appendChild(wrap);
+      const cells = table.querySelectorAll('tbody td');
+      const second = cells[1].getBoundingClientRect();
+      const third = cells[2].getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(cells[1]);
+      const secondLines = range.getClientRects().length;
+      const body = document.querySelector('.doc-prose .markdown-body').getBoundingClientRect();
+      const result = {
+        secondWidth: Math.round(second.width),
+        secondLines,
+        thirdWidth: Math.round(third.width),
+        inside: Math.round(third.right) <= Math.round(body.right) + 1,
+      };
+      wrap.remove();
+      return result;
+    })()`);
+    check(
+      '表格短列不被压成竖排',
+      tableColumns.secondWidth >= 45 && tableColumns.secondLines === 1 && tableColumns.thirdWidth > tableColumns.secondWidth && tableColumns.inside,
+      JSON.stringify(tableColumns),
     );
 
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -1951,6 +2204,26 @@ async function main() {
       Math.abs(dirShell.cardLeft - dirShell.barLeft) <= 1 && Math.abs(dirShell.cardRight - dirShell.barRight) <= 1 && Math.abs(dirShell.cardWidth - dirShell.barWidth) <= 2,
       JSON.stringify(dirShell),
     );
+    const rootGap = await evaluate(`(() => {
+      const bar = document.querySelector('.topbar').getBoundingClientRect();
+      const card = document.querySelector('.content-card').getBoundingClientRect();
+      const gap = document.querySelector('.gap-crumb')?.getBoundingClientRect();
+      return { distance: Math.round(card.top - bar.bottom), gapHeight: gap ? Math.round(gap.height) : 0 };
+    })()`);
+    await goto('/sub/');
+    await waitFor('document.querySelector(".card-scrollbar") !== null', 3000);
+    const subGap = await evaluate(`(() => {
+      const bar = document.querySelector('.topbar').getBoundingClientRect();
+      const card = document.querySelector('.content-card').getBoundingClientRect();
+      const gap = document.querySelector('.gap-crumb')?.getBoundingClientRect();
+      return { distance: Math.round(card.top - bar.bottom), gapHeight: gap ? Math.round(gap.height) : 0 };
+    })()`);
+    check(
+      '根目录与子目录主岛顶部间距一致',
+      rootGap.distance === subGap.distance && rootGap.gapHeight === subGap.gapHeight && rootGap.distance === 38,
+      JSON.stringify({ rootGap, subGap }),
+    );
+    await goto('/page.md');
     await goto('/page.md');
     check('1440 常驻目录岛', await waitFor('document.body?.dataset.hasToc === "1" && getComputedStyle(document.getElementById("toc-island")).display === "flex"', 3000));
     const docShell = await evaluate(`(() => {
@@ -2084,6 +2357,10 @@ async function main() {
       'TOC 悬停标题横向可读',
       (await evaluate('(() => { const t = document.querySelector(".toc-tip"); if (!t) return false; const r = t.getBoundingClientRect(); return r.width > r.height; })()')) === true,
     );
+    check(
+      'TOC 悬停标题在视口内',
+      (await evaluate('(() => { const t = document.querySelector(".toc-tip"); if (!t) return false; const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })()')) === true,
+    );
     await evaluate('document.querySelector(".toc-tick.is-h1").dispatchEvent(new PointerEvent("pointerleave", { bubbles: false }))');
     check('TOC 移出隐藏标题', await waitFor('document.querySelector(".toc-tip") === null', 2000));
     check('TOC 悬停细轨不展开面板', (await evaluate('document.querySelector(".toc-pop") === null')) === true);
@@ -2096,10 +2373,25 @@ async function main() {
     check('TOC 固定可关闭', await waitFor('document.querySelector(".toc-pop") === null', 2000));
     await evaluate('document.getElementById("toc-rail").querySelector(".toc-rail-btn").click()');
     check('TOC 面板可展开', await waitFor('document.querySelectorAll(".toc-pop .toc-link").length === 7', 2000));
+    const tocPopGeometry = await evaluate(`(() => {
+      const pop = document.querySelector('.toc-pop');
+      const link = pop?.querySelector('.toc-link');
+      if (!pop || !link) return null;
+      const pr = pop.getBoundingClientRect();
+      const lr = link.getBoundingClientRect();
+      const hit = document.elementFromPoint(lr.left + lr.width / 2, lr.top + lr.height / 2);
+      return {
+        inViewport: pr.left >= 0 && pr.right <= innerWidth && pr.top >= 0 && pr.bottom <= innerHeight,
+        hitInside: Boolean(hit && link.contains(hit)),
+        left: Math.round(pr.left),
+        right: Math.round(pr.right),
+      };
+    })()`);
+    check('TOC 面板在视口内且可点击', tocPopGeometry?.inViewport === true && tocPopGeometry?.hitInside === true, JSON.stringify(tocPopGeometry));
     check('TOC 面板无标题噪声', (await evaluate('document.querySelector(".toc-pop-head")?.textContent.trim() === ""')) === true);
     check(
-      'TOC 面板当前项无整行底色',
-      (await evaluate('getComputedStyle(document.querySelector(".toc-pop .toc-link.active")).backgroundColor')) === 'rgba(0, 0, 0, 0)',
+      'TOC 面板当前项使用选中底色',
+      (await evaluate('getComputedStyle(document.querySelector(".toc-pop .toc-link.active")).backgroundColor')) === 'rgb(221, 244, 255)',
     );
     await evaluate('document.querySelectorAll(".toc-pop .toc-link")[3].focus()');
     check(
@@ -2186,8 +2478,8 @@ async function main() {
       (await evaluate('!document.querySelector("#toc-island .toc-island-head") && !document.querySelector("#toc-island .toc-island-count")')) === true,
     );
     check(
-      '1600 当前项无整行底色',
-      (await evaluate('getComputedStyle(document.querySelector("#toc-island .toc-link.active")).backgroundColor')) === 'rgba(0, 0, 0, 0)',
+      '1600 当前项使用选中底色',
+      (await evaluate('getComputedStyle(document.querySelector("#toc-island .toc-link.active")).backgroundColor')) === 'rgb(221, 244, 255)',
     );
     await scrollContentToBottom();
     await evaluate('document.querySelector("#toc-island .toc-link").click()');
@@ -2383,9 +2675,12 @@ async function main() {
         lines: code ? code.textContent.replace(/\\n$/, '').split('\\n').length : 0,
         gutterLineHeight: gutter ? getComputedStyle(gutter).lineHeight : '',
         codeLineHeight: code ? getComputedStyle(code).lineHeight : '',
+        gutterFont: gutter ? getComputedStyle(gutter).fontFamily : '',
+        codeFont: code ? getComputedStyle(code).fontFamily : '',
       };
     })()`);
     check('行号行高与代码一致', smallSource.gutterLineHeight === smallSource.codeLineHeight, JSON.stringify(smallSource));
+    check('小源码行号与代码同用 Roboto Mono', smallSource.gutterFont.includes('Roboto Mono') && smallSource.gutterFont === smallSource.codeFont, JSON.stringify(smallSource));
     check('末行也有行号', smallSource.lines > 0 && String(smallSource.lines) === smallSource.last, JSON.stringify(smallSource));
     await goto('/page.md?raw=1');
     const mdSource = await evaluate(`(() => {
@@ -2604,10 +2899,12 @@ async function main() {
         fontSize: style.fontSize,
         border: style.borderRightWidth,
         position: style.position,
+        fontFamily: style.fontFamily,
       };
     })()`);
     check('源码页主岛无阴影', sourceCard.shadow === 'none', JSON.stringify(sourceCard));
     check('行号 12px 且无分隔线', sourceCard.fontSize === '12px' && sourceCard.border === '0px', JSON.stringify(sourceCard));
+    check('大源码行号使用 Roboto Mono', sourceCard.fontFamily.includes('Roboto Mono'), JSON.stringify(sourceCard));
     check('行号列横向吸顶', sourceCard.position === 'sticky', JSON.stringify(sourceCard));
     check('源码页只挂 source 岛', await waitFor('window.__mdviewIslands?.mounted.includes("source") && !window.__mdviewIslands.mounted.includes("toc")', 3000));
     check('源码末行在页面内', (await evaluate('document.querySelector(".source-chunked")?.textContent.includes("line 15000")')) === true);
@@ -2661,6 +2958,59 @@ async function main() {
       await waitFor('document.querySelector(".source .code code.hljs") !== null', 4000),
     );
     check('大单块源码请求 Worker', requests.some((url) => url.includes('/_assets/hlworker.js')));
+    await goto('/big.txt', liteBase);
+    await waitFor('window.__mdviewIslands?.mounted.includes("scrollbar")', 3000);
+    const liteSource = await evaluate(`(() => {
+      const wrap = document.querySelector('.source-wrap');
+      const mounted = window.__mdviewIslands?.mounted || [];
+      return {
+        lite: wrap?.getAttribute('data-source-lite'),
+        bodyLite: document.body.dataset.sourceLite,
+        highlightReq: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/_assets/highlight.')),
+        sourceMounted: mounted.includes('source'),
+        minimapMounted: mounted.includes('minimap'),
+        minimap: Boolean(document.querySelector('.minimap')),
+        findOpen: Boolean(document.getElementById('find-open')),
+        findPanel: Boolean(document.getElementById('find-panel')),
+        anchors: document.querySelectorAll('.gutter a, #L1').length,
+        notice: document.querySelector('.source-lite-notice')?.textContent || '',
+      };
+    })()`);
+    check(
+      '轻量源码已关闭高亮/minimap/查找/行锚点',
+      liteSource.lite === '1' && liteSource.bodyLite === '1' &&
+        liteSource.highlightReq === false && liteSource.sourceMounted === false &&
+        liteSource.minimapMounted === false && liteSource.minimap === false &&
+        liteSource.findOpen === false && liteSource.findPanel === false &&
+        liteSource.anchors === 0 && liteSource.notice.includes('轻量源码模式'),
+      JSON.stringify(liteSource),
+    );
+    const liteRail = await evaluate(`(() => {
+      const rail = document.querySelector('.card-scrollbar');
+      const card = document.querySelector('.content-card');
+      const head = document.querySelector('.island-head');
+      if (!rail || !card || !head) return null;
+      const r = rail.getBoundingClientRect();
+      return {
+        native: getComputedStyle(card).scrollbarWidth,
+        top: Math.round(r.top),
+        bottom: Math.round(r.bottom),
+        headBottom: Math.round(head.getBoundingClientRect().bottom),
+        cardBottom: Math.round(card.getBoundingClientRect().bottom),
+        opacity: getComputedStyle(rail).opacity,
+      };
+    })()`);
+    check(
+      '轻量源码滚动条在正文区内',
+      liteRail !== null && liteRail.native === 'none' && liteRail.top >= liteRail.headBottom - 1 &&
+        liteRail.bottom <= liteRail.cardBottom - 6 && liteRail.opacity === '0',
+      JSON.stringify(liteRail),
+    );
+    await evaluate('document.querySelector(".content-card").scrollTop = 400');
+    check(
+      '轻量源码滚动条滚动时显示',
+      await waitFor('getComputedStyle(document.querySelector(".card-scrollbar")).opacity === "1"', 2000),
+    );
     await goto('/huge-code.md');
     check('超大代码块标记未高亮', await waitFor('document.querySelector(".code-block .lang")?.textContent.includes("高亮已关闭")', 3000));
     check('超大代码块不着色', (await evaluate('document.querySelectorAll(".code-block code.hljs").length')) === 0);
@@ -2829,12 +3179,15 @@ async function main() {
     await goto('/icon-test/');
     const iconRows = await evaluate(`(() => [...document.querySelectorAll('.dir-row[data-file]')].map((row) => {
       const svg = row.querySelector('.file-icon svg');
+      const fontIcon = row.querySelector('.file-icon .icon.material-symbols-rounded');
+      const mark = svg || fontIcon;
       const painted = svg?.querySelector('[fill]:not([fill="none"])');
       return {
         file: row.dataset.file,
-        cls: svg?.getAttribute('class') || '',
-        fill: painted ? getComputedStyle(painted).fill : '',
-        box: Math.round(svg?.getBoundingClientRect().width || 0),
+        cls: mark?.getAttribute('class') || '',
+        icon: fontIcon?.dataset.icon || '',
+        fill: painted ? getComputedStyle(painted).fill : (fontIcon ? 'font' : ''),
+        box: Math.round(mark?.getBoundingClientRect().width || 0),
         external: Boolean(svg?.querySelector('image, script')),
         source: Boolean(row.querySelector('a[href*="?raw=1"]')),
         media: row.dataset.media || '',
@@ -2892,7 +3245,7 @@ async function main() {
     check('类型图标内联无外链且保留填充色', iconRows.filter((row) => expectedIcons[row.file]).every((row) => !row.external && row.fill !== '' && row.fill !== 'none' && row.fill !== 'rgba(0, 0, 0, 0)'), JSON.stringify(iconRows.filter((row) => row.fill === '' || row.fill === 'none')));
     check('未知与无后缀回退通用图标', ['unknown.xyz', 'README'].every((file) => {
       const row = byFile[file];
-      return row && row.cls.includes('icon') && !row.cls.includes('file-type-icon') && row.box === 16;
+      return row && row.cls.split(/\s+/).includes('icon') && row.icon === 'draft' && !row.cls.includes('file-type-icon') && row.box === 16;
     }), JSON.stringify([byFile['unknown.xyz'], byFile['README']]));
     check('类型图标保留目录行行为', byFile['page.html']?.source === true && byFile['photo.png']?.media === 'image' && byFile['clip.mp4']?.media === 'video' && byFile['song.mp3']?.media === 'audio');
     const folderIcon = await evaluate(`(() => {
@@ -2908,13 +3261,10 @@ async function main() {
       const path = row.querySelector('[fill]:not([fill="none"])');
       const box = row.querySelector('.file-icon');
       const result = { fill: getComputedStyle(path).fill, bg: getComputedStyle(box).backgroundColor };
-      document.documentElement.dataset.style = 'classic';
-      result.classicFill = getComputedStyle(path).fill;
-      delete document.documentElement.dataset.style;
       delete document.documentElement.dataset.theme;
       return result;
     })()`);
-    check('深色与经典预设保留图标填充色', darkIcon.fill !== 'none' && darkIcon.fill !== 'rgba(0, 0, 0, 0)' && darkIcon.fill !== darkIcon.bg && darkIcon.classicFill === darkIcon.fill, JSON.stringify(darkIcon));
+    check('深色主题保留彩色类型图标填充色', darkIcon.fill !== 'none' && darkIcon.fill !== 'rgba(0, 0, 0, 0)' && darkIcon.fill !== darkIcon.bg, JSON.stringify(darkIcon));
 
     console.log('== directory header and sorting ==');
     await goto('/sort-test/');
@@ -3279,10 +3629,109 @@ async function main() {
     await sleep(120);
     const videoState = await evaluate(`(() => {
       const video = document.querySelector('video.media-video');
-      return { has: Boolean(video), controls: video?.controls === true, src: video?.getAttribute('src'), buttons: [...document.querySelectorAll('.media-btn')].map((b) => b.getAttribute('aria-label')).join(',') };
+      return {
+        has: Boolean(video),
+        controls: video?.controls === true,
+        src: video?.getAttribute('src'),
+        autoplay: video?.autoplay === true,
+        paused: video?.paused === true,
+        buttons: [...document.querySelectorAll('.media-btn')].map((b) => b.getAttribute('aria-label')).join(','),
+      };
     })()`);
     check('视频用原生控件', videoState.has && videoState.controls && videoState.src === '/clip.mp4', JSON.stringify(videoState));
+    check('视频默认暂停不自动播放', videoState.autoplay === false && videoState.paused === true, JSON.stringify(videoState));
     check('视频隐藏图片工具', videoState.buttons === '网页全屏,全屏,关闭', JSON.stringify(videoState));
+    const mediaFocus = await evaluate(`(() => {
+      const dialog = document.querySelector('dialog.media-viewer');
+      const video = document.querySelector('video.media-video');
+      return {
+        active: document.activeElement?.tagName,
+        dialogOutline: dialog ? getComputedStyle(dialog).outlineStyle : '',
+        videoOutline: video ? getComputedStyle(video).outlineStyle : '',
+      };
+    })()`);
+    check(
+      '预览岛与视频打开无蓝色描边',
+      mediaFocus.active === 'DIALOG' && mediaFocus.dialogOutline === 'none' && mediaFocus.videoOutline === 'none',
+      JSON.stringify(mediaFocus),
+    );
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: ' ', code: 'Space', text: ' ', unmodifiedText: ' ',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: ' ', code: 'Space',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await sleep(180);
+    const playing = await evaluate('document.querySelector("video.media-video")?.paused === false');
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: ' ', code: 'Space', text: ' ', unmodifiedText: ' ',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: ' ', code: 'Space',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await sleep(120);
+    const pausedAgain = await evaluate('document.querySelector("video.media-video")?.paused === true');
+    check('空格切换视频播放与暂停', playing === true && pausedAgain === true, JSON.stringify({ playing, pausedAgain }));
+    await evaluate('document.querySelector("video.media-video")?.focus()');
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: ' ', code: 'Space', text: ' ', unmodifiedText: ' ',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: ' ', code: 'Space',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await sleep(180);
+    const focusPlaying = await evaluate('document.querySelector("video.media-video")?.paused === false');
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: ' ', code: 'Space', text: ' ', unmodifiedText: ' ',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: ' ', code: 'Space',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await sleep(120);
+    const focusPaused = await evaluate(`(() => {
+      const dialog = document.querySelector('dialog.media-viewer');
+      const video = document.querySelector('video.media-video');
+      return {
+        paused: video?.paused === true,
+        active: document.activeElement?.tagName,
+        dialogOutline: dialog ? getComputedStyle(dialog).outlineStyle : '',
+        videoOutline: video ? getComputedStyle(video).outlineStyle : '',
+      };
+    })()`);
+    check(
+      '视频聚焦后空格只切换一次且无蓝框',
+      focusPlaying === true && focusPaused.paused === true && focusPaused.active === 'VIDEO' &&
+        focusPaused.dialogOutline === 'none' && focusPaused.videoOutline === 'none',
+      JSON.stringify({ focusPlaying, focusPaused }),
+    );
+    const videoGeo = await evaluate(`(() => {
+      const video = document.querySelector('video.media-video');
+      const stage = document.querySelector('.media-stage');
+      video.style.width = '1920px';
+      video.style.height = 'auto';
+      const v = video.getBoundingClientRect();
+      const s = stage.getBoundingClientRect();
+      return {
+        dx: Math.abs((v.left + v.right) / 2 - (s.left + s.right) / 2),
+        dy: Math.abs((v.top + v.bottom) / 2 - (s.top + s.bottom) / 2),
+        inside: v.left >= s.left + 15 && v.right <= s.right - 15 + 1 && v.top >= s.top + 15 && v.bottom <= s.bottom - 15 + 1,
+        width: Math.round(v.width),
+        height: Math.round(v.height),
+      };
+    })()`);
+    check(
+      '大视频预览居中且落在舞台内',
+      videoGeo.dx <= 1 && videoGeo.dy <= 1 && videoGeo.inside,
+      JSON.stringify(videoGeo),
+    );
     await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
     check('Esc 关闭视频预览', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
 
@@ -3291,11 +3740,100 @@ async function main() {
     await sleep(120);
     const audioState = await evaluate(`(() => {
       const audio = document.querySelector('audio.media-audio');
-      return { has: Boolean(audio), controls: audio?.controls === true, src: audio?.getAttribute('src'), name: document.querySelector('.media-name')?.textContent };
+      return {
+        has: Boolean(audio),
+        controls: audio?.controls === true,
+        src: audio?.getAttribute('src'),
+        autoplay: audio?.autoplay === true,
+        paused: audio?.paused === true,
+        name: document.querySelector('.media-name')?.textContent,
+      };
     })()`);
     check('音频用原生控件', audioState.has && audioState.controls && audioState.src === '/tone.wav', JSON.stringify(audioState));
+    check('音频默认暂停不自动播放', audioState.autoplay === false && audioState.paused === true, JSON.stringify(audioState));
+    const audioGeo = await evaluate(`(() => {
+      const card = document.querySelector('.media-audio-card');
+      const stage = document.querySelector('.media-stage');
+      const audio = document.querySelector('audio.media-audio');
+      const c = card.getBoundingClientRect();
+      const s = stage.getBoundingClientRect();
+      const a = audio.getBoundingClientRect();
+      return {
+        dx: Math.abs((c.left + c.right) / 2 - (s.left + s.right) / 2),
+        dy: Math.abs((c.top + c.bottom) / 2 - (s.top + s.bottom) / 2),
+        cardInside: c.left >= s.left - 1 && c.right <= s.right + 1 && c.top >= s.top - 1 && c.bottom <= s.bottom + 1,
+        audioInside: a.left >= c.left - 1 && a.right <= c.right + 1 && a.top >= c.top - 1 && a.bottom <= c.bottom + 1,
+      };
+    })()`);
+    check(
+      '音频卡片居中且控件不溢出',
+      audioGeo.dx <= 1 && audioGeo.dy <= 1 && audioGeo.cardInside && audioGeo.audioInside,
+      JSON.stringify(audioGeo),
+    );
     await evaluate('document.querySelector("[data-media=close]").click()');
     await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000);
+
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await goto('/');
+    await evaluate(`[...document.querySelectorAll('.dir-row[data-media="image"] .nm')].find((a) => a.getAttribute('href') === '/wide.png').click()`);
+    check('窄屏图片预览打开', await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000));
+    await sleep(350);
+    const mobileImage = await evaluate(`(() => {
+      const toolbar = document.querySelector('.media-toolbar');
+      const actions = document.querySelector('.media-actions');
+      const name = document.querySelector('.media-name');
+      const tr = toolbar.getBoundingClientRect();
+      const ar = actions.getBoundingClientRect();
+      const nr = name.getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('.media-btn')].map((button) => button.getBoundingClientRect());
+      const stage = document.querySelector('.media-stage').getBoundingClientRect();
+      const image = document.querySelector('.media-image').getBoundingClientRect();
+      return {
+        toolbarOverflow: toolbar.scrollWidth <= toolbar.clientWidth + 1,
+        actionsInside: ar.left >= tr.left - 1 && ar.right <= tr.right + 1,
+        buttonsInside: buttons.every((r) => r.left >= tr.left - 1 && r.right <= tr.right + 1 && r.top >= tr.top - 1 && r.bottom <= tr.bottom + 1),
+        nameVisible: nr.width > 20 && nr.right <= tr.right + 1,
+        closeVisible: buttons.at(-1).right <= tr.right + 1,
+        buttonMin: buttons.every((r) => r.width >= 32 && r.height >= 32),
+        imageCentered: Math.abs((image.left + image.right) / 2 - (stage.left + stage.right) / 2) <= 1 &&
+          Math.abs((image.top + image.bottom) / 2 - (stage.top + stage.bottom) / 2) <= 1,
+        imageInside: image.left >= stage.left - 1 && image.right <= stage.right + 1 && image.top >= stage.top - 1 && image.bottom <= stage.bottom + 1,
+      };
+    })()`);
+    check(
+      '窄屏媒体工具条与图片不溢出',
+      mobileImage.toolbarOverflow && mobileImage.actionsInside && mobileImage.buttonsInside &&
+        mobileImage.nameVisible && mobileImage.closeVisible && mobileImage.buttonMin &&
+        mobileImage.imageCentered && mobileImage.imageInside,
+      JSON.stringify(mobileImage),
+    );
+    await evaluate('document.querySelector("[data-media=close]").click()');
+    await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000);
+    await evaluate(`[...document.querySelectorAll('.dir-row[data-media="audio"] .nm')][0].click()`);
+    check('窄屏音频预览打开', await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000));
+    await sleep(350);
+    const mobileAudio = await evaluate(`(() => {
+      const card = document.querySelector('.media-audio-card');
+      const audio = document.querySelector('audio.media-audio');
+      const stage = document.querySelector('.media-stage');
+      const c = card.getBoundingClientRect();
+      const a = audio.getBoundingClientRect();
+      const s = stage.getBoundingClientRect();
+      return {
+        centered: Math.abs((c.left + c.right) / 2 - (s.left + s.right) / 2) <= 1 &&
+          Math.abs((c.top + c.bottom) / 2 - (s.top + s.bottom) / 2) <= 1,
+        inside: c.left >= s.left - 1 && c.right <= s.right + 1 && c.top >= s.top - 1 && c.bottom <= s.bottom + 1,
+        audioInside: a.left >= c.left - 1 && a.right <= c.right + 1,
+      };
+    })()`);
+    check(
+      '窄屏音频卡片居中且不溢出',
+      mobileAudio.centered && mobileAudio.inside && mobileAudio.audioInside,
+      JSON.stringify(mobileAudio),
+    );
+    await evaluate('document.querySelector("[data-media=close]").click()');
+    await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000);
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 320, deviceScaleFactor: 1, mobile: false });
 
     const rawMedia = await evaluate(`(async () => {
       const image = await fetch('/wide.png');
@@ -3307,7 +3845,7 @@ async function main() {
     console.log('== no-JS baseline ==');
     await page.send('Emulation.setScriptExecutionDisabled', { value: true });
     await goto('/page.md');
-    check('无 JS 仍有首页 logo', (await evaluate('!!document.querySelector(".topbar .brand[href=\\"/\\"] .brand-mark")')) === true);
+    check('无 JS 仍有首页 home 按钮', (await evaluate('document.querySelector(".topbar .brand[href=\\"/\\"] .icon")?.dataset.icon === "home"')) === true);
     check('无 JS 无遮罩', (await evaluate('document.querySelectorAll("dialog").length')) === 0);
     check('无 JS 无复制按钮', (await evaluate('document.querySelectorAll(".copy-btn").length')) === 0);
     check('无 JS 无语言条', (await evaluate('document.querySelectorAll(".code-block").length')) === 0);
@@ -3343,6 +3881,7 @@ async function main() {
     chromeChild.kill('SIGKILL');
     server.kill('SIGKILL');
     untrustedServer.kill('SIGKILL');
+    liteServer.kill('SIGKILL');
     await Promise.race([chromeExited, sleep(2000)]);
     // Chrome may still be flushing its profile; retry instead of failing the
     // probe after every assertion has already passed.

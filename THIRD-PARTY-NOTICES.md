@@ -22,6 +22,23 @@ mdview 的源码是自有代码；交付二进制嵌入了以下第三方资产/
     仅添加类名/属性并对渐变 ID 加前缀）
   - 上游：https://github.com/PKief/vscode-material-icon-theme
     （commit `8d12ab25bf8ba6ba0de82496c8e0462f3538875c`）
+- **Material Symbols Rounded（全量 3,949 个图标）** — Apache-2.0
+  - 文件：`assets/fonts/material-symbols-rounded.woff2`（可变字体，经 `src/assets.rs`
+    嵌入二进制与离线导出包；许可全文 `assets/fonts/LICENSE-material-symbols.txt`）
+  - 来源：npm `material-symbols@0.51.0`
+  - 上游：https://github.com/marella/material-symbols
+- **Roboto（可变字体，拉丁子集正体/斜体）** — SIL Open Font License 1.1
+  - 文件：`assets/fonts/roboto-latin-wght-normal.woff2`、
+    `assets/fonts/roboto-latin-wght-italic.woff2`（经 `src/assets.rs` 嵌入二进制；
+    单文件 HTML 与离线包导出内嵌 data URI；许可全文 `assets/fonts/LICENSE-roboto.txt`）
+  - 来源：npm `@fontsource-variable/roboto@5.3.1`
+  - 上游：https://github.com/googlefonts/roboto-classic
+- **Roboto Mono（可变字体，拉丁子集）** — SIL Open Font License 1.1
+  - 文件：`assets/fonts/roboto-mono-latin-wght-normal.woff2`（经 `src/assets.rs` 嵌入
+    二进制；单文件 HTML 与离线包导出内嵌 data URI；许可全文
+    `assets/fonts/LICENSE-roboto-mono.txt`）
+  - 来源：npm `@fontsource-variable/roboto-mono@5.3.1`
+  - 上游：https://github.com/googlefonts/robotomono
 
 ## Rust crates
 

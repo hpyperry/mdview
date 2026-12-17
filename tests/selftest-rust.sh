@@ -474,7 +474,18 @@ chk "资产 app.css 是内嵌 CSS" "$(ctype "$BASE/_assets/app.css?__mdview=asse
 chk "同名 _assets/app.css 文件优先" "$(curl -s -o /dev/null -w '%{content_type}' -H 'Accept: text/html' "$BASE/_assets/app.css")" "text/html; charset=utf-8"
 chk "同名 _assets/app.css 内容" "$(curl -s -H 'Accept: text/html' "$BASE/_assets/app.css")" "a real app css"
 chk "无同名文件的内部路径 404" "$(code "$BASE/_assets/highlight.js")" "404"
+chk "字体资产 Roboto" "$(code "$BASE/_assets/roboto-latin-wght-normal.woff2?__mdview=asset")" "200"
+chk "字体资产 Roboto 斜体" "$(code "$BASE/_assets/roboto-latin-wght-italic.woff2?__mdview=asset")" "200"
+chk "字体资产 Roboto Mono" "$(code "$BASE/_assets/roboto-mono-latin-wght-normal.woff2?__mdview=asset")" "200"
+chk "全量 Material Symbols 字体" "$(code "$BASE/_assets/material-symbols-rounded.woff2?__mdview=asset")" "200"
+chk "字体 MIME" "$(ctype "$BASE/_assets/material-symbols-rounded.woff2?__mdview=asset")" "font/woff2"
+chk "字体无标记 404" "$(code "$BASE/_assets/material-symbols-rounded.woff2")" "404"
+APP_CSS_LIVE="$(curl -s "$BASE/_assets/app.css?__mdview=asset")"
+chk "app.css 字体 URL 带版本" "$APP_CSS_LIVE" "/_assets/material-symbols-rounded.woff2?__mdview=asset&v="
+nchk "app.css 无占位符" "$APP_CSS_LIVE" "__MDVIEW_ASSET_VERSION__"
 ASSET_HTML="$(curl -s "$BASE/a.md")"
+chk "页面使用 Material 3 外观" "$ASSET_HTML" 'aria-label="外观：Material 3，跟随系统"'
+nchk "页面不再输出旧风格预设" "$ASSET_HTML" "data-style"
 nchk "无代码文档不加载 highlight.js" "$ASSET_HTML" "/_assets/highlight.js?"
 nchk "无代码文档不加载 highlight.css" "$ASSET_HTML" "/_assets/highlight.css?"
 chk "源码页引用 highlight.js" "$RAW" "/_assets/highlight.js?__mdview=asset"
@@ -529,6 +540,10 @@ MP="$TMP/maxprev"
 mkdir -p "$MP"
 printf 'small big hit\n' >"$MP/small.md"
 for i in $(seq 1 40); do printf 'big huge %s\n' "$i"; done >"$MP/huge.md"
+for i in $(seq 1 40); do printf 'fn big_%s() { let x = %s; }\n' "$i" "$i"; done >"$MP/huge.rs"
+printf '<!doctype html><html><body><h1>html big marker</h1><p>%s</p></body></html>\n' \
+  "$(for i in $(seq 1 40); do printf 'html filler %s ' "$i"; done)" >"$MP/huge.html"
+{ printf '\211PNG\r\n\032\n'; dd if=/dev/zero bs=200 count=1 2>/dev/null; } >"$MP/big.png"
 MP_PORT="$((BASE_PORT + 3))"
 start_server_at "$MP_PORT" "$MP" --trust --max-preview 100 --export-max-bytes 1K --export-max-pages 3 --export-max-depth 2 --port-tries 0
 wait_http "$MP_PORT" || { echo "max-preview server failed"; exit 2; }
@@ -538,8 +553,32 @@ chk "export 篇数上限注入页面" "$(curl -s "$MPB/small.md")" 'data-export-
 chk "export 层数上限注入页面" "$(curl -s "$MPB/small.md")" 'data-export-max-depth="2"'
 chk "trusted 根可跟随导出链接" "$(curl -s "$MPB/small.md")" 'data-export-follow-links="1"'
 chk "上限内仍渲染" "$(curl -s "$MPB/small.md")" "small big hit"
-chk "超限强制下载" "$(header "$MPB/huge.md" content-disposition)" "attachment"
-chk "超限内容完整" "$(curl -s -o /dev/null -w '%{size_download}' "$MPB/huge.md")" "$(wc -c <"$MP/huge.md" | tr -d ' ')"
+HUGE_MD="$(curl -s "$MPB/huge.md")"
+nchk "超限 Markdown 不强制下载" "$(header "$MPB/huge.md" content-disposition)" "attachment"
+chk "超限 Markdown 直接显示轻量源码" "$HUGE_MD" 'data-source-lite="1"'
+nchk "超限 Markdown 不渲染正文" "$HUGE_MD" 'class="markdown-body"'
+chk "超限 Markdown 内容完整在源码中" "$HUGE_MD" 'big huge 40'
+nchk "轻量 Markdown 源码不加载高亮" "$HUGE_MD" '/_assets/highlight.js'
+nchk "轻量 Markdown 源码无页内检索" "$HUGE_MD" 'id="find-open"'
+nchk "轻量 Markdown 源码不挂 source/minimap 岛" "$HUGE_MD" 'source minimap'
+chk "超限 Markdown 仍可显式下载" "$(header "$MPB/huge.md?download=1" content-disposition)" "attachment"
+chk "超限 Markdown raw 也是轻量源码" "$(curl -s "$MPB/huge.md?raw=1")" 'data-source-lite="1"'
+HUGE_RS="$(curl -s "$MPB/huge.rs")"
+nchk "超限源码页不强制下载" "$(header "$MPB/huge.rs" content-disposition)" "attachment"
+chk "超限源码页轻量模式" "$HUGE_RS" 'data-source-lite="1"'
+nchk "轻量源码页不加载高亮" "$HUGE_RS" '/_assets/highlight.js'
+nchk "轻量源码页无 minimap" "$HUGE_RS" 'minimap'
+nchk "轻量源码页无页内检索" "$HUGE_RS" 'id="find-open"'
+chk "超限 HTML 正常渲染" "$(curl -s "$MPB/huge.html")" 'html big marker'
+nchk "超限 HTML 正常渲染无 mdview 外壳" "$(curl -s "$MPB/huge.html")" 'data-page="source"'
+HUGE_HTML_SRC="$(curl -s "$MPB/huge.html?raw=1")"
+chk "超限 HTML 源码轻量模式" "$HUGE_HTML_SRC" 'data-source-lite="1"'
+chk "超限 HTML 源码保留预览入口" "$HUGE_HTML_SRC" 'data-tip="预览"'
+nchk "轻量 HTML 源码不加载高亮" "$HUGE_HTML_SRC" '/_assets/highlight.js'
+chk "超限媒体目录行仍可预览" "$(curl -s "$MPB/")" 'data-media="image" data-media-src="/big.png"'
+nchk "超限媒体直接打开不强制下载" "$(header "$MPB/big.png" content-disposition)" "attachment"
+chk "超限媒体直接打开仍内联" "$(ctype "$MPB/big.png")" "image/png"
+chk "超限媒体下载仍强制附件" "$(header "$MPB/big.png?download=1" content-disposition)" "attachment"
 MP_SEARCH="$(curl -s "$MPB/search?__mdview=search&q=big" | sed 's#.*<main class="main">##' | sed 's#</main>.*##')"
 chk "搜索仍命中上限内文件" "$MP_SEARCH" "small.md"
 nchk "搜索跳过超限文件" "$MP_SEARCH" "huge.md"

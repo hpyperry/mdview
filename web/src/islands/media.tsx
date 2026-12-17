@@ -27,7 +27,7 @@ function MediaViewer() {
   const [fitScale, setFitScale] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
   const [webFull, setWebFull] = useState(false);
-  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
@@ -47,7 +47,9 @@ function MediaViewer() {
     // 一圈蓝色 focus ring；需要键盘恢复时由 close(true) 自己 focus。
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     openGeneration.current += 1;
-    setClosing(false);
+    closingRef.current = false;
+    dialogRef.current?.classList.remove('is-closing');
+    panelRef.current?.classList.remove('is-closing');
     setScale(1);
     setRotation(0);
     setOffset({ x: 0, y: 0 });
@@ -58,30 +60,46 @@ function MediaViewer() {
     if (generation !== openGeneration.current) return;
     const dialog = dialogRef.current;
     const focus = item?.lastFocus;
+    closingRef.current = false;
+    dialogRef.current?.classList.remove('is-closing');
+    panelRef.current?.classList.remove('is-closing');
     setItem(null);
-    setClosing(false);
     setWebFull(false);
+    // 收尾前把焦点从工具栏按钮上移走，避免关闭后空格误触刚点过的按钮。
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     if (dialog && typeof dialog.close === 'function') dialog.close();
     if (restoreFocus) focus?.focus?.();
   }
 
   function close(restoreFocus = false): void {
-    if (closing) return;
+    if (closingRef.current) return;
+    closingRef.current = true;
     const generation = openGeneration.current;
     const dialog = dialogRef.current;
+    const panel = panelRef.current;
+    // 关闭时直接改 DOM class，不走 Preact state，避免在动画第一帧重渲染整棵
+    // 预览树造成掉帧；按钮点击的焦点也在开始动画前移走。
+    if (document.activeElement instanceof HTMLElement && dialog?.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+    dialog?.classList.add('is-closing');
+    panel?.classList.add('is-closing');
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!dialog || !dialog.open || reduce || typeof dialog.animate !== 'function') {
-      setClosing(true);
       finishClose(restoreFocus, generation);
       return;
     }
-    setClosing(true);
     let done = false;
+    let fallback = 0;
     const finish = (): void => {
       if (done) return;
       done = true;
+      window.clearTimeout(fallback);
       finishClose(restoreFocus, generation);
     };
+    // dialog 与 ::backdrop 同步淡出：只淡出内容层会留下半透明面板到最后一起
+    // 消失，看起来像卡一下；backdrop-filter 的延迟合成只在入场淡入时出现，
+    // 收场同步淡出不会闪。
     const animation = dialog.animate(
       [
         { opacity: 1, transform: 'none' },
@@ -89,6 +107,8 @@ function MediaViewer() {
       ],
       { duration: 140, easing: 'cubic-bezier(.4, 0, 1, 1)' },
     );
+    // 动画被系统降频/暂停时也要收尾，避免 dialog 卡在 is-closing。
+    fallback = window.setTimeout(finish, 200);
     animation.finished.then(finish).catch(finish);
   }
 
@@ -231,10 +251,21 @@ function MediaViewer() {
         }
       }
       dialog.focus();
+      if (item.kind === 'image') {
+        // 对话框 display:none 期间图片可能已经完成加载，此时 stage 尺寸为 0，
+        // onLoad 的 fit 计算会退化成 1；showModal 之后下一帧重新测量。
+        window.requestAnimationFrame(() => reset());
+      }
     } else if (dialog.open) {
       dialog.close();
     }
   }, [item]);
+
+  useEffect(() => {
+    if (item?.kind !== 'image') return;
+    const frame = window.requestAnimationFrame(() => reset());
+    return () => window.cancelAnimationFrame(frame);
+  }, [webFull, fullscreen]);
 
   useEffect(() => {
     function onFullscreen(): void {
@@ -247,8 +278,31 @@ function MediaViewer() {
   useEffect(() => {
     function onKey(event: KeyboardEvent): void {
       if (!item || !dialogRef.current?.open) return;
-      if (item.kind !== 'image') {
-        if (event.key === 'Escape') close(true);
+      if (event.key === 'Escape') {
+        close(true);
+        return;
+      }
+      if (event.key === ' ' && item.kind !== 'image') {
+        // 空格作用于音视频本身：切换播放/暂停，不让页面或焦点按钮截走。
+        const media = dialogRef.current?.querySelector<HTMLMediaElement>('.media-video, .media-audio');
+        if (!media) return;
+        // 媒体元素自身获得焦点时（用户点过画面/控件），原生控件已经处理空格，
+        // 这里再切一次就会暂停又播放；直接交给原生。
+        if (event.target === media || (event.target instanceof Node && media.contains(event.target))) return;
+        event.preventDefault();
+        if (event.repeat) return;
+        if (media.paused) {
+          if (media.ended) media.currentTime = 0;
+          void media.play().catch(() => {});
+        } else {
+          media.pause();
+        }
+        return;
+      }
+      if (item.kind !== 'image') return;
+      if (event.key === ' ' && event.target === dialogRef.current) {
+        // 图片预览里空格不做任何动作，也不让页面在弹层背后滚动。
+        event.preventDefault();
         return;
       }
       const step = event.shiftKey ? 60 : 20;
@@ -346,12 +400,17 @@ function MediaViewer() {
     if (event.target === dialogRef.current) close(false);
   }
 
+  function keepDialogFocus(event: MouseEvent): void {
+    // 鼠标/触控点工具栏按钮不抢焦点：否则关闭后按空格会再次触发刚才点过的按钮。
+    if (event.button === 0) event.preventDefault();
+  }
+
   const percent = Math.round(scale * 100);
 
   return (
     <dialog
       ref={dialogRef}
-      class={webFull ? 'media-viewer is-web-full' : 'media-viewer'}
+      class={`media-viewer${webFull ? ' is-web-full' : ''}`}
       aria-label={item ? `预览 ${item.name}` : '媒体预览'}
       onCancel={(event) => {
         event.preventDefault();
@@ -360,11 +419,11 @@ function MediaViewer() {
       onClick={onBackdrop}
     >
       {item ? (
-        <div class={closing ? 'media-panel is-closing' : 'media-panel'} ref={panelRef}>
+        <div class="media-panel" ref={panelRef}>
           <div class="media-inner" ref={innerRef}>
           <div class="media-toolbar">
             <span class="media-name" title={item.name}>{item.name}</span>
-            <div class="media-actions">
+            <div class="media-actions" onMouseDown={keepDialogFocus}>
               {item.kind === 'image' ? (
                 <>
                   <button type="button" class="media-btn" aria-label="缩小" data-media="out" onClick={() => zoom(1 / STEP)}>
@@ -442,16 +501,16 @@ function MediaViewer() {
                 draggable={false}
                 onLoad={reset}
                 style={{
-                  transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale}) rotate(${rotation}deg)`,
+                  transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px) scale(${scale}) rotate(${rotation}deg)`,
                 }}
               />
             ) : item.kind === 'video' ? (
-              <video class="media-video" src={item.src} controls autoplay playsinline onLoadedMetadata={() => undefined} />
+              <video class="media-video" src={item.src} controls playsinline preload="metadata" onLoadedMetadata={() => undefined} />
             ) : (
               <div class="media-audio-card">
                 <Icon name="audio" />
                 <div class="media-audio-name">{item.name}</div>
-                <audio class="media-audio" src={item.src} controls autoplay />
+                <audio class="media-audio" src={item.src} controls preload="metadata" />
               </div>
             )}
           </div>

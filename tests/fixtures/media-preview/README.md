@@ -2,6 +2,7 @@
 
 - 关联：Issue [#85](https://github.com/hpyperry/mdview/issues/85) / F-105 / [ADR 0041](../../../docs/architecture/adr/0041-media-preview-island.md)
 - 关联测试报告：[browser-report-2026-12-07-media-viewer.md](../../../docs/testing/reports/browser-report-2026-12-07-media-viewer.md)
+- 关联最新修复报告：[browser-report-2026-12-17-material-design-migration.md](../../../docs/testing/reports/browser-report-2026-12-17-material-design-migration.md)
 - 夹具根：`tests/fixtures/media-preview/`（可直接作为 `--root`）
 - 启动：
 
@@ -49,10 +50,10 @@ cargo build --release
    再点「关闭」按钮关闭，列表行不应留下蓝色焦点框。
 
 6. 操作：点 `clip.mp4`。
-   预期：岛内出现原生视频控件并自动播放；工具栏只剩「网页全屏」「全屏」「关闭」，没有缩放按钮。
+   预期：岛内出现原生视频控件，打开时处于暂停状态、不自动播放；按空格播放/暂停；工具栏只剩「网页全屏」「全屏」「关闭」，没有缩放按钮。
 
 7. 操作：点 `tone.wav`。
-   预期：岛内出现原生音频控件与文件名；按 Esc 关闭。
+   预期：岛内出现原生音频控件与文件名，打开时处于暂停状态、不自动播放；按空格播放/暂停；按 Esc 关闭。
 
 8. 操作：Ctrl/⌘ 点击图片行、点行内「下载」。
    预期：不弹岛；前者在新标签打开原图，后者下载原文件。
@@ -62,6 +63,23 @@ cargo build --release
 
 10. 操作：禁用 JavaScript 后打开 `/`，点媒体行。
     预期：普通链接，直接打开原文件。
+
+11. 操作：启动 `mdview --root . --trust --max-preview 1K`，把一个超过 1 KB 的
+    PNG/MP4/WAV 放进根目录，打开 `/` 点击媒体行，再直接访问媒体 URL。
+    预期：目录行仍弹出预览岛；直接访问返回原字节与正确 MIME、不带附件头；
+    点「下载」或访问 `?download=1` 才返回 `Content-Disposition: attachment`。
+    同一根目录下超过 1 KB 的 `.md` 直接显示轻量源码，`.txt`/源码显示轻量源码页；
+    不再强制下载，详见 `tests/fixtures/large-file-lite/README.md`。
+12. 操作：打开 1920×1080 横屏或 1080×1920 竖屏视频预览，对比桌面与 390×844 手机视口。
+    预期：视频保持原始宽高比，完整落在舞台内并居中（不贴左上角、不被裁切）。
+13. 操作：390px 宽度下打开图片预览，再打开音频预览。
+    预期：文件名单独一行，全部操作按钮（含关闭）都在面板内，工具条无横向溢出；
+    音频卡片在舞台内居中，原生音频控件不超出卡片。
+14. 操作：图片预览里用鼠标点「旋转」，再按空格；点关闭按钮关闭弹层后再按空格；按 Esc 关闭。
+    预期：点旋转后焦点留在 dialog，按空格不会再次旋转；关闭动画整体淡出平滑无闪、无卡在
+    is-closing；关闭后按空格不会触发之前点过的按钮；Esc 能关闭并把焦点还给触发元素。
+15. 操作：打开视频预览后按空格，再用鼠标点视频画面使其聚焦后按空格；对比打开时与聚焦后的状态。
+    预期：全程预览岛和媒体不出现蓝色描边；两种焦点下每次空格只切换一次播放/暂停，不出现暂停又播放。
 
 ## 已知限制
 

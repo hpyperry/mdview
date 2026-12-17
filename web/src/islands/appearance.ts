@@ -1,12 +1,7 @@
 import { readPref, savePref } from '../utils';
 
-type StylePreset = 'xcode' | 'classic';
 type ThemeMode = 'system' | 'light' | 'dark';
 
-const styleLabels: Record<StylePreset, string> = {
-  xcode: 'Xcode',
-  classic: '经典',
-};
 const modes: ThemeMode[] = ['system', 'light', 'dark'];
 const modeLabels: Record<ThemeMode, string> = {
   system: '跟随系统',
@@ -14,20 +9,9 @@ const modeLabels: Record<ThemeMode, string> = {
   dark: '深色',
 };
 
-function readStyle(): StylePreset {
-  return readPref('mdview-style', 'xcode') === 'classic' ? 'classic' : 'xcode';
-}
-
 function readMode(): ThemeMode {
   const value = readPref('mdview-theme', 'system');
   return value === 'light' || value === 'dark' ? value : 'system';
-}
-
-function applyStyle(style: StylePreset, pop: HTMLElement): void {
-  document.documentElement.dataset.style = style;
-  for (const option of Array.from(pop.querySelectorAll<HTMLElement>('[data-style-opt]'))) {
-    option.setAttribute('aria-checked', String(option.dataset.styleOpt === style));
-  }
 }
 
 function applyMode(mode: ThemeMode, pop: HTMLElement): void {
@@ -55,16 +39,14 @@ export function mountAppearance(): void {
     statusTimer = window.setTimeout(() => status.classList.remove('is-visible'), 1200);
   }
 
-  let style = readStyle();
   let mode = readMode();
 
   function syncButton(): void {
-    const label = `外观：${styleLabels[style]}，${modeLabels[mode]}`;
+    const label = `外观：Material 3，${modeLabels[mode]}`;
     button!.setAttribute('aria-label', label);
-    button!.dataset.tip = `${styleLabels[style]} · ${modeLabels[mode]}`;
+    button!.dataset.tip = `Material 3 · ${modeLabels[mode]}`;
   }
 
-  applyStyle(style, pop);
   applyMode(mode, pop);
   syncButton();
 
@@ -79,25 +61,16 @@ export function mountAppearance(): void {
   });
 
   pop.addEventListener('click', (event) => {
-    const target = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-      '[data-style-opt],[data-theme-opt]',
-    );
+    const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-theme-opt]');
     if (!target) return;
     event.stopPropagation();
-    if (target.dataset.styleOpt) {
-      style = target.dataset.styleOpt === 'classic' ? 'classic' : 'xcode';
-      savePref('mdview-style', style);
-      applyStyle(style, pop);
-      announce(`风格：${styleLabels[style]}`);
-    } else if (target.dataset.themeOpt) {
-      mode =
-        target.dataset.themeOpt === 'light' || target.dataset.themeOpt === 'dark'
-          ? target.dataset.themeOpt
-          : 'system';
-      savePref('mdview-theme', mode);
-      applyMode(mode, pop);
-      announce(`主题：${modeLabels[mode]}`);
-    }
+    mode =
+      target.dataset.themeOpt === 'light' || target.dataset.themeOpt === 'dark'
+        ? target.dataset.themeOpt
+        : 'system';
+    savePref('mdview-theme', mode);
+    applyMode(mode, pop);
+    announce(`主题：${modeLabels[mode]}`);
     syncButton();
   });
 

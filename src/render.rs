@@ -321,6 +321,14 @@ create_formatter!(MvFormatter<RenderCtx>, {
             context.write_str("</s>")?;
         }
     },
+    NodeValue::Table(_) => |context, node, entering| {
+        let _ = node;
+        if entering {
+            context.write_str("<div class=\"table-scroll\"><table>\n")?;
+        } else {
+            context.write_str("</table></div>\n")?;
+        }
+    },
     NodeValue::TableCell => |context, node, entering| {
         let Some(row) = node.parent() else {
             return Ok(ChildRendering::HTML);

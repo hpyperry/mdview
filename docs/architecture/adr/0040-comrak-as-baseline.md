@@ -33,7 +33,7 @@ ADR 0005 以本机 VS Code 1.142.0 的 markdown-it 14.3.2 实测输出为语义�
    或任何数学引擎，二进制体积不变。公式排版留给后续独立决定。
 5. **视觉层不变**：继续使用 vendored `assets/markdown.css` 与 `assets/highlight.css`；
    脚注、提示块、定义列表、`<mark>`/`<ins>`/剧透、数学标记等新结构在
-   `web/src/styles/app.css` 补样式，并沿用两套外观预设的 token。
+   `web/src/styles/app.css` 补样式，沿用 Material 3 token（ADR 0042）。
 6. **测试策略**：`tests/golden` 是 comrak 输出快照，扩展或升级后整组重生；
    `tests/render_compat.rs` 是行为套件，只保证安全、URL 重写、图片包裹、表格对齐、
    自动链接边界等契约，不再承担“与 VS Code 一致”的职责。
