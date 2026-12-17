@@ -208,6 +208,10 @@ async function writeFixture(root) {
     '# 表格列宽\n\n| 名称 | 状态 | 说明 |\n| --- | --- | --- |\n| alpha | OK | ' + 'https://example.com/' + 'a'.repeat(120) + ' |\n',
   );
   await writeFile(
+    join(root, 'export-bottom.md'),
+    '# Bottom Marker\n\n' + Array.from({ length: 60 }, (_, i) => `Bottom paragraph ${i + 1} export check.`).join('\n\n') + '\n\n<div style="height:24px;background:rgb(255,0,0)"></div>\n',
+  );
+  await writeFile(
     join(root, 'wide-table.md'),
     '# Wide Table\n\n| 列一 | 列二 | 列三 | 列四 |\n| --- | --- | --- | --- |\n| ' + 'A'.repeat(120) + ' | ' + 'https://example.com/' + 'b'.repeat(120) + ' | 短 | 末尾很长的一段中文内容用来测试打印分页与列宽分配是否会被裁切 |\n',
   );
@@ -1236,6 +1240,38 @@ async function main() {
       printTable !== null && printTable.display === 'table' && printTable.overflow === 'visible' && printTable.layout === 'fixed' && printTable.insideBody && printTable.noOverflow,
       JSON.stringify(printTable),
     );
+
+    await goto('/export-bottom.md');
+    const bottomExport = await evaluate(`(async () => {
+      const originalCreate = URL.createObjectURL;
+      const originalClick = HTMLAnchorElement.prototype.click;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () {};
+      try {
+        document.getElementById('export-png').click();
+        const deadline = Date.now() + 15000;
+        while (!blob && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
+      } finally {
+        URL.createObjectURL = originalCreate;
+        HTMLAnchorElement.prototype.click = originalClick;
+      }
+      if (!blob) return { ok: false };
+      const bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext('2d');
+      context.drawImage(bitmap, 0, 0);
+      const start = Math.max(0, bitmap.height - 160);
+      const data = context.getImageData(0, start, bitmap.width, bitmap.height - start).data;
+      let red = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 200 && data[i + 1] < 80 && data[i + 2] < 80) red += 1;
+      }
+      return { ok: true, width: bitmap.width, height: bitmap.height, red };
+    })()`);
+    check('导出图片底部不裁切', bottomExport.ok === true && bottomExport.red > 100, JSON.stringify(bottomExport));
 
     console.log('== export image inline ==');
     await goto('/image-export.md');

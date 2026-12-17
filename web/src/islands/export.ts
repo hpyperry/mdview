@@ -215,7 +215,11 @@ function collectCss(): string {
   const parts: string[] = [];
   for (const sheet of Array.from(document.styleSheets)) {
     try {
-      for (const rule of Array.from(sheet.cssRules)) parts.push(rule.cssText);
+      for (const rule of Array.from(sheet.cssRules)) {
+        // 站点字体 URL 在 data: SVG 里不可用，由 embeddedExportFontFaces() 换成 data URI。
+        if (rule instanceof CSSFontFaceRule) continue;
+        parts.push(rule.cssText);
+      }
     } catch {
       // Cross-origin stylesheets are not used by mdview.
     }
@@ -1441,8 +1445,30 @@ async function renderCanvas(
 
   const rect = article.getBoundingClientRect();
   const width = Math.ceil(rect.width);
-  const height = Math.ceil(article.scrollHeight);
-  if (!width || !height) throw new Error('正文为空');
+  if (!width) throw new Error('正文为空');
+
+  progress(0.08, '复制正文');
+  const clone = article.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('.code-bar .copy-btn, .copy-btn, .media-viewer, .totop').forEach((node) => node.remove());
+  inlineImages(article, clone);
+  clone.style.maxWidth = 'none';
+  clone.style.width = `${width}px`;
+  clone.style.margin = '0';
+  clone.style.background = 'transparent';
+  clone.style.color = 'inherit';
+
+  // 用真实 DOM 量克隆后的高度：原 article 位于 .doc-prose 内（padding-bottom:0），
+  // 克隆体在导出 wrapper 中会套用基础 .markdown-body 的 padding，且末尾外边距不再
+  // 折叠；继续用 article.scrollHeight 会在底部裁掉最后几行。
+  progress(0.12, '测量高度');
+  const measureHost = document.createElement('div');
+  measureHost.style.cssText = 'position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;';
+  measureHost.appendChild(clone);
+  document.body.appendChild(measureHost);
+  const height = Math.ceil(clone.getBoundingClientRect().height);
+  measureHost.removeChild(clone);
+  measureHost.remove();
+  if (!height) throw new Error('正文为空');
 
   const limit = Math.min(
     maxScale,
@@ -1455,19 +1481,10 @@ async function renderCanvas(
     throw new Error('文档过长');
   }
 
-  progress(0.08, '复制正文');
-  const clone = article.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll('.code-bar .copy-btn, .copy-btn, .media-viewer, .totop').forEach((node) => node.remove());
-  inlineImages(article, clone);
-  clone.style.maxWidth = 'none';
-  clone.style.width = `${width}px`;
-  clone.style.margin = '0';
-  clone.style.background = 'transparent';
-  clone.style.color = 'inherit';
-
   progress(0.16, '收集样式');
+  const fontFaces = await embeddedExportFontFaces();
   const style = document.createElement('style');
-  style.textContent = collectCss();
+  style.textContent = `${fontFaces}\n${collectCss()}`;
 
   const wrapper = document.createElement('div');
   wrapper.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');

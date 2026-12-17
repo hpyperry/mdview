@@ -27,7 +27,7 @@
 | 文档链接 | `node tests/check-doc-links.mjs` | `doc links: ok (854 checked)` |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=339 FAIL=0（新增 10 项字体资产/版本/外观断言） |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=583 FAIL=0（更新外观/图标断言并新增导出字体断言） |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=584 FAIL=0（更新外观/图标断言并新增导出字体断言） |
 | 源码页性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 | 全量本地验收 | `bash tests/run-all.sh` | 全部通过（见结论） |
@@ -68,10 +68,11 @@
 | F-121 | 图标与字体 | 探针/黑盒/单测 | 图标字体 `font/woff2`、immutable、版本 hash；无标记 404；旧图标名全部映射；文件图标保留 | 通过 | `selftest-rust.sh`、`cargo test` 输出 |
 | F-121 | 导出字体 | 导出单文件 HTML / 离线包 | HTML 3 个 `data:font/woff2;base64,`、无 `/_assets/` 字体 URL；离线包 `offline.css` 同 | 通过 | 探针（浏览器）与 `build_zip_handles_chinese_markdown_links`（Rust） |
 | F-121 | 减少动态效果 | 探针 `prefers-reduced-motion: reduce` | 卡片动画 `none`、过渡 `0s`、ripple 不挂载 | 通过 | 探针输出 |
-| F-121 | 布局回归 | 探针 1440/1600/1280/1200/390 轮次 | 主岛/TOC/目录/源码布局与旧几何一致，583 项全过 | 通过 | 探针输出 |
+| F-121 | 布局回归 | 探针 1440/1600/1280/1200/390 轮次 | 主岛/TOC/目录/源码布局与旧几何一致，584 项全过 | 通过 | 探针输出 |
 
 ## 发现与修复
 
+- 导出图片底部裁切修复：`renderCanvas` 原来直接用 `article.scrollHeight` 作为 SVG/画布高度，但克隆体不在 `.doc-prose` 内会套用基础 `.markdown-body` 的 `padding: 30px 30px 58px`，且末尾子元素外边距不再折叠，克隆体比原文章高 79px，底部最后几行被裁掉；现在先在隐藏 host 中测量克隆体实际高度再决定 SVG/画布尺寸，同时把 Roboto/Roboto Mono 以 data URI 注入 SVG 样式（跳过站点 `@font-face` URL），并补充底部红色标记像素断言。
 - 首页入口与品牌标调整（ADR 0043）：顶栏首页入口从蓝色 M 图片改为 Material Symbols `home` 图标；删除 `assets/favicon.svg`/`favicon.png`、对应资产路由与内嵌常量，页面图标链接改为 `data:,` 占位；原型同步去掉品牌图片与 favicon 依赖。
 - 主岛顶部间距统一：`.gap-crumb` 作为 `.app` 的 flex 子项原先可随页面内容高度被压缩（首页 35px、子目录 38px、文档页 32px），导致进入子目录后主岛与顶栏距离变宽；现固定 `flex: 0 0 auto; height: 38px`，所有页面顶部间距恒为 38px，并补充探针断言。
 - 文字/图标清晰度调整：基础正文恢复 15px / 22px，Markdown 标题与页头标题字重 500 → 600，顶栏与主岛头半透明背景提高不透明度；Material Symbols 图标去掉 `-webkit-font-smoothing: antialiased` 并将默认字重设为 500，减轻小尺寸图标的发虚感。
