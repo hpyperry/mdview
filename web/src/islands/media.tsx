@@ -82,10 +82,20 @@ function MediaViewer() {
       done = true;
       finishClose(restoreFocus, generation);
     };
+    // 不直接淡出带 backdrop-filter 的 dialog 本体：opacity 动画会让 Chrome 在
+    // 收起时丢掉滤镜/合成层，画面先变清晰或变暗再突然跳回页面，看起来就是闪一下。
+    // 位移/缩放放在 dialog，内容透明交给 inner，原生 ::backdrop 由 CSS 同步淡出。
     const animation = dialog.animate(
       [
-        { opacity: 1, transform: 'none' },
-        { opacity: 0, transform: 'scale(.97)' },
+        { transform: 'none' },
+        { transform: 'scale(.97)' },
+      ],
+      { duration: 140, easing: 'cubic-bezier(.4, 0, 1, 1)' },
+    );
+    innerRef.current?.animate(
+      [
+        { opacity: 1 },
+        { opacity: 0 },
       ],
       { duration: 140, easing: 'cubic-bezier(.4, 0, 1, 1)' },
     );
@@ -362,7 +372,7 @@ function MediaViewer() {
   return (
     <dialog
       ref={dialogRef}
-      class={webFull ? 'media-viewer is-web-full' : 'media-viewer'}
+      class={`media-viewer${webFull ? ' is-web-full' : ''}${closing ? ' is-closing' : ''}`}
       aria-label={item ? `预览 ${item.name}` : '媒体预览'}
       onCancel={(event) => {
         event.preventDefault();

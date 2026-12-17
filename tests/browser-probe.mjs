@@ -607,6 +607,33 @@ async function main() {
           Boolean(nav && box && box.right <= nav.left);
       })()`)) === true,
     );
+    const topbarIcons = await evaluate(`(() => {
+      const els = ['.topbar .brand', '#nav-toggle', '#search-open', '#appearance-toggle']
+        .map((selector) => document.querySelector(selector));
+      if (els.some((el) => !el)) return { ok: false, reason: 'missing' };
+      const rects = els.map((el) => el.getBoundingClientRect());
+      const icons = els.map((el) => el.querySelector('.icon.material-symbols-rounded')?.getBoundingClientRect());
+      if (icons.some((rect) => !rect)) return { ok: false, reason: 'missing icon' };
+      const center = (rect) => [Math.round((rect.left + rect.right) * 50) / 100, Math.round((rect.top + rect.bottom) * 50) / 100];
+      const sizes = rects.map((rect) => [Math.round(rect.width), Math.round(rect.height)]);
+      const centers = rects.map(center);
+      const iconCenters = icons.map(center);
+      const leftGap = Math.round((rects[1].left - rects[0].right) * 100) / 100;
+      const rightGap = Math.round((rects[3].left - rects[2].right) * 100) / 100;
+      const sameY = centers.every((point) => Math.abs(point[1] - centers[0][1]) < 0.01);
+      const iconCentered = iconCenters.every((point, index) =>
+        Math.abs(point[0] - centers[index][0]) < 0.01 && Math.abs(point[1] - centers[index][1]) < 0.01);
+      return {
+        ok: sizes.every(([w, h]) => w === 32 && h === 32) &&
+          sameY && iconCentered && Math.abs(leftGap - rightGap) < 0.01 && leftGap === 4,
+        sizes, centers, iconCenters, leftGap, rightGap, sameY, iconCentered,
+      };
+    })()`);
+    check(
+      '顶栏两侧图标等距且同一水平线',
+      topbarIcons.ok === true,
+      JSON.stringify(topbarIcons),
+    );
     check(
       '不提供品牌标与自定义 favicon',
       (await evaluate(`(() => {
@@ -844,7 +871,31 @@ async function main() {
     await evaluate('document.querySelector("[data-media=fit]").click()');
     await sleep(80);
     check('适应窗口恢复比例', (await evaluate('document.querySelector(".media-scale")?.textContent')) === '100%');
-    await evaluate('document.querySelector("[data-media=close]").click()');
+    const closeAnim = await evaluate(`(async () => {
+      document.querySelector('[data-media=close]').click();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      const dialog = document.querySelector('dialog.media-viewer');
+      const inner = document.querySelector('.media-inner');
+      const keys = (node) => (node?.getAnimations?.() || []).flatMap((animation) =>
+        (animation.effect?.getKeyframes?.() || []).flatMap((frame) => Object.keys(frame)));
+      return {
+        open: dialog?.open === true,
+        closing: dialog?.classList.contains('is-closing') === true,
+        opacity: dialog ? getComputedStyle(dialog).opacity : '',
+        backdrop: dialog ? getComputedStyle(dialog, '::backdrop').animationName : '',
+        dialogKeys: keys(dialog),
+        innerKeys: keys(inner),
+        reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      };
+    })()`);
+    check(
+      '关闭动画背景与内容同步淡出且不淡出 dialog 本体',
+      closeAnim.reduced ||
+        (closeAnim.open === true && closeAnim.closing && closeAnim.opacity === '1' &&
+          closeAnim.backdrop === 'media-backdrop-out' &&
+          !closeAnim.dialogKeys.includes('opacity') && closeAnim.innerKeys.includes('opacity')),
+      JSON.stringify(closeAnim),
+    );
     check('关闭按钮生效', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
     check('鼠标关闭不留下焦点框', (await evaluate('document.activeElement !== document.querySelector("a.zoom")')) === true);
     await evaluate(`document.querySelector('a.zoom').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))`);
@@ -2570,9 +2621,12 @@ async function main() {
         lines: code ? code.textContent.replace(/\\n$/, '').split('\\n').length : 0,
         gutterLineHeight: gutter ? getComputedStyle(gutter).lineHeight : '',
         codeLineHeight: code ? getComputedStyle(code).lineHeight : '',
+        gutterFont: gutter ? getComputedStyle(gutter).fontFamily : '',
+        codeFont: code ? getComputedStyle(code).fontFamily : '',
       };
     })()`);
     check('行号行高与代码一致', smallSource.gutterLineHeight === smallSource.codeLineHeight, JSON.stringify(smallSource));
+    check('小源码行号与代码同用 Roboto Mono', smallSource.gutterFont.includes('Roboto Mono') && smallSource.gutterFont === smallSource.codeFont, JSON.stringify(smallSource));
     check('末行也有行号', smallSource.lines > 0 && String(smallSource.lines) === smallSource.last, JSON.stringify(smallSource));
     await goto('/page.md?raw=1');
     const mdSource = await evaluate(`(() => {
@@ -2791,10 +2845,12 @@ async function main() {
         fontSize: style.fontSize,
         border: style.borderRightWidth,
         position: style.position,
+        fontFamily: style.fontFamily,
       };
     })()`);
     check('源码页主岛无阴影', sourceCard.shadow === 'none', JSON.stringify(sourceCard));
     check('行号 12px 且无分隔线', sourceCard.fontSize === '12px' && sourceCard.border === '0px', JSON.stringify(sourceCard));
+    check('大源码行号使用 Roboto Mono', sourceCard.fontFamily.includes('Roboto Mono'), JSON.stringify(sourceCard));
     check('行号列横向吸顶', sourceCard.position === 'sticky', JSON.stringify(sourceCard));
     check('源码页只挂 source 岛', await waitFor('window.__mdviewIslands?.mounted.includes("source") && !window.__mdviewIslands.mounted.includes("toc")', 3000));
     check('源码末行在页面内', (await evaluate('document.querySelector(".source-chunked")?.textContent.includes("line 15000")')) === true);

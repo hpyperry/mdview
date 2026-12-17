@@ -24,10 +24,10 @@
 | 代码风格 | `cargo fmt --all --check`、`cargo clippy --all-targets -- -D warnings` | 通过 |
 | Web 类型 | `npm --prefix web run typecheck` | 通过 |
 | CSS 基线 / 深色色板 | `node tests/check-css-baseline.mjs` | `css baseline: ok (3 stylesheets, Chromium 88+)`（唯一 Material 色板两份深色逐项一致） |
-| 文档链接 | `node tests/check-doc-links.mjs` | `doc links: ok (854 checked)` |
-| 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=339 FAIL=0（新增 10 项字体资产/版本/外观断言） |
+| 文档链接 | `node tests/check-doc-links.mjs` | `doc links: ok (859 checked)` |
+| 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=343 FAIL=0（新增 4 项超限媒体仍预览断言） |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
-| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=584 FAIL=0（更新外观/图标断言并新增导出字体断言） |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=588 FAIL=0（更新外观/图标断言并新增导出字体断言） |
 | 源码页性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
 | 全量本地验收 | `bash tests/run-all.sh` | 全部通过（见结论） |
@@ -52,6 +52,13 @@
 - `web/src/islands/appearance.ts`、`src/server.rs`：外观浮层只保留固定 Material 3
   风格与系统/浅色/深色三态；移除 `mdview-style` 与 `data-style`。
 
+## 字体使用现状
+
+- Roboto（正体/斜体可变字重 100–900）：界面与正文默认字体。顶栏/面包屑/页头/操作栏/目录/搜索结果/浮层使用 M3 label/body/title 级 12–16px，Markdown 正文 16px/28px、H1/H2/H3 600 字重，正文 400/600/700 均由同一可变字体文件提供。中文由 `PingFang SC` 等系统字体回退。
+- Roboto Mono（可变字重 100–700）：Markdown 行内代码（约 14.1px）、代码块（13px/21px）、小源码与大源码正文（13px/21px）、源码行号（12px/21px，含分块大源码，本次把原先回退到系统 monospace/SF Mono 的行号也统一为 Roboto Mono）、搜索结果片段（12.5px/20px）与数学标记。
+- Material Symbols Rounded（可变字重 100–700）：全部界面图标（`data-icon` 连字，默认 wght 500）；顶栏 22px，主岛操作 18px，目录操作 20px，文件类型保留 40 个彩色 SVG 图标。
+- 运行时抽查目录、文档、源码、搜索与普通 Markdown 文档页，除上述 Roboto/Roboto Mono/Material Symbols 外无其他可见文字字体；导出单文件 HTML 与离线包继续内嵌 Roboto/Roboto Mono 两套字体。
+
 ## 复测步骤与证据
 
 | 编号 | 场景 | 操作 | 预期 | 结果 | 证据 |
@@ -68,10 +75,14 @@
 | F-121 | 图标与字体 | 探针/黑盒/单测 | 图标字体 `font/woff2`、immutable、版本 hash；无标记 404；旧图标名全部映射；文件图标保留 | 通过 | `selftest-rust.sh`、`cargo test` 输出 |
 | F-121 | 导出字体 | 导出单文件 HTML / 离线包 | HTML 3 个 `data:font/woff2;base64,`、无 `/_assets/` 字体 URL；离线包 `offline.css` 同 | 通过 | 探针（浏览器）与 `build_zip_handles_chinese_markdown_links`（Rust） |
 | F-121 | 减少动态效果 | 探针 `prefers-reduced-motion: reduce` | 卡片动画 `none`、过渡 `0s`、ripple 不挂载 | 通过 | 探针输出 |
-| F-121 | 布局回归 | 探针 1440/1600/1280/1200/390 轮次 | 主岛/TOC/目录/源码布局与旧几何一致，584 项全过 | 通过 | 探针输出 |
+| F-121 | 布局回归 | 探针 1440/1600/1280/1200/390 轮次 | 主岛/TOC/目录/源码布局与旧几何一致，588 项全过 | 通过 | 探针输出 |
 
 ## 发现与修复
 
+- 媒体预览与 `--max-preview` 冲突收敛：确定 `--max-preview` 只限制需要服务端渲染/嗅探的 Markdown、源码与文本；图片/音视频由浏览器原生解码，服务端流式发原字节，目录行始终带 `data-media`，超限仍进预览岛且直接打开仍内联，只有 `?download=1` 强制附件。服务端单测覆盖 png/mp4/wav 在 5 字节上限下的直接访问、下载与目录预览标记，黑盒在 100 字节上限下用 208 字节 `big.png` 验证同一条路径；文档同步更新 `advanced.md`、`install.md`、`manual/README.md`、`preview/*`、ADR 0002/0041、F-05/F-105 与 `tests/fixtures/media-preview/README.md`。
+- 图片预览关闭闪屏修复：关闭动画原来直接在 `<dialog>` 上做 `opacity: 1 → 0`，但 dialog 内含带 `backdrop-filter: blur(10px)` 的 `.media-panel`；淡出过程中滤镜/合成层被 Chrome 提前丢掉，同时 `::backdrop` 保持不透明 140ms 后才随 `dialog.close()` 瞬间消失，screencast 帧平均亮度先降到 194 再跳到 226，看起来就是闪一下。现改为与打开动画对称：dialog 只做 `transform: scale(1 → .97)`，内容层 `.media-inner` 做 `opacity: 1 → 0`，`.media-viewer.is-closing::backdrop` 用 `media-backdrop-out` 同步淡出 140ms 后关闭；帧亮度序列改为 212 → 212 → 212 → 212 → 216 → 227 平滑过渡，并新增探针断言限制关闭动画不能淡出 dialog 本体且背景动画必须为 `media-backdrop-out`。
+- 顶栏图标间距与水平对齐：左侧 brand→nav 受旧 `.topbar { gap: 10px }` 影响为 10px，右侧 `.topbar-actions { gap: 4px }` 为 4px；搜索按钮包在块级 `.search-wrap` 中产生 33px 行盒，图标中心比其余三个高 0.5px。现统一 `.topbar` 与 `.topbar-actions` 间距为 4px，`search-wrap` 改为 flex 居中，`.icon-btn` 清零 UA 按钮 padding；四个按钮均为 32×32、中心同为 (cy=40)，图标与按钮中心完全一致，并新增探针断言。
+- 字体使用核查：运行时抽查目录、文档、源码、搜索与普通文档页，界面/正文为 Roboto，代码/片段为 Roboto Mono，界面图标为 Material Symbols Rounded，中文回退系统字体；发现源码页行号 `<pre class="gutter">` 未指定字体，普通源码落到浏览器默认 monospace，大源码分块落到 SF Mono，与代码区 Roboto Mono 不一致；已统一为 `var(--md-ref-typeface-code)` 并加入大小源码探针断言。
 - 导出图片底部裁切修复：`renderCanvas` 原来直接用 `article.scrollHeight` 作为 SVG/画布高度，但克隆体不在 `.doc-prose` 内会套用基础 `.markdown-body` 的 `padding: 30px 30px 58px`，且末尾子元素外边距不再折叠，克隆体比原文章高 79px，底部最后几行被裁掉；现在先在隐藏 host 中测量克隆体实际高度再决定 SVG/画布尺寸，同时把 Roboto/Roboto Mono 以 data URI 注入 SVG 样式（跳过站点 `@font-face` URL），并补充底部红色标记像素断言。
 - 首页入口与品牌标调整（ADR 0043）：顶栏首页入口从蓝色 M 图片改为 Material Symbols `home` 图标；删除 `assets/favicon.svg`/`favicon.png`、对应资产路由与内嵌常量，页面图标链接改为 `data:,` 占位；原型同步去掉品牌图片与 favicon 依赖。
 - 主岛顶部间距统一：`.gap-crumb` 作为 `.app` 的 flex 子项原先可随页面内容高度被压缩（首页 35px、子目录 38px、文档页 32px），导致进入子目录后主岛与顶栏距离变宽；现固定 `flex: 0 0 auto; height: 38px`，所有页面顶部间距恒为 38px，并补充探针断言。

@@ -540,6 +540,7 @@ MP="$TMP/maxprev"
 mkdir -p "$MP"
 printf 'small big hit\n' >"$MP/small.md"
 for i in $(seq 1 40); do printf 'big huge %s\n' "$i"; done >"$MP/huge.md"
+{ printf '\211PNG\r\n\032\n'; dd if=/dev/zero bs=200 count=1 2>/dev/null; } >"$MP/big.png"
 MP_PORT="$((BASE_PORT + 3))"
 start_server_at "$MP_PORT" "$MP" --trust --max-preview 100 --export-max-bytes 1K --export-max-pages 3 --export-max-depth 2 --port-tries 0
 wait_http "$MP_PORT" || { echo "max-preview server failed"; exit 2; }
@@ -551,6 +552,10 @@ chk "trusted 根可跟随导出链接" "$(curl -s "$MPB/small.md")" 'data-export
 chk "上限内仍渲染" "$(curl -s "$MPB/small.md")" "small big hit"
 chk "超限强制下载" "$(header "$MPB/huge.md" content-disposition)" "attachment"
 chk "超限内容完整" "$(curl -s -o /dev/null -w '%{size_download}' "$MPB/huge.md")" "$(wc -c <"$MP/huge.md" | tr -d ' ')"
+chk "超限媒体目录行仍可预览" "$(curl -s "$MPB/")" 'data-media="image" data-media-src="/big.png"'
+nchk "超限媒体直接打开不强制下载" "$(header "$MPB/big.png" content-disposition)" "attachment"
+chk "超限媒体直接打开仍内联" "$(ctype "$MPB/big.png")" "image/png"
+chk "超限媒体下载仍强制附件" "$(header "$MPB/big.png?download=1" content-disposition)" "attachment"
 MP_SEARCH="$(curl -s "$MPB/search?__mdview=search&q=big" | sed 's#.*<main class="main">##' | sed 's#</main>.*##')"
 chk "搜索仍命中上限内文件" "$MP_SEARCH" "small.md"
 nchk "搜索跳过超限文件" "$MP_SEARCH" "huge.md"

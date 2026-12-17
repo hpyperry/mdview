@@ -1310,7 +1310,11 @@ async fn handle_file(
         };
     }
 
-    let force_download = explicit_download || (state.max_preview > 0 && size > state.max_preview);
+    // 图片/音视频是浏览器原生媒体，服务端只流式发原字节，不渲染也不嗅探内容；
+    // 预览岛与直接打开都按原字节返回。`--max-preview` 只限制需要服务端处理的
+    // 文档/源码/文本，媒体下载始终走 `?download=1`。
+    let force_download = explicit_download
+        || (state.max_preview > 0 && size > state.max_preview && media_kind(path).is_none());
     if force_download {
         return serve_file(state, path, &info, size, true, is_head).await;
     }
@@ -6808,8 +6812,10 @@ mod tests {
     #[tokio::test]
     async fn max_preview_forces_download() {
         let dir = fixture();
+        std::fs::write(dir.path().join("clip.mp4"), [0u8; 8]).unwrap();
+        std::fs::write(dir.path().join("tone.wav"), [0u8; 8]).unwrap();
         let app = app(state(dir.path(), false, 5, 0));
-        let (status, headers, body) = call(app, Method::GET, "/b.txt").await;
+        let (status, headers, body) = call(app.clone(), Method::GET, "/b.txt").await;
         assert_eq!(status, StatusCode::OK);
         assert!(
             headers
@@ -6820,6 +6826,46 @@ mod tests {
                 .contains("attachment")
         );
         assert_eq!(body, b"hello\nworld\n");
+
+        // 超过 --max-preview 的图片/音视频仍按原字节内联，目录行保留预览标记；
+        // 只有显式 ?download=1 才强制附件。
+        for (path, mime) in [
+            ("/img.png", "image/png"),
+            ("/clip.mp4", "video/mp4"),
+            ("/tone.wav", "audio/"),
+        ] {
+            let (status, headers, body) = call(app.clone(), Method::GET, path).await;
+            assert_eq!(status, StatusCode::OK, "{path}");
+            assert!(!headers.contains_key(header::CONTENT_DISPOSITION), "{path}");
+            assert!(
+                headers
+                    .get(header::CONTENT_TYPE)
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+                    .starts_with(mime),
+                "{path}"
+            );
+            assert_eq!(body.len(), 8, "{path}");
+
+            let (status, headers, _) =
+                call(app.clone(), Method::GET, &format!("{path}?download=1")).await;
+            assert_eq!(status, StatusCode::OK, "{path}");
+            assert!(
+                headers
+                    .get(header::CONTENT_DISPOSITION)
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+                    .contains("attachment"),
+                "{path}"
+            );
+        }
+        let (_, _, body) = call(app, Method::GET, "/").await;
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("data-media=\"image\" data-media-src=\"/img.png\""));
+        assert!(html.contains("data-media=\"video\" data-media-src=\"/clip.mp4\""));
+        assert!(html.contains("data-media=\"audio\" data-media-src=\"/tone.wav\""));
     }
 
     #[test]

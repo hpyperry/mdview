@@ -354,7 +354,7 @@ button, input { font: inherit; }
 /* top bar */
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; border: 1px solid transparent; border-radius: 6px;
+  width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: 6px;
   background: transparent; color: var(--muted); cursor: pointer; flex: 0 0 auto;
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--fg); border-color: var(--border); }
@@ -838,8 +838,12 @@ body[data-page="source"] .source { min-height: 100%; }
 }
 .media-viewer.is-web-full { width: 100vw; height: 100vh; border-radius: 0; border-color: transparent; box-shadow: none; }
 .media-viewer::backdrop { background: rgba(0, 0, 0, .18); animation: media-backdrop-in .18s ease; }
+.media-viewer.is-closing::backdrop { animation: media-backdrop-out .14s cubic-bezier(.4, 0, 1, 1) forwards; }
 @keyframes media-backdrop-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .media-viewer::backdrop { animation: none; } }
+@keyframes media-backdrop-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .media-viewer::backdrop, .media-viewer.is-closing::backdrop { animation: none; }
+}
 .media-panel {
   display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: inherit;
   position: relative; overflow: hidden;
@@ -946,7 +950,7 @@ body[data-page="source"] .source { min-height: 100%; }
   box-shadow: var(--shadow), var(--shadow-float);
   pointer-events: none;
 }
-.search-wrap { position: relative; }
+.search-wrap { position: relative; display: flex; align-items: center; }
 .search-pop {
   position: absolute;
   top: calc(100% + 9px);
@@ -1920,6 +1924,8 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: 
 
 /* 顶栏与浮层 */
 .topbar {
+  /* 左右图标组间距一致：brand→nav 与 search→appearance 都是 4px */
+  gap: 4px;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-corner-extra-large);
   background: var(--md-sys-color-topbar-bg);
@@ -2326,6 +2332,7 @@ body[data-page="other"] .content-card { box-shadow: none; }
   background: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-outline);
   border: 0;
+  font-family: var(--md-ref-typeface-code);
 }
 .source .gutter a:hover, .source-chunk .gutter a:hover { color: var(--md-sys-color-accent); }
 .source .gutter a.target, .source-chunk .gutter a.target { background: var(--md-sys-color-accent-container); color: var(--md-sys-color-on-surface); }

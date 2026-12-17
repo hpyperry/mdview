@@ -41,4 +41,4 @@
   （Chrome 实测 `activeElement` 会停在 `body`）。
 - 带修饰键（Cmd/Ctrl/Shift/Alt）或中键的点击**不劫持**，照旧走浏览器的
   「新标签打开 / 另存为」—— 这层链接同时是原图的入口，抢掉它就没别的出口了。
-- 超过 `--max-preview` 的图片本来就由服务端改为下载（页面上是裂图），点它也就变成下载。
+- 图片不受 `--max-preview` 限制（[ADR 0041](0041-media-preview-island.md)）：超限也按原字节内联，并由媒体预览岛打开；`?download=1` 仍强制下载。

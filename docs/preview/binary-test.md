@@ -6,7 +6,7 @@
 
 | 顺序 | 条件 | 结果 |
 |---|---|---|
-| 1 | 超过 `--max-preview`（默认 **20 MiB**） | 准确类型 + `Content-Disposition: attachment` → **下载** |
+| 1 | 超过 `--max-preview`（默认 **20 MiB**）的文档/源码/文本 | 准确类型 + `Content-Disposition: attachment` → **下载**（图片与音视频仍内联预览） |
 | 2 | 命中源码/配置扩展名表 | **源码查看页**（行号 + 客户端高亮） |
 | 3 | 命中内置 MIME 表 | 按表（图片/PDF…） |
 | 4 | **无扩展名** | 看开头 **512 字节**有无 NUL：有→下载，无→按文本预览 |
@@ -52,10 +52,12 @@
 | [big.md](large/big.md) | 21 MiB | ⬇️ 下载（**注意：不渲染**）|
 | [big.txt](large/big.txt) | 22 MiB | ⬇️ 下载 |
 | [big.bin](large/big.bin) | 23 MiB | ⬇️ 下载 |
-| [big.png](large/big.png) | 24 MiB | ⬇️ 下载（**超限的图片也不显示**）|
+| [big.png](large/big.png) | 24 MiB | 🖼️ 仍内联返回（媒体不受限制；示例是稀疏文件，解码会失败）|
 | [noext_big](large/noext_big) | 25 MiB | ⬇️ 下载（先撞大小限制，不看嗅探）|
 
-### 关键对照：`?raw=1` 也不能绕过
+### 关键对照：`?raw=1` 也不能绕过文档上限
+
+图片与音视频不受 `--max-preview` 限制；媒体下载请用 `?download=1`。
 
 - [big.md](large/big.md) → 下载
 - [big.md?raw=1](large/big.md?raw=1) → **同样下载**（源码视图也受上限约束）

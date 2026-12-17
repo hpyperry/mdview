@@ -33,7 +33,7 @@ pub struct Cli {
     #[arg(long)]
     pub safe: bool,
 
-    /// 超过该大小的文件不再预览，改为下载；0 = 不限制
+    /// 超过该大小的文档/文本不再预览，改为下载（图片与音视频仍预览）；0 = 不限制
     #[arg(long = "max-preview", default_value = "20M")]
     pub max_preview: String,
 
