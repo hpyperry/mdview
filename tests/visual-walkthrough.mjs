@@ -169,6 +169,11 @@ async function writeTourFixture(root) {
   await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', 'clip.mp4'), join(root, 'clip.mp4'));
   await copyFile(join(REPO, 'tests', 'fixtures', 'export-artifact', 'pic.png'), join(root, 'diagram.png'));
   await writeFile(
+    join(root, 'large.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 2400 1600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0969da"/><stop offset="1" stop-color="#bd93f9"/></linearGradient></defs><rect width="2400" height="1600" fill="url(#g)"/><text x="1200" y="840" text-anchor="middle" font-family="sans-serif" font-size="120" fill="#ffffff">Large Image 2400 x 1600</text></svg>\n',
+  );
+  await writeFile(join(root, 'large-image.md'), '# 大图预览\n\n![large](large.svg)\n');
+  await writeFile(
     join(root, 'README.md'),
     `# Material 3 视觉巡览
 
@@ -184,6 +189,12 @@ async function writeTourFixture(root) {
 | 主色 | #0969da | #bd93f9 |
 | 容器 | #ddf4ff | #44475a |
 | 错误 | #cf222e | #ff5555 |
+
+## 宽表格与短列
+
+| 列一 | 列二 | 列三 | 列四 |
+| --- | --- | --- | --- |
+| AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA | https://example.com/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb | 短 | 末尾很长的一段中文内容用来测试打印分页与列宽分配是否会被裁切 |
 
 ## 代码块
 
@@ -590,6 +601,29 @@ async function main() {
       await evaluate('document.querySelector("a.zoom")?.click()');
     }, { waitFor: 'document.querySelector("dialog.media-viewer")?.open === true' });
 
+    await step('doc-large-image', '文档页：大图预览自适应居中（2400×1600）', async () => {
+      await goto('/large-image.md');
+      await clickSelector('a.zoom');
+      await sleep(250);
+      const geom = await evaluate(`(() => {
+        const img = document.querySelector('.media-image');
+        const stage = document.querySelector('.media-stage');
+        if (!img || !stage || !img.complete || !img.naturalWidth) return null;
+        const ir = img.getBoundingClientRect();
+        const sr = stage.getBoundingClientRect();
+        return {
+          dx: Math.abs((ir.left + ir.width / 2) - (sr.left + sr.width / 2)),
+          dy: Math.abs((ir.top + ir.height / 2) - (sr.top + sr.height / 2)),
+          inside: ir.left >= sr.left - 1 && ir.right <= sr.right + 1 && ir.top >= sr.top - 1 && ir.bottom <= sr.bottom + 1,
+          label: document.querySelector('.media-scale')?.textContent || '',
+        };
+      })()`);
+      if (!geom) throw new Error('large image not ready');
+      if (geom.dx > 2 || geom.dy > 2 || !geom.inside || geom.label === '100%') {
+        throw new Error(`large image not fit/centered: ${JSON.stringify(geom)}`);
+      }
+    }, { waitFor: 'document.querySelector("dialog.media-viewer")?.open === true && document.querySelector(".media-image")?.complete === true' });
+
     await step('doc-thin-toc', '文档页：1200 宽细轨目录', async () => {
       await viewport(1200, 900, false);
       await goto('/README.md');
@@ -754,7 +788,7 @@ h1 { font-size: 24px; margin: 0 0 8px; }
   await writeFile(join(outDir, 'index.html'), html);
   console.log(`\nTOTAL=${results.length} PASS=${results.length - failed.length} FAIL=${failed.length}`);
   console.log(`截图与画册：${join(outDir, 'index.html')}`);
-  if (failed.length) process.exit(1);
+  process.exit(failed.length ? 1 : 0);
 }
 
 main().catch((error) => {

@@ -49,6 +49,17 @@ function mountIdle(island: IslandDefinition): void {
   else window.setTimeout(() => run(island), 0);
 }
 
+/// 服务端渲染的 Markdown 表格已包在 .table-scroll 中；裸 HTML <table> 在这里补齐。
+function wrapRawTables(): void {
+  for (const table of Array.from(document.querySelectorAll<HTMLTableElement>('.markdown-body table'))) {
+    if (table.parentElement?.classList.contains('table-scroll')) continue;
+    const wrap = document.createElement('div');
+    wrap.className = 'table-scroll';
+    table.parentNode?.insertBefore(wrap, table);
+    wrap.appendChild(table);
+  }
+}
+
 const RIPPLE_SELECTOR = [
   '.icon-btn', '.action', '.nav-row', '.dir-sort', '.appearance-opt', '.export-choice',
   '.copy-btn', '.media-btn', '.toc-link', '.toc-top', '.toc-rail-btn', '.toc-close',
@@ -87,6 +98,7 @@ function initRipple(): void {
 function boot(): void {
   document.documentElement.classList.remove('no-js');
   document.documentElement.classList.add('js');
+  wrapRawTables();
   initRipple();
   window.__mdviewIslands = { mounted: [], errors: [] };
 

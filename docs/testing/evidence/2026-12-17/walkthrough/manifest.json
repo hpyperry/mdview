@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-17T12:40:00.478Z",
+  "generatedAt": "2026-12-17T12:49:23.715Z",
   "binary": "/Users/hpy/dev/PROJECTS/vibes/md-preview/target/release/mdview",
   "chrome": "Google Chrome 159.0.8154.60",
   "outDir": "/Users/hpy/dev/PROJECTS/vibes/md-preview/docs/testing/evidence/2026-12-17/walkthrough",
-  "total": 33,
+  "total": 34,
   "failed": 0,
   "results": [
     {
@@ -15,7 +15,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1154
+      "ms": 1153
     },
     {
       "name": "directory-dark",
@@ -37,7 +37,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 435
+      "ms": 412
     },
     {
       "name": "directory-search-pop",
@@ -48,7 +48,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 984
+      "ms": 991
     },
     {
       "name": "directory-appearance-pop",
@@ -59,7 +59,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1003
+      "ms": 996
     },
     {
       "name": "directory-row-more",
@@ -70,7 +70,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 964
+      "ms": 970
     },
     {
       "name": "directory-media-preview",
@@ -81,7 +81,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1019
+      "ms": 1020
     },
     {
       "name": "directory-sort",
@@ -92,7 +92,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 981
+      "ms": 966
     },
     {
       "name": "archive-directory",
@@ -114,7 +114,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1154
+      "ms": 1181
     },
     {
       "name": "doc-dark",
@@ -125,7 +125,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(40, 42, 54)",
       "issues": [],
-      "ms": 449
+      "ms": 451
     },
     {
       "name": "doc-code-copied",
@@ -136,7 +136,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 445
+      "ms": 448
     },
     {
       "name": "doc-find-panel",
@@ -147,7 +147,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1108
+      "ms": 1111
     },
     {
       "name": "doc-export-menu",
@@ -158,7 +158,7 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 973
+      "ms": 978
     },
     {
       "name": "doc-media-dialog",
@@ -169,89 +169,100 @@
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1016
+      "ms": 1026
+    },
+    {
+      "name": "doc-large-image",
+      "title": "文档页：大图预览自适应居中（2400×1600）",
+      "screenshot": "16-doc-large-image.png",
+      "url": "/large-image.md",
+      "theme": "light",
+      "viewport": "1440x900",
+      "bodyBg": "rgb(246, 248, 250)",
+      "issues": [],
+      "ms": 1429
     },
     {
       "name": "doc-thin-toc",
       "title": "文档页：1200 宽细轨目录",
-      "screenshot": "16-doc-thin-toc.png",
+      "screenshot": "17-doc-thin-toc.png",
       "url": "/README.md",
       "theme": "light",
       "viewport": "1200x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1278
+      "ms": 1283
     },
     {
       "name": "doc-thin-toc-pop",
       "title": "文档页：1200 细轨展开大纲浮层",
-      "screenshot": "17-doc-thin-toc-pop.png",
+      "screenshot": "18-doc-thin-toc-pop.png",
       "url": "/README.md",
       "theme": "light",
       "viewport": "1200x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 308
+      "ms": 347
     },
     {
       "name": "doc-thin-toc-click",
       "title": "文档页：真实鼠标点击浮层大纲链接",
-      "screenshot": "18-doc-thin-toc-click.png",
+      "screenshot": "19-doc-thin-toc-click.png",
       "url": "/README.md",
       "theme": "light",
       "viewport": "1200x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 625
+      "ms": 637
     },
     {
       "name": "doc-tablet-1180",
       "title": "文档页：1180 宽细轨与悬停刻度",
-      "screenshot": "19-doc-tablet-1180.png",
+      "screenshot": "20-doc-tablet-1180.png",
       "url": "/README.md",
       "theme": "light",
       "viewport": "1180x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1252
+      "ms": 1249
     },
     {
       "name": "doc-mobile",
       "title": "文档页：390px 移动布局",
-      "screenshot": "20-doc-mobile.png",
+      "screenshot": "21-doc-mobile.png",
       "url": "/README.md",
       "theme": "light",
       "viewport": "390x844",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1264
+      "ms": 1262
     },
     {
       "name": "directory-mobile",
       "title": "目录页：390px 移动布局",
-      "screenshot": "21-directory-mobile.png",
+      "screenshot": "22-directory-mobile.png",
       "url": "/",
       "theme": "light",
       "viewport": "390x844",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1239
+      "ms": 1242
     },
     {
       "name": "search-results",
       "title": "搜索页：结果列表",
-      "screenshot": "22-search-results.png",
+      "screenshot": "23-search-results.png",
       "url": "/search?__mdview=search&q=Material",
       "theme": "light",
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1289
+      "ms": 1316
     },
     {
       "name": "search-empty",
       "title": "搜索页：无结果空态",
-      "screenshot": "23-search-empty.png",
+      "screenshot": "24-search-empty.png",
       "url": "/search?__mdview=search&q=zzzz-no-such-keyword",
       "theme": "light",
       "viewport": "1440x900",
@@ -262,62 +273,62 @@
     {
       "name": "search-dark",
       "title": "搜索页：深色 Dracula",
-      "screenshot": "24-search-dark.png",
+      "screenshot": "25-search-dark.png",
       "url": "/search?__mdview=search&q=Material",
       "theme": "dark",
       "viewport": "1440x900",
       "bodyBg": "rgb(40, 42, 54)",
       "issues": [],
-      "ms": 1153
+      "ms": 1146
     },
     {
       "name": "source-light",
       "title": "源码页：Rust + minimap（浅色）",
-      "screenshot": "25-source-light.png",
+      "screenshot": "26-source-light.png",
       "url": "/small.rs",
       "theme": "light",
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1149
+      "ms": 1157
     },
     {
       "name": "source-dark",
       "title": "源码页：深色 Dracula",
-      "screenshot": "26-source-dark.png",
+      "screenshot": "27-source-dark.png",
       "url": "/small.rs",
       "theme": "dark",
       "viewport": "1440x900",
       "bodyBg": "rgb(40, 42, 54)",
       "issues": [],
-      "ms": 431
+      "ms": 435
     },
     {
       "name": "source-find",
       "title": "源码页：页内查找命中",
-      "screenshot": "27-source-find.png",
+      "screenshot": "28-source-find.png",
       "url": "/small.rs",
       "theme": "light",
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 1292
+      "ms": 1287
     },
     {
       "name": "source-large",
       "title": "大源码页：260 行分块/滚动容器",
-      "screenshot": "28-source-large.png",
+      "screenshot": "29-source-large.png",
       "url": "/big.rs",
       "theme": "dark",
       "viewport": "1440x900",
       "bodyBg": "rgb(40, 42, 54)",
       "issues": [],
-      "ms": 1198
+      "ms": 1201
     },
     {
       "name": "source-html",
       "title": "HTML 源码页：?raw=1 预览入口",
-      "screenshot": "29-source-html.png",
+      "screenshot": "30-source-html.png",
       "url": "/demo.html?raw=1",
       "theme": "light",
       "viewport": "1440x900",
@@ -328,46 +339,46 @@
     {
       "name": "html-standalone",
       "title": "受信任 HTML 原文页（不套外壳）",
-      "screenshot": "30-html-standalone.png",
+      "screenshot": "31-html-standalone.png",
       "url": "/demo.html",
       "theme": "system",
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 922
+      "ms": 939
     },
     {
       "name": "trust-interstitial",
       "title": "未信任中断页（一次性令牌）",
-      "screenshot": "31-trust-interstitial.png",
+      "screenshot": "32-trust-interstitial.png",
       "url": "/README.md",
       "theme": "system",
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 961
+      "ms": 957
     },
     {
       "name": "error-404",
       "title": "错误页：404",
-      "screenshot": "32-error-404.png",
+      "screenshot": "33-error-404.png",
       "url": "/no-such-file.md",
       "theme": "light",
       "viewport": "1440x900",
       "bodyBg": "rgb(246, 248, 250)",
       "issues": [],
-      "ms": 945
+      "ms": 950
     },
     {
       "name": "print-doc",
       "title": "文档页：打印介质布局",
-      "screenshot": "33-print-doc.png",
+      "screenshot": "34-print-doc.png",
       "url": "/README.md",
       "theme": "light",
       "viewport": "1440x900",
       "bodyBg": "rgb(255, 255, 255)",
       "issues": [],
-      "ms": 1192
+      "ms": 1191
     }
   ]
 }

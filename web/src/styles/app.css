@@ -594,9 +594,11 @@ html.no-js .export-action { display: none !important; }
   overflow-x: auto;
 }
 .markdown-body th, .markdown-body td { padding: 7px 10px; }
-/* 表格带竖线：单元格四边描边，表头用浅底区分 */
+/* 表格带竖线：单元格四边描边，表头用浅底区分；外层 .table-scroll 负责窄屏横向滚动 */
 .markdown-body table { border-collapse: collapse; }
-.markdown-body th, .markdown-body td { border: 1px solid var(--border); }
+.markdown-body .table-scroll { display: block; width: 100%; max-width: 100%; margin: 12px 0 18px; overflow-x: auto; }
+.markdown-body .table-scroll > table { display: table; width: 100%; max-width: none; margin: 0; overflow: visible; border-collapse: collapse; table-layout: auto; }
+.markdown-body th, .markdown-body td { border: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; word-break: break-word; min-width: 4em; }
 .markdown-body thead th { background: var(--surface-2); border-bottom-color: var(--border-strong); }
 /* 任务列表：复选框只读，条目去掉项目符号 */
 .markdown-body ul.contains-task-list { padding-left: 1.5em; }
@@ -870,7 +872,7 @@ body[data-page="source"] .source { min-height: 100%; }
 .media-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; cursor: grab; background: transparent; }
 .media-stage:active { cursor: grabbing; }
 .media-stage.media-kind-video, .media-stage.media-kind-audio { cursor: default; }
-.media-image { display: block; max-width: none; max-height: none; user-select: none; -webkit-user-drag: none; transform-origin: center center; will-change: transform; }
+.media-image { position: absolute; left: 50%; top: 50%; display: block; max-width: none; max-height: none; user-select: none; -webkit-user-drag: none; transform-origin: center center; will-change: transform; }
 .media-video { display: block; max-width: 92vw; max-height: calc(100vh - 90px); background: #000; border-radius: 8px; }
 .media-audio { width: min(420px, 80vw); }
 .media-audio-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 32px 28px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
@@ -2262,7 +2264,9 @@ body[data-page="other"] .content-card { box-shadow: none; }
 .markdown-body blockquote :last-child { margin-bottom: 0; }
 .markdown-body img { border-radius: var(--md-sys-shape-corner-medium); }
 .markdown-body table { border-collapse: collapse; }
-.markdown-body th, .markdown-body td { border: 1px solid var(--md-sys-color-outline-variant); padding: 8px 12px; }
+.markdown-body .table-scroll { display: block; width: 100%; max-width: 100%; margin: 12px 0 18px; overflow-x: auto; }
+.markdown-body .table-scroll > table { display: table; width: 100%; max-width: none; margin: 0; overflow: visible; border-collapse: collapse; table-layout: auto; }
+.markdown-body th, .markdown-body td { border: 1px solid var(--md-sys-color-outline-variant); padding: 8px 12px; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; min-width: 4em; }
 .markdown-body thead th { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); border-bottom-color: var(--md-sys-color-outline); }
 .markdown-body tr:nth-child(even) td { background: var(--md-sys-color-surface-container-low); }
 .markdown-body hr { border: 0; height: 1px; background: var(--md-sys-color-outline-variant); }
@@ -2558,4 +2562,16 @@ body[data-page="other"] .content-card { box-shadow: none; }
   .topbar, .nav-panel, .nav-scrim, .page-head, .doc-head, .island-head, .gap-crumb, .find-panel, .toc-rail, .toc-inline, .media-viewer, .totop, .code-bar, .card-scrollbar { display: none !important; }
   .content-card { border: 0 !important; box-shadow: none !important; background: transparent !important; }
   a { color: var(--accent); }
+  /* PDF/打印：宽表格固定布局并允许断词换行，避免右侧列被裁掉 */
+  .markdown-body .table-scroll { overflow: visible !important; }
+  .markdown-body table, .markdown-body .table-scroll > table {
+    display: table !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    overflow: visible !important;
+    break-inside: auto;
+  }
+  .markdown-body th, .markdown-body td { min-width: 0 !important; white-space: normal !important; overflow-wrap: anywhere !important; word-break: break-word !important; }
+  .markdown-body th *, .markdown-body td * { white-space: normal !important; overflow-wrap: anywhere !important; word-break: break-word !important; }
 }

@@ -198,6 +198,20 @@ async function writeFixture(root) {
     (_, i) => `## Long Section ${String(i + 1).padStart(2, '0')}\n\n第 ${i + 1} 节正文。`,
   ).join('\n\n');
   await writeFile(join(root, 'long.md'), `# Long Document\n\n${longSections}\n\n${filler}\n`);
+  await writeFile(
+    join(root, 'large.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 2400 1600"><rect width="2400" height="1600" fill="#0969da"/><rect x="400" y="300" width="1600" height="1000" rx="48" fill="#ddf4ff"/><circle cx="1200" cy="800" r="320" fill="#bd93f9"/></svg>\n',
+  );
+  await writeFile(join(root, 'large-image.md'), '# Large Image\n\n![large](large.svg)\n');
+  await writeFile(
+    join(root, 'table-columns.md'),
+    '# 表格列宽\n\n| 名称 | 状态 | 说明 |\n| --- | --- | --- |\n| alpha | OK | ' + 'https://example.com/' + 'a'.repeat(120) + ' |\n',
+  );
+  await writeFile(
+    join(root, 'wide-table.md'),
+    '# Wide Table\n\n| 列一 | 列二 | 列三 | 列四 |\n| --- | --- | --- | --- |\n| ' + 'A'.repeat(120) + ' | ' + 'https://example.com/' + 'b'.repeat(120) + ' | 短 | 末尾很长的一段中文内容用来测试打印分页与列宽分配是否会被裁切 |\n',
+  );
+
   await writeFile(join(root, 'sub', 'page.md'), '# Sub\n\n[上级](/) · ![图](img.png)\n');
   await writeFile(
     join(root, 'page.html'),
@@ -846,6 +860,41 @@ async function main() {
     check('Esc 取消关闭预览岛', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
     check('键盘关闭把焦点还给图片链接', await waitFor('document.activeElement === document.querySelector("a.zoom")', 2000));
 
+    await goto('/large-image.md');
+    await evaluate(`document.querySelector('a.zoom').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))`);
+    check('大图预览打开', await waitFor('document.querySelector("dialog.media-viewer")?.open === true && document.querySelector(".media-image")?.complete === true && document.querySelector(".media-image")?.naturalWidth > 0', 3000));
+    await sleep(150);
+    const largeImage = await evaluate(`(() => {
+      const img = document.querySelector('.media-image');
+      const stage = document.querySelector('.media-stage');
+      const ir = img.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      return {
+        fitLabel: document.querySelector('.media-scale')?.textContent || '',
+        centerDx: Math.abs((ir.left + ir.width / 2) - (sr.left + sr.width / 2)),
+        centerDy: Math.abs((ir.top + ir.height / 2) - (sr.top + sr.height / 2)),
+        inside: ir.left >= sr.left - 1 && ir.right <= sr.right + 1 && ir.top >= sr.top - 1 && ir.bottom <= sr.bottom + 1,
+      };
+    })()`);
+    check(
+      '大图预览自适应居中',
+      largeImage.centerDx <= 2 && largeImage.centerDy <= 2 && largeImage.inside && largeImage.fitLabel !== '100%',
+      JSON.stringify(largeImage),
+    );
+    await evaluate('document.querySelector("[data-media=close]").click()');
+    await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000);
+
+    await goto('/table-columns.md');
+    const columns = await evaluate(`(() => {
+      const cells = document.querySelectorAll('.markdown-body tbody td');
+      const second = cells[1].getBoundingClientRect();
+      const third = cells[2].getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(cells[1]);
+      return { secondWidth: Math.round(second.width), secondLines: range.getClientRects().length, thirdWidth: Math.round(third.width) };
+    })()`);
+    check('表格短列正常平铺', columns.secondWidth >= 45 && columns.secondLines === 1 && columns.thirdWidth > columns.secondWidth, JSON.stringify(columns));
+
     console.log('== blockquote spacing ==');
     await goto('/quote.md');
     check('无代码文档不加载 highlight.js', (await evaluate(`!document.querySelector('script[src*="/_assets/highlight.js"]')`)) === true);
@@ -1170,6 +1219,31 @@ async function main() {
     check('打印隐藏顶栏与页头', printState.topbar === 'none' && printState.head === 'none', JSON.stringify(printState));
     check('打印强制浅色', printState.background === 'rgb(255, 255, 255)', JSON.stringify(printState));
     check('打印正文不限宽', printState.maxWidth === 'none', JSON.stringify(printState));
+    await goto('/wide-table.md');
+    await page.send('Emulation.setEmulatedMedia', { media: 'print' });
+    const printTable = await evaluate(`(() => {
+      const wrap = document.querySelector('.markdown-body .table-scroll');
+      const table = wrap?.querySelector('table');
+      const body = document.querySelector('.markdown-body');
+      if (!wrap || !table || !body) return null;
+      const tr = table.getBoundingClientRect();
+      const br = body.getBoundingClientRect();
+      const cells = [...table.querySelectorAll('th, td')];
+      const lastRight = Math.max(...cells.map((cell) => cell.getBoundingClientRect().right));
+      return {
+        display: getComputedStyle(table).display,
+        overflow: getComputedStyle(wrap).overflowX,
+        layout: getComputedStyle(table).tableLayout,
+        insideBody: tr.width <= br.width + 1 && lastRight <= br.right + 1,
+        noOverflow: document.documentElement.scrollWidth <= innerWidth + 1,
+      };
+    })()`);
+    await page.send('Emulation.setEmulatedMedia', { media: '' });
+    check(
+      '打印宽表格不裁切',
+      printTable !== null && printTable.display === 'table' && printTable.overflow === 'visible' && printTable.layout === 'fixed' && printTable.insideBody && printTable.noOverflow,
+      JSON.stringify(printTable),
+    );
 
     console.log('== export image inline ==');
     await goto('/image-export.md');
@@ -1900,24 +1974,55 @@ async function main() {
       JSON.stringify(narrowProse),
     );
     const wideTable = await evaluate(`(() => {
+      const wrap = document.createElement('div');
+      wrap.className = 'table-scroll';
       const table = document.createElement('table');
-      const long = 'x'.repeat(160);
-      table.innerHTML = '<tbody><tr><td>' + long + '</td><td>' + long + '</td></tr></tbody>';
-      document.querySelector('.doc-prose .markdown-body').appendChild(table);
-      const style = getComputedStyle(table);
+      const long = 'x'.repeat(60);
+      table.innerHTML = '<tbody><tr>' + Array.from({ length: 10 }, () => '<td>' + long + '</td>').join('') + '</tr></tbody>';
+      wrap.appendChild(table);
+      document.querySelector('.doc-prose .markdown-body').appendChild(wrap);
+      const style = getComputedStyle(wrap);
       const result = {
         overflowX: style.overflowX,
-        display: style.display,
-        scrollable: table.scrollWidth > table.clientWidth,
-        exceeds: table.scrollWidth > 340,
+        display: getComputedStyle(table).display,
+        scrollable: wrap.scrollWidth > wrap.clientWidth + 1,
+        exceeds: wrap.scrollWidth > 340,
       };
-      table.remove();
+      wrap.remove();
       return result;
     })()`);
     check(
       '390 宽表格横向滚动',
-      wideTable.overflowX === 'auto' && wideTable.display === 'block' && wideTable.scrollable && wideTable.exceeds,
+      wideTable.overflowX === 'auto' && wideTable.display === 'table' && wideTable.scrollable && wideTable.exceeds,
       JSON.stringify(wideTable),
+    );
+    const tableColumns = await evaluate(`(() => {
+      const wrap = document.createElement('div');
+      wrap.className = 'table-scroll';
+      const table = document.createElement('table');
+      table.innerHTML = '<thead><tr><th>名称</th><th>状态</th><th>说明</th></tr></thead><tbody><tr><td>alpha</td><td>正常</td><td>' + 'https://example.com/' + 'a'.repeat(120) + '</td></tr></tbody>';
+      wrap.appendChild(table);
+      document.querySelector('.doc-prose .markdown-body').appendChild(wrap);
+      const cells = table.querySelectorAll('tbody td');
+      const second = cells[1].getBoundingClientRect();
+      const third = cells[2].getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(cells[1]);
+      const secondLines = range.getClientRects().length;
+      const body = document.querySelector('.doc-prose .markdown-body').getBoundingClientRect();
+      const result = {
+        secondWidth: Math.round(second.width),
+        secondLines,
+        thirdWidth: Math.round(third.width),
+        inside: Math.round(third.right) <= Math.round(body.right) + 1,
+      };
+      wrap.remove();
+      return result;
+    })()`);
+    check(
+      '表格短列不被压成竖排',
+      tableColumns.secondWidth >= 45 && tableColumns.secondLines === 1 && tableColumns.thirdWidth > tableColumns.secondWidth && tableColumns.inside,
+      JSON.stringify(tableColumns),
     );
 
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });

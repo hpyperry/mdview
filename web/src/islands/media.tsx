@@ -231,10 +231,21 @@ function MediaViewer() {
         }
       }
       dialog.focus();
+      if (item.kind === 'image') {
+        // 对话框 display:none 期间图片可能已经完成加载，此时 stage 尺寸为 0，
+        // onLoad 的 fit 计算会退化成 1；showModal 之后下一帧重新测量。
+        window.requestAnimationFrame(() => reset());
+      }
     } else if (dialog.open) {
       dialog.close();
     }
   }, [item]);
+
+  useEffect(() => {
+    if (item?.kind !== 'image') return;
+    const frame = window.requestAnimationFrame(() => reset());
+    return () => window.cancelAnimationFrame(frame);
+  }, [webFull, fullscreen]);
 
   useEffect(() => {
     function onFullscreen(): void {
@@ -442,7 +453,7 @@ function MediaViewer() {
                 draggable={false}
                 onLoad={reset}
                 style={{
-                  transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale}) rotate(${rotation}deg)`,
+                  transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px) scale(${scale}) rotate(${rotation}deg)`,
                 }}
               />
             ) : item.kind === 'video' ? (
