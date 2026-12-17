@@ -24,7 +24,7 @@
 | 代码风格 | `cargo fmt --all --check`、`cargo clippy --all-targets -- -D warnings` | 通过 |
 | Web 类型 | `npm --prefix web run typecheck` | 通过 |
 | CSS 基线 / 深色色板 | `node tests/check-css-baseline.mjs` | `css baseline: ok (3 stylesheets, Chromium 88+)`（唯一 Material 色板两份深色逐项一致） |
-| 文档链接 | `node tests/check-doc-links.mjs` | `doc links: ok (871 checked)` |
+| 文档链接 | `node tests/check-doc-links.mjs` | `doc links: ok (872 checked)` |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=360 FAIL=0（含超限轻量源码与媒体预览断言） |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=600 FAIL=0（更新外观/图标断言并新增导出字体断言） |
@@ -80,6 +80,7 @@
 ## 发现与修复
 
 - 媒体预览视频/音频居中与窄屏工具条：`.media-video` 原来用视口单位 `max-width: 92vw` / `max-height: calc(100vh - 90px)`，在 1440×900 的 1278×712 舞台里可长到 1324×810，超出舞台后被 grid 顶到左上角并裁切；改回与图片一致的绝对居中（`left/top: 50%` + `translate(-50%, -50%)`），尺寸上限改为相对舞台的 `calc(100% - 32px)`，实测 1920×1080 与 1080×1920 视频在 1440×900、390×844、1200×320 下中心偏差均为 0 且完整落在舞台内。`.media-audio-card` 同步绝对居中，宽度限制为 `min(478px, calc(100% - 32px))`、音频控件宽度 100% 上限 420px，修复 390px 下卡片宽 370px 超出 357px 舞台的问题。390px 下图片预览的 8 个按钮加文件名原来需要 428px，关闭按钮被裁到面板外；520px 以下工具条改为文件名一行、操作按钮一行并右对齐，按钮缩到 32px 且可换行，390px 下 `scrollWidth === clientWidth`。新增 6 项探针断言覆盖大视频居中、音频卡片居中、窄屏打开、窄屏工具条/图片与窄屏音频卡片。证据：`../evidence/2026-12-17/media-mobile-image.png`、`../evidence/2026-12-17/media-mobile-video.png`、`../evidence/2026-12-17/media-mobile-audio.png`。
+- 压缩包超限错误页标题：`error_page` 之前只识别 403/400/405，413 `PAYLOAD_TOO_LARGE` 与 5xx 都落到默认标题“页面不存在”，导致超过 200 MB 的压缩包正文虽写着“压缩包无法预览：压缩包超过 200 MB 上限”，标题却像 404。现 413 标题为“无法预览”、5xx 为“服务异常”、未知状态为“请求无法处理”，并补单测断言标题与原因同时出现且不含“页面不存在”。该 200 MB 上限来自 `src/archive.rs` 的固定 `MAX_ARCHIVE_BYTES`，与 `--max-preview` 无关。
 - 媒体预览焦点框与空格双切换：全局 `:focus-visible` 给聚焦的 `<dialog>`/`<video>` 画了蓝色描边，现对 `.media-viewer` 与 `.media-video`/`.media-audio` 的 `:focus`/`:focus-visible` 明确 `outline: none`。媒体元素自身获得焦点后，Chrome 原生控件已经处理空格，文档 keydown 再切一次会造成暂停又播放；现在 `event.target` 为媒体元素时交给原生处理，只由 dialog 聚焦时的处理器切换并忽略按键 repeat。新增 2 项探针断言：打开预览岛无蓝色描边、视频聚焦后空格只切换一次且无蓝框。
 - 媒体预览空格与默认暂停：目录/文档媒体预览不再自动播放，`<video>`/`<audio>` 去掉 `autoplay` 并加 `preload="metadata"`，打开时为暂停状态；图片以外媒体在预览岛内按空格切换播放/暂停（不在图片/视频预览里锁死空格，也不让焦点按钮截走），按 Esc 仍关闭。新增 3 项探针断言覆盖视频默认暂停、空格播放/暂停切换与音频默认暂停；同步更新 `tests/fixtures/media-preview/README.md`、F-105 与 ADR 0041。
 - 媒体预览退出动画与空格误触：关闭时改用 imperative class + 单次 WAAPI（不触发 Preact 重渲染），dialog 本体与 `::backdrop` 同步 `opacity 1→0 + scale(1→.97)` 140ms 淡出并加 200ms 超时收尾，避免只淡出内容层导致半透明面板留到最后一帧突然消失，也避免动画暂停时卡在 `is-closing`；screencast 帧平均亮度 193→194→198→204→215→222→232 单调过渡。工具条按钮在 `mousedown` 阻止默认聚焦，关闭前把焦点移出弹层，图片模式空格在 dialog 上不做动作，Escape 在按键处理器中也显式关闭；鼠标点旋转后焦点留在 `<dialog>`，按空格不再重复旋转，关闭后空格不再触发之前点过的按钮。新增 1 项探针断言，并更新关闭动画断言为 dialog + 遮罩同步淡出。

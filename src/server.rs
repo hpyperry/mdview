@@ -4604,9 +4604,11 @@ async fn error_page(
 ) -> Response {
     let title = match status {
         StatusCode::FORBIDDEN => "无法访问",
-        StatusCode::BAD_REQUEST => "请求无法处理",
-        StatusCode::METHOD_NOT_ALLOWED => "请求无法处理",
-        _ => "页面不存在",
+        StatusCode::BAD_REQUEST | StatusCode::METHOD_NOT_ALLOWED => "请求无法处理",
+        StatusCode::NOT_FOUND => "页面不存在",
+        StatusCode::PAYLOAD_TOO_LARGE => "无法预览",
+        status if status.is_server_error() => "服务异常",
+        _ => "请求无法处理",
     };
     let body = format!(
         "<div class=\"content-card\"><div class=\"empty-state\"><h1>{title}</h1>\
@@ -6711,6 +6713,19 @@ mod tests {
 
         let (status, _, _) = call(app.clone(), Method::GET, "/sample.zip/../a.md").await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
+
+        let too_big = dir.path().join("too-big.zip");
+        let file = std::fs::File::create(&too_big).unwrap();
+        file.set_len(200 * 1024 * 1024 + 1).unwrap();
+        let (status, _, body) = call(app.clone(), Method::GET, "/too-big.zip/").await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("无法预览"), "{html}");
+        assert!(
+            html.contains("压缩包无法预览：压缩包超过 200 MB 上限"),
+            "{html}"
+        );
+        assert!(!html.contains("页面不存在"), "{html}");
 
         let (status, _, _) = call(app, Method::GET, "/sample.zip/docs/../docs/a.md").await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
