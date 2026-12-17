@@ -14,10 +14,10 @@
 
 | 资产 | 来源版本 | 许可 | 原型内文件 | 体积 |
 |---|---|---|---|---|
-| Material Symbols Rounded 可变字体 | npm `material-symbols@0.51.0` | Apache-2.0 | `docs/prototypes/material/assets/fonts/material-symbols-rounded.woff2` | 5,440,120 B |
+| Material Symbols Rounded 可变字体 | npm `material-symbols@0.51.0` | Apache-2.0 | `assets/fonts/material-symbols-rounded.woff2` | 5,440,120 B |
 | 全量图标名清单 | 同上 `index.d.ts` 提取 | Apache-2.0 | `docs/prototypes/material/assets/icons.js`（3,949 个名称） | ~60 KB |
-| Roboto 可变字体（拉丁子集，正体/斜体） | `@fontsource-variable/roboto@5.3.1` | OFL 1.1 | `roboto-latin-wght-normal.woff2`、`roboto-latin-wght-italic.woff2` | 43,136 B / 47,208 B |
-| Roboto Mono 可变字体（拉丁子集） | `@fontsource-variable/roboto-mono@5.3.1` | OFL 1.1 | `roboto-mono-latin-wght-normal.woff2` | 32,796 B |
+| Roboto 可变字体（拉丁子集，正体/斜体） | `@fontsource-variable/roboto@5.3.1` | OFL 1.1 | `assets/fonts/roboto-latin-wght-normal.woff2`、`assets/fonts/roboto-latin-wght-italic.woff2` | 43,136 B / 47,208 B |
+| Roboto Mono 可变字体（拉丁子集） | `@fontsource-variable/roboto-mono@5.3.1` | OFL 1.1 | `assets/fonts/roboto-mono-latin-wght-normal.woff2` | 32,796 B |
 | 许可全文 | 各包 `LICENSE` | — | `assets/fonts/LICENSE-*.txt` | — |
 
 中文不打包字体，回退 `PingFang SC` / `Hiragino Sans GB` / `Microsoft YaHei` /
@@ -33,7 +33,14 @@
   组件与图标字体，暗色/390px/细轨状态已截图检查。
 - 原型 CSS 通过 Chromium 88 基线黑名单扫描（见测试报告）。
 
-## 生产接入步骤（实现阶段）
+## 生产接入结果（2026-12-17 已完成）
+
+以下步骤已落地到 `src/assets.rs`、`src/server.rs`、`web/src/styles/app.css`、
+`web/src/icons.tsx`、`web/src/islands/export.ts`、`src/offline.rs` 与
+`THIRD-PARTY-NOTICES.md`；字体文件位于 `assets/fonts/`，原型通过相对路径复用同一份。
+实际验证见 [`browser-report-2026-12-17-material-design-migration.md`](../testing/reports/browser-report-2026-12-17-material-design-migration.md)。
+
+原始接入步骤保留如下供维护参考：
 
 1. **资产迁移**：把 `docs/prototypes/material/assets/fonts/` 的四个 woff2 与三份
    LICENSE 移到 `assets/fonts/`；`assets/icons.js` 只用于原型评审页，不进入生产依赖。

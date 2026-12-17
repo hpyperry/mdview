@@ -32,7 +32,7 @@ use walkdir::WalkDir;
 use crate::archive::{self, ArchiveRequest, ArchiveStore, Extracted};
 use crate::assets::{
     APP_CSS, APP_JS, FAVICON_PNG, FAVICON_SVG, HIGHLIGHT_CSS, HIGHLIGHT_JS, HLWORKER_JS,
-    MARKDOWN_CSS,
+    MARKDOWN_CSS, MATERIAL_SYMBOLS_FONT, ROBOTO_ITALIC, ROBOTO_MONO, ROBOTO_NORMAL,
 };
 use crate::cli::Cli;
 use crate::encoding;
@@ -327,6 +327,22 @@ pub fn app(state: AppState) -> Router {
         .route("/_assets/hlworker.js", get(asset_hlworker_js))
         .route("/_assets/favicon.svg", get(asset_favicon_svg))
         .route("/_assets/favicon.png", get(asset_favicon_png))
+        .route(
+            "/_assets/roboto-latin-wght-normal.woff2",
+            get(asset_roboto_normal),
+        )
+        .route(
+            "/_assets/roboto-latin-wght-italic.woff2",
+            get(asset_roboto_italic),
+        )
+        .route(
+            "/_assets/roboto-mono-latin-wght-normal.woff2",
+            get(asset_roboto_mono),
+        )
+        .route(
+            "/_assets/material-symbols-rounded.woff2",
+            get(asset_material_symbols),
+        )
         .fallback(handle)
         .with_state(state.clone())
         .layer(middleware::from_fn_with_state(state, log_request))
@@ -471,16 +487,13 @@ async fn asset_app_css(
     headers: HeaderMap,
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
-    asset_or_file(
-        state,
-        method,
-        uri,
-        headers,
-        query,
-        APP_CSS.as_bytes(),
-        "text/css; charset=utf-8",
-    )
-    .await
+    if internal_marker(&query) == Some("asset") {
+        return asset_response_owned(
+            crate::assets::app_css().into_bytes(),
+            "text/css; charset=utf-8",
+        );
+    }
+    handle(State(state), method, uri, headers, Query(query)).await
 }
 
 async fn asset_app_js(
@@ -550,6 +563,82 @@ async fn asset_favicon_png(
     asset_or_file(state, method, uri, headers, query, FAVICON_PNG, "image/png").await
 }
 
+async fn asset_roboto_normal(
+    State(state): State<AppState>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    asset_or_file(
+        state,
+        method,
+        uri,
+        headers,
+        query,
+        ROBOTO_NORMAL,
+        "font/woff2",
+    )
+    .await
+}
+
+async fn asset_roboto_italic(
+    State(state): State<AppState>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    asset_or_file(
+        state,
+        method,
+        uri,
+        headers,
+        query,
+        ROBOTO_ITALIC,
+        "font/woff2",
+    )
+    .await
+}
+
+async fn asset_roboto_mono(
+    State(state): State<AppState>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    asset_or_file(
+        state,
+        method,
+        uri,
+        headers,
+        query,
+        ROBOTO_MONO,
+        "font/woff2",
+    )
+    .await
+}
+
+async fn asset_material_symbols(
+    State(state): State<AppState>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    asset_or_file(
+        state,
+        method,
+        uri,
+        headers,
+        query,
+        MATERIAL_SYMBOLS_FONT,
+        "font/woff2",
+    )
+    .await
+}
+
 async fn asset_or_file(
     state: AppState,
     method: Method,
@@ -573,6 +662,18 @@ fn asset_response(bytes: &'static [u8], content_type: &'static str) -> Response 
         .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
         .header("X-Content-Type-Options", "nosniff")
         .body(Body::from(Bytes::from_static(bytes)))
+        .unwrap()
+}
+
+fn asset_response_owned(bytes: Vec<u8>, content_type: &'static str) -> Response {
+    let length = bytes.len();
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CONTENT_LENGTH, length.to_string())
+        .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
+        .header("X-Content-Type-Options", "nosniff")
+        .body(Body::from(Bytes::from(bytes)))
         .unwrap()
 }
 
@@ -3726,76 +3827,76 @@ struct Page {
 fn icon(name: &str) -> &'static str {
     match name {
         "search" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"search\" aria-hidden=\"true\"></span>"
         }
         "chevron" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"chevron_right\" aria-hidden=\"true\"></span>"
         }
         "folder" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"folder\" aria-hidden=\"true\"></span>"
         }
         "file" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"draft\" aria-hidden=\"true\"></span>"
         }
         "code" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 9-3 3 3 3"/><path d="m16 9 3 3-3 3"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"code\" aria-hidden=\"true\"></span>"
         }
         "download" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"download\" aria-hidden=\"true\"></span>"
         }
         "image" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"image\" aria-hidden=\"true\"></span>"
         }
         "print" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"print\" aria-hidden=\"true\"></span>"
         }
         "close" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"close\" aria-hidden=\"true\"></span>"
         }
         "copy" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"content_copy\" aria-hidden=\"true\"></span>"
         }
         "check" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"check\" aria-hidden=\"true\"></span>"
         }
         "more" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"more_vert\" aria-hidden=\"true\"></span>"
         }
         "panel" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"menu\" aria-hidden=\"true\"></span>"
         }
         "palette" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="9.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="9.5" r="1.2" fill="currentColor" stroke="none"/><path d="M12 21a3 3 0 0 1 0-6h1.5a2 2 0 0 0 0-4H13"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"palette\" aria-hidden=\"true\"></span>"
         }
         "sun" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"light_mode\" aria-hidden=\"true\"></span>"
         }
         "moon" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"dark_mode\" aria-hidden=\"true\"></span>"
         }
         "monitor" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"computer\" aria-hidden=\"true\"></span>"
         }
         "arrow-left" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"arrow_back\" aria-hidden=\"true\"></span>"
         }
         "book" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"visibility\" aria-hidden=\"true\"></span>"
         }
         "lock" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"lock\" aria-hidden=\"true\"></span>"
         }
         "file-search" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h6"/><path d="M14 2v6h6"/><circle cx="17" cy="17" r="3"/><path d="m21 21-1.5-1.5"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"find_in_page\" aria-hidden=\"true\"></span>"
         }
         "external" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"open_in_new\" aria-hidden=\"true\"></span>"
         }
         "shield" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"verified_user\" aria-hidden=\"true\"></span>"
         }
         "file-code" => {
-            r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m10 13-2 2 2 2"/><path d="m14 13 2 2-2 2"/></svg>"#
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"code_blocks\" aria-hidden=\"true\"></span>"
         }
         _ => "",
     }
@@ -4329,13 +4430,11 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         String::new()
     };
     let html = format!(
-        "<!doctype html><html lang=\"zh-CN\" class=\"no-js\" data-style=\"xcode\"><head><meta charset=\"utf-8\">\
+        "<!doctype html><html lang=\"zh-CN\" class=\"no-js\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
          <meta name=\"description\" content=\"mdview：单文件、零外部请求的离线 Markdown 预览服务器\">\
          <title>{title} · mdview</title>\
          <script nonce=\"{nonce}\">(function(){{try{{var d=document.documentElement;\
-         var s=localStorage.getItem('mdview-style');\
-         if(s==='classic'){{d.dataset.style='classic';}}\
          var t=localStorage.getItem('mdview-theme');\
          if(t==='light'||t==='dark'){{d.dataset.theme=t;d.dataset.themeMode=t;}}\
          else if(t==='system'){{d.dataset.themeMode='system';}}\
@@ -4357,25 +4456,23 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
          {topbar_title}\
          <div class=\"topbar-actions\">{search}<div class=\"appearance-wrap\">\
          <button class=\"icon-btn appearance-toggle\" id=\"appearance-toggle\" type=\"button\" \
-         aria-label=\"外观：Xcode，跟随系统\" aria-expanded=\"false\" aria-controls=\"appearance-pop\" \
-         data-tip=\"外观\">{palette}</button>\
+         aria-label=\"外观：Material 3，跟随系统\" aria-expanded=\"false\" aria-controls=\"appearance-pop\" \
+         data-tip=\"Material 3 · 跟随系统\">{palette}</button>\
          <div class=\"appearance-pop\" id=\"appearance-pop\" hidden>\
          <div class=\"appearance-group\">\
          <div class=\"appearance-label\" id=\"appearance-style-label\">风格</div>\
-         <div class=\"appearance-options\" role=\"radiogroup\" aria-labelledby=\"appearance-style-label\">\
-         <button class=\"appearance-opt\" type=\"button\" role=\"radio\" aria-checked=\"true\" \
-         data-style-opt=\"xcode\">Xcode</button>\
-         <button class=\"appearance-opt\" type=\"button\" role=\"radio\" aria-checked=\"false\" \
-         data-style-opt=\"classic\">经典</button></div></div>\
+         <div class=\"appearance-options\">\
+         <button class=\"appearance-opt\" type=\"button\" aria-checked=\"true\" disabled>\
+         <span class=\"icon material-symbols-rounded\" data-icon=\"palette\" aria-hidden=\"true\"></span>Material 3</button></div></div>\
          <div class=\"appearance-group\">\
          <div class=\"appearance-label\" id=\"appearance-theme-label\">明暗</div>\
          <div class=\"appearance-options\" role=\"radiogroup\" aria-labelledby=\"appearance-theme-label\">\
          <button class=\"appearance-opt\" type=\"button\" role=\"radio\" aria-checked=\"true\" \
-         data-theme-opt=\"system\">跟随系统</button>\
+         data-theme-opt=\"system\"><span class=\"icon material-symbols-rounded\" data-icon=\"brightness_auto\" aria-hidden=\"true\"></span>跟随系统</button>\
          <button class=\"appearance-opt\" type=\"button\" role=\"radio\" aria-checked=\"false\" \
-         data-theme-opt=\"light\">浅色</button>\
+         data-theme-opt=\"light\"><span class=\"icon material-symbols-rounded\" data-icon=\"light_mode\" aria-hidden=\"true\"></span>浅色</button>\
          <button class=\"appearance-opt\" type=\"button\" role=\"radio\" aria-checked=\"false\" \
-         data-theme-opt=\"dark\">深色</button></div></div>\
+         data-theme-opt=\"dark\"><span class=\"icon material-symbols-rounded\" data-icon=\"dark_mode\" aria-hidden=\"true\"></span>深色</button></div></div>\
          <span class=\"theme-status\" id=\"appearance-status\" role=\"status\" aria-live=\"polite\"></span>\
          </div></div></div>\
          </header>\
@@ -4939,7 +5036,14 @@ mod tests {
             .expect("missing unknown row");
         let unknown_row = unknown_row.split("</div>").next().unwrap();
         assert!(!unknown_row.contains("file-type-icon"), "{unknown_row}");
-        assert!(unknown_row.contains("<svg class=\"icon\""), "{unknown_row}");
+        assert!(
+            unknown_row.contains("class=\"icon material-symbols-rounded\" data-icon=\"draft\""),
+            "{unknown_row}"
+        );
+        assert!(
+            !unknown_row.contains("<svg class=\"icon\""),
+            "{unknown_row}"
+        );
     }
 
     #[test]
@@ -5392,12 +5496,14 @@ mod tests {
         assert!(html.contains(
             "data-islands=\"appearance nav search islandhead more totop scrollbar filetools toc code linetarget media export\""
         ));
-        assert!(html.contains("<html lang=\"zh-CN\" class=\"no-js\" data-style=\"xcode\">"));
+        assert!(html.contains("<html lang=\"zh-CN\" class=\"no-js\">"));
         assert!(html.contains("id=\"appearance-toggle\""));
         assert!(html.contains("id=\"appearance-pop\""));
-        assert!(html.contains("data-style-opt=\"classic\""));
+        assert!(html.contains("aria-label=\"外观：Material 3，跟随系统\""));
+        assert!(!html.contains("data-style"));
+        assert!(!html.contains("mdview-style"));
         assert!(html.contains("data-theme-opt=\"system\""));
-        assert!(html.contains("mdview-style"));
+        assert!(html.contains("data-icon=\"palette\""));
         assert!(!html.contains("id=\"theme-toggle\""));
         assert!(html.contains("id=\"export-png\""));
         assert!(html.contains("data-export-name=\"a\""));
@@ -7471,6 +7577,64 @@ mod tests {
 
         let (status, _, _) = call(app, Method::GET, "/_assets/highlight.js").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn font_assets_and_versioned_app_css() {
+        let dir = fixture();
+        let app = app(state(dir.path(), false, 0, 0));
+        for (name, min_len) in [
+            ("roboto-latin-wght-normal.woff2", 30_000usize),
+            ("roboto-latin-wght-italic.woff2", 30_000),
+            ("roboto-mono-latin-wght-normal.woff2", 20_000),
+            ("material-symbols-rounded.woff2", 4_000_000),
+        ] {
+            let path = format!("/_assets/{name}?__mdview=asset");
+            let (status, headers, body) = call(app.clone(), Method::GET, &path).await;
+            assert_eq!(status, StatusCode::OK, "{name}");
+            assert_eq!(
+                headers.get(header::CONTENT_TYPE).unwrap().to_str().unwrap(),
+                "font/woff2",
+                "{name}"
+            );
+            assert_eq!(
+                headers
+                    .get(header::CACHE_CONTROL)
+                    .unwrap()
+                    .to_str()
+                    .unwrap(),
+                "public, max-age=31536000, immutable",
+                "{name}"
+            );
+            assert!(body.len() > min_len, "{name}: {}", body.len());
+            assert!(body.starts_with(b"wOF2"), "{name}");
+            let unmarked = format!("/_assets/{name}");
+            let (status, _, _) = call(app.clone(), Method::GET, &unmarked).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{name} without marker");
+        }
+        let (status, headers, body) =
+            call(app.clone(), Method::GET, "/_assets/app.css?__mdview=asset").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            headers.get(header::CONTENT_TYPE).unwrap().to_str().unwrap(),
+            "text/css; charset=utf-8"
+        );
+        let css = String::from_utf8(body).unwrap();
+        assert!(!css.contains("__MDVIEW_ASSET_VERSION__"));
+        assert!(!css.contains("mdview.invalid"));
+        let version = crate::assets::asset_version();
+        for name in [
+            "roboto-latin-wght-normal.woff2",
+            "roboto-latin-wght-italic.woff2",
+            "roboto-mono-latin-wght-normal.woff2",
+            "material-symbols-rounded.woff2",
+        ] {
+            assert!(
+                css.contains(&format!("/_assets/{name}?__mdview=asset&v={version}")),
+                "missing versioned font url {name}"
+            );
+        }
+        assert!(css.contains("@font-face"));
     }
 
     #[tokio::test]

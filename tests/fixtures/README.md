@@ -33,6 +33,7 @@ README 是**复测文档**，不是测试执行报告。必须包含：
 | `dev-build-size/` | dev profile `debug = 1`、干净构建体积基线、行号表检查（README-only） |
 | `target-auto-clean/` | post-merge hook：超阈值清理 `target/debug`、开关与阈值覆盖（README-only） |
 | `material-prototype/` | Material 3 可交互原型画廊：全页面/浮层/390px/暗色与全量图标目录（README-only，静态入口 `docs/prototypes/material/index.html`） |
+| `material-design/` | Material 3 生产迁移：目录/文档/源码/搜索/导出字体与外观明暗三态（F-121） |
 
 通用启动方式（使用子目录 root 的以该目录 README 为准）：
 

@@ -224,17 +224,12 @@ function collectCss(): string {
 }
 
 function paletteFor(theme: 'light' | 'dark'): string {
-  const style = document.documentElement.dataset.style === 'classic' ? 'classic' : 'xcode';
   const vars: string[] = [];
   const want = (selector: string): boolean => {
     const text = selector.replace(/\s+/g, ' ');
     if (text === ':root') return true;
-    const isClassicBlock = text.includes('[data-style="classic"]');
-    if (text.startsWith('html[data-style="classic"]') && !text.includes('data-theme')) {
-      return style === 'classic';
-    }
-    if (theme === 'dark' && text.includes('[data-theme="dark"]')) {
-      return style === 'classic' ? isClassicBlock : !isClassicBlock;
+    if (theme === 'dark') {
+      return text.includes('[data-theme="dark"]') || text.includes(':not([data-theme="light"])');
     }
     return false;
   };
@@ -260,17 +255,15 @@ function paletteFor(theme: 'light' | 'dark'): string {
       // 跨域样式表用不到。
     }
   }
-  // 后面的预设 / 深色块覆盖前面的基础色板。
+  // 深色块覆盖 :root 的浅色 token。
   return vars.length > 0 ? `${vars.join(';')};` : '';
 }
 
 type ExportTheme = 'light' | 'dark';
-type ExportStyle = 'xcode' | 'classic';
 
 interface CssFilter {
   root: HTMLElement;
   theme: ExportTheme;
-  style: ExportStyle;
 }
 
 const DYNAMIC_PSEUDO =
@@ -325,7 +318,7 @@ function isRootSelector(selector: string): boolean {
 function rootSelectorAllowed(selector: string, filter: CssFilter): boolean {
   const base = selector.replace(/:not\([^)]*\)/g, '');
   const style = /\[data-style=["']?([\w-]+)/.exec(base);
-  if (style && style[1] !== filter.style) return false;
+  if (style && style[1] !== 'material') return false;
   const theme = /\[data-theme=["']?([\w-]+)/.exec(base);
   if (theme && theme[1] !== filter.theme) return false;
   return true;
@@ -349,6 +342,36 @@ function keepExportRule(selectorText: string, filter: CssFilter): boolean {
   });
 }
 
+let exportFontFaces: Promise<string> | null = null;
+
+async function embeddedExportFontFaces(): Promise<string> {
+  if (exportFontFaces) return exportFontFaces;
+  exportFontFaces = (async () => {
+    const fontUrl = (name: string): string => `/_assets/${name}?__mdview=asset`;
+    const toData = async (name: string): Promise<string> => {
+      const response = await fetch(fontUrl(name), { credentials: 'same-origin' });
+      if (!response.ok) throw new Error(`font ${name}: ${response.status}`);
+      const blob = new Blob([await response.arrayBuffer()], { type: 'font/woff2' });
+      return blobToDataUrl(blob);
+    };
+    try {
+      const [normal, italic, mono] = await Promise.all([
+        toData('roboto-latin-wght-normal.woff2'),
+        toData('roboto-latin-wght-italic.woff2'),
+        toData('roboto-mono-latin-wght-normal.woff2'),
+      ]);
+      return [
+        `@font-face { font-family: "Roboto"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("${normal}") format("woff2"); }`,
+        `@font-face { font-family: "Roboto"; font-style: italic; font-weight: 100 900; font-display: swap; src: url("${italic}") format("woff2"); }`,
+        `@font-face { font-family: "Roboto Mono"; font-style: normal; font-weight: 100 700; font-display: swap; src: url("${mono}") format("woff2"); }`,
+      ].join('\n');
+    } catch {
+      return '';
+    }
+  })();
+  return exportFontFaces;
+}
+
 /// 导出 HTML 用的样式：跳过 `@media print`，并按导出正文与当前主题裁剪规则。
 function collectExportCss(filter: CssFilter): string {
   const collect = (rules: CSSRuleList): string[] => {
@@ -367,6 +390,7 @@ function collectExportCss(filter: CssFilter): string {
         if (inner.length > 0) parts.push(`@supports ${rule.conditionText} {\n${inner.join('\n')}\n}`);
         continue;
       }
+      if (rule instanceof CSSFontFaceRule) continue;
       if (rule instanceof CSSStyleRule) {
         if (keepExportRule(rule.selectorText, filter)) parts.push(rule.cssText);
         continue;
@@ -1157,7 +1181,6 @@ async function buildStandaloneHtml(
   };
   const budget = createExportBudget(maxBytes, markWarning);
   const theme = resolvedTheme();
-  const style = document.documentElement.dataset.style === 'classic' ? 'classic' : 'xcode';
   const base = window.location.origin + window.location.pathname;
   const rootKey = normalizeDocKey(new URL(base).pathname);
   const rootClone = article.cloneNode(true) as HTMLElement;
@@ -1260,9 +1283,11 @@ async function buildStandaloneHtml(
   for (const page of pages) {
     if (page.kind === 'markdown') cssScope.appendChild(page.markdown!.cloneNode(true));
   }
-  const css = collectExportCss({ root: cssScope, theme, style });
+  const css = collectExportCss({ root: cssScope, theme });
+  const fontFaces = await embeddedExportFontFaces();
 
   const extra = `
+${fontFaces}
 html, body { height: auto; overflow: visible; }
 html { background: var(--surface); }
 body { margin: 0; background: var(--surface); color: var(--fg); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -1276,7 +1301,7 @@ html.no-export-js .copy-btn { display: none; }
   .doc-prose .markdown-body { max-width: none; padding: 0; }
 }`;
 
-  const html = `<!doctype html><html lang="zh-CN" class="no-export-js" data-style="${style}" data-theme="${theme}">` +
+  const html = `<!doctype html><html lang="zh-CN" class="no-export-js" data-theme="${theme}">` +
     `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<title>${escapeHtml(title)}</title><style>${css}\n${extra}</style></head>` +
     `<body>${scope.outerHTML}${exportRuntimeScript(runtimePages)}</body></html>`;
@@ -1346,8 +1371,6 @@ function safeName(name: string): string {
   return cleaned || 'document';
 }
 
-const CHECK_ICON =
-  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const DONE_MS = 500;
 const doneTimers = new WeakMap<HTMLElement, number>();
 
@@ -1355,10 +1378,10 @@ const doneTimers = new WeakMap<HTMLElement, number>();
 /// The short lock prevents a second click/tap from firing the same action.
 function flashDone(target: HTMLElement): void {
   if (target.classList.contains('is-done')) return;
-  const icon = target.querySelector<SVGElement>('svg.icon');
+  const icon = target.querySelector<HTMLElement>('.icon');
   if (!icon) return;
-  if (!target.dataset.originalIcon) target.dataset.originalIcon = icon.outerHTML;
-  icon.outerHTML = CHECK_ICON;
+  if (!target.dataset.originalIcon) target.dataset.originalIcon = icon.dataset.icon || '';
+  icon.dataset.icon = 'check';
   target.classList.add('is-done');
   if (target instanceof HTMLButtonElement) {
     target.disabled = true;
@@ -1368,8 +1391,8 @@ function flashDone(target: HTMLElement): void {
   const existing = doneTimers.get(target);
   if (existing) window.clearTimeout(existing);
   const timer = window.setTimeout(() => {
-    const current = target.querySelector<SVGElement>('svg.icon');
-    if (current && target.dataset.originalIcon) current.outerHTML = target.dataset.originalIcon;
+    const current = target.querySelector<HTMLElement>('.icon');
+    if (current && target.dataset.originalIcon) current.dataset.icon = target.dataset.originalIcon;
     target.classList.remove('is-done');
     target.removeAttribute('aria-disabled');
     if (target instanceof HTMLButtonElement) target.disabled = false;
@@ -1450,7 +1473,7 @@ async function renderCanvas(
   wrapper.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
   const bodyFont = getComputedStyle(document.body).font;
   const palette = paletteFor(theme);
-  const background = theme === 'dark' ? '#1c1c1e' : '#ffffff';
+  const background = theme === 'dark' ? '#111317' : '#ffffff';
   wrapper.setAttribute(
     'style',
     `width:${width}px;background:${background};color:var(--fg);font:${bodyFont};${palette}`,
@@ -1702,7 +1725,6 @@ export function mountExport(): void {
       const prepare = new URL(baseUrl, location.href);
       prepare.searchParams.set('__mdview', 'offline');
       prepare.searchParams.set('prepare', '1');
-      prepare.searchParams.set('style', document.documentElement.dataset.style === 'classic' ? 'classic' : 'xcode');
       prepare.searchParams.set('theme', resolvedTheme());
       const openToken = htmlButton?.dataset.exportOfflineOpen;
       if (openToken) prepare.searchParams.set('open', openToken);

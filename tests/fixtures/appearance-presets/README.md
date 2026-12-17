@@ -1,5 +1,10 @@
 # 外观预设（Xcode / 经典）复测文档
 
+> 历史说明（2026-12-17）：F-103 的外观预设已被 [F-121](../../../docs/reference/features.md) /
+> [ADR 0042](../../../docs/architecture/adr/0042-material-design-system.md) 取代，
+> `data-style` 与 classic 预设已移除；当前外观复测见
+> [`tests/fixtures/material-design/README.md`](../material-design/README.md)。本文保留作历史记录。
+
 - 关联：Issue [#82](https://github.com/hpyperry/mdview/issues/82) / F-103
 - 关联测试报告：[browser-report-2026-12-07-appearance-presets.md](../../../docs/testing/reports/browser-report-2026-12-07-appearance-presets.md)
 - 夹具根：`tests/fixtures/appearance-presets/`（可直接作为 `--root`）

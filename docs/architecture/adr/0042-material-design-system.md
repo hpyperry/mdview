@@ -1,7 +1,6 @@
 # Material 3 视觉系统：冷灰 + 蓝点缀、单一风格、内嵌字体与全量图标
 
-- Status: accepted（设计口径已确认；原型阶段已交付，生产迁移分阶段进行，迁移完成后
-  将 ADR 0039 标为 superseded）
+- Status: accepted（已落地：原型、生产样式/页面/岛屿/导出/图标与字体迁移全部完成，ADR 0039 标为 superseded）
 - Date: 2026-12-17
 
 ## 背景

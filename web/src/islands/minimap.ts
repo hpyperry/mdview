@@ -611,7 +611,7 @@ export function mountMinimap(): void {
     });
     themeObserver.observe(root, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-style', 'data-theme-mode'],
+      attributeFilter: ['data-theme', 'data-theme-mode'],
     });
     const colorObserver = new MutationObserver((mutations) => {
       for (const mutation of mutations) {

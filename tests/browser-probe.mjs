@@ -956,7 +956,7 @@ async function main() {
         const doneObserver = new MutationObserver(() => {
           if (png.classList.contains('is-done')) {
             window.__exportDoneSeen = true;
-            window.__exportDonePath = png.querySelector('svg.icon path')?.getAttribute('d') || '';
+            window.__exportDonePath = png.querySelector('.icon')?.dataset.icon || '';
             window.__exportDoneDisabled = png.disabled;
             window.__exportDoneStatus = document.querySelector('.export-status')?.textContent || '';
           }
@@ -1008,7 +1008,7 @@ async function main() {
     check('导出显示进度条', exported.progressSeen === true, JSON.stringify(exported));
     check('导出完成后收起进度条', exported.progressGone === true, JSON.stringify(exported));
     check('导出 PNG 完成图标', await waitFor('window.__exportDoneSeen === true', 3000));
-    check('导出 PNG 完成图标是勾', (await evaluate('window.__exportDonePath')) === 'M20 6 9 17l-5-5');
+    check('导出 PNG 完成图标是勾', (await evaluate('window.__exportDonePath')) === 'check');
     check('导出完成期间禁用按钮', (await evaluate('window.__exportDoneDisabled')) === true);
     check('导出完成无状态文案', (await evaluate('window.__exportDoneStatus')) === '');
     await sleep(650);
@@ -1052,11 +1052,15 @@ async function main() {
         code: text.includes('class="code-block"'),
         sourcepos: text.includes('data-sourcepos='),
         scrollable: text.includes('height: auto; overflow: visible'),
+        fontFaces: css.includes('@font-face'),
+        embeddedFonts: text.split('data:font/woff2;base64,').length - 1,
+        remoteFont: css.includes('/_assets/'),
       };
     })()`);
     check('导出 HTML 下载文件', htmlExport.ok === true && String(htmlExport.download).endsWith('.html'), JSON.stringify(htmlExport));
     check('导出 HTML 是完整文档', htmlExport.doctype === true && htmlExport.body === true, JSON.stringify(htmlExport));
     check('导出 HTML 内嵌样式', htmlExport.css === true, JSON.stringify(htmlExport));
+    check('导出 HTML 内嵌 Roboto 与 Roboto Mono', htmlExport.fontFaces === true && htmlExport.embeddedFonts === 3 && htmlExport.remoteFont === false, JSON.stringify(htmlExport));
     check('导出 HTML 剪掉外壳样式', htmlExport.cssShell === false, JSON.stringify(htmlExport));
     check('导出 HTML 只留当前主题色板', htmlExport.cssThemeOnly === true, JSON.stringify(htmlExport));
     check('导出 HTML 保留主题变量', htmlExport.cssVars === true, JSON.stringify(htmlExport));
@@ -1095,13 +1099,16 @@ async function main() {
         cssDark: css.includes('[data-theme="dark"]'),
         cssLightOnly: !css.includes('html[data-theme="light"]'),
         cssClassicOnly: !css.includes('html[data-style="classic"]'),
-        bodyDark: css.includes('--surface: #262628') || css.includes('--surface:#262628'),
+        bodyDark: css.includes('--md-sys-color-surface: #111317') || css.includes('--md-sys-color-surface:#111317'),
+        embeddedFonts: text.split('data:font/woff2;base64,').length - 1,
+        remoteFont: css.includes('/_assets/'),
       };
     })()`);
     check('深色导出 HTML 跟随主题', darkHtmlExport.ok === true && darkHtmlExport.theme === 'dark', JSON.stringify(darkHtmlExport));
     check('深色导出保留深色色板', darkHtmlExport.cssDark === true && darkHtmlExport.cssLightOnly === true, JSON.stringify(darkHtmlExport));
-    check('深色导出只留当前预设', darkHtmlExport.cssClassicOnly === true, JSON.stringify(darkHtmlExport));
+    check('深色导出不再保留旧风格预设', darkHtmlExport.cssClassicOnly === true, JSON.stringify(darkHtmlExport));
     check('深色导出不再保留浅色色板', darkHtmlExport.bodyDark === true, JSON.stringify(darkHtmlExport));
+    check('深色导出同样内嵌字体', darkHtmlExport.embeddedFonts === 3 && darkHtmlExport.remoteFont === false, JSON.stringify(darkHtmlExport));
     await sleep(650);
     const offlineExport = await evaluate(`(async () => {
       const originalClick = HTMLAnchorElement.prototype.click;
@@ -1133,21 +1140,21 @@ async function main() {
       const link = [...document.querySelectorAll('.island-actions a.action')].find((a) => a.href.includes('?download=1'));
       link.addEventListener('click', (event) => event.preventDefault(), { once: true });
       link.click();
-      const path = link.querySelector('svg.icon path')?.getAttribute('d');
+      const icon = link.querySelector('.icon')?.dataset.icon;
       const aria = link.getAttribute('aria-disabled');
       const pointerEvents = getComputedStyle(link).pointerEvents;
       let secondPrevented = null;
       const guard = (event) => { secondPrevented = event.defaultPrevented; link.removeEventListener('click', guard); };
       link.addEventListener('click', guard);
       link.click();
-      return { path, aria, pointerEvents, secondPrevented, done: link.classList.contains('is-done') };
+      return { icon, aria, pointerEvents, secondPrevented, done: link.classList.contains('is-done') };
     })()`);
-    check('下载完成图标是勾', downloadDone.path === 'M20 6 9 17l-5-5', JSON.stringify(downloadDone));
+    check('下载完成图标是勾', downloadDone.icon === 'check', JSON.stringify(downloadDone));
     check('下载完成期间禁用点击', downloadDone.done === true && downloadDone.aria === 'true' && downloadDone.pointerEvents === 'none' && downloadDone.secondPrevented === true, JSON.stringify(downloadDone));
     await sleep(650);
     check(
       '下载图标恢复',
-      (await evaluate('(() => { const link = [...document.querySelectorAll(".island-actions a.action")].find((a) => a.href.includes("?download=1")); return link?.classList.contains("is-done") === false && link?.getAttribute("aria-disabled") === null && link?.querySelector("svg.icon path")?.getAttribute("d") === "M12 3v12"; })()')) === true,
+      (await evaluate('(() => { const link = [...document.querySelectorAll(".island-actions a.action")].find((a) => a.href.includes("?download=1")); return link?.classList.contains("is-done") === false && link?.getAttribute("aria-disabled") === null && link?.querySelector(".icon")?.dataset.icon === "download"; })()')) === true,
     );
 
     await page.send('Emulation.setEmulatedMedia', { media: 'print' });
@@ -1620,7 +1627,7 @@ async function main() {
       && linkedCheck.bState.links['external'] === 'https://example.com/', JSON.stringify(linkedCheck.bState.links));
     check('从 HTML 页切回 Markdown 恢复样式与复制', linkedCheck.backMarkdown.heading === 'A 文档'
       && linkedCheck.backMarkdown.copyCount === 1
-      && linkedCheck.backMarkdown.bodyBg === 'rgb(255, 255, 255)'
+      && linkedCheck.backMarkdown.bodyBg === 'rgb(253, 252, 255)'
       && linkedCheck.backMarkdown.hasHtmlHeading === false, JSON.stringify(linkedCheck.backMarkdown));
     check('内嵌 HTML 的 head 与 body 脚本都执行', linkedCheck.cState.heading === 'C 内嵌页'
       && linkedCheck.cState.headScript === 'c-ok'
@@ -1708,6 +1715,7 @@ async function main() {
     console.log('== appearance ==');
     await evaluate('document.getElementById("appearance-toggle").click()');
     check('外观浮层打开', await waitFor('!document.getElementById("appearance-pop").hidden && document.getElementById("appearance-toggle").getAttribute("aria-expanded") === "true"', 1000));
+    check('仅保留 Material 3 风格', (await evaluate('document.querySelectorAll("[data-style-opt]").length')) === 0 && (await evaluate('document.querySelector("#appearance-pop .appearance-opt[disabled]")?.textContent.includes("Material 3")')) === true);
     await evaluate('document.querySelector("[data-theme-opt=light]").click()');
     check('明暗切到浅色', (await evaluate('document.documentElement.dataset.themeMode')) === 'light');
     check('明暗状态反馈', await waitFor('document.getElementById("appearance-status")?.classList.contains("is-visible") && document.getElementById("appearance-status").textContent === "主题：浅色"', 1000));
@@ -1716,30 +1724,24 @@ async function main() {
     await evaluate('document.querySelector("[data-theme-opt=system]").click()');
     check('明暗回到系统', (await evaluate('document.documentElement.dataset.themeMode')) === 'system');
     check('明暗选中态互斥', (await evaluate('document.querySelectorAll("[data-theme-opt][aria-checked=\\"true\\"]").length')) === 1);
-    await evaluate('document.querySelector("[data-style-opt=classic]").click()');
-    check('风格切到经典', (await evaluate('document.documentElement.dataset.style')) === 'classic');
-    check('风格选中态互斥', (await evaluate('document.querySelectorAll("[data-style-opt][aria-checked=\\"true\\"]").length')) === 1);
-    check('风格状态反馈', await waitFor('document.getElementById("appearance-status").textContent === "风格：经典"', 1000));
-    const classicPalette = await evaluate(`(() => {
+    const materialPalette = await evaluate(`(() => {
       const root = getComputedStyle(document.documentElement);
-      return { bg: root.getPropertyValue('--bg').trim(), accent: root.getPropertyValue('--accent').trim() };
+      return {
+        bg: root.getPropertyValue('--bg').trim(),
+        surface: root.getPropertyValue('--surface').trim(),
+        accent: root.getPropertyValue('--accent').trim(),
+        style: document.documentElement.dataset.style || '',
+      };
     })()`);
-    check('经典预设改色板', classicPalette.bg === '#f6f8fa' && classicPalette.accent === '#0969da', JSON.stringify(classicPalette));
-    await evaluate('document.querySelector("[data-style-opt=xcode]").click()');
-    check('风格切回 Xcode', (await evaluate('document.documentElement.dataset.style')) === 'xcode');
-    const xcodePalette = await evaluate(`(() => {
-      const root = getComputedStyle(document.documentElement);
-      return { bg: root.getPropertyValue('--bg').trim(), accent: root.getPropertyValue('--accent').trim() };
-    })()`);
-    check('Xcode 预设改色板', xcodePalette.bg === '#f5f5f7' && xcodePalette.accent === '#007aff', JSON.stringify(xcodePalette));
+    check('Material 3 冷灰 + 蓝点缀色板', materialPalette.bg === '#ededf2' && materialPalette.surface === '#fdfcff' && materialPalette.accent === '#345da4' && materialPalette.style === '', JSON.stringify(materialPalette));
     const resilientPrefs = await evaluate(`(() => {
       const original = Storage.prototype.setItem;
       Storage.prototype.setItem = () => { throw new Error('blocked'); };
       const out = [];
-      document.querySelector('[data-style-opt=classic]').click();
-      out.push(document.documentElement.dataset.style);
-      document.querySelector('[data-style-opt=xcode]').click();
-      out.push(document.documentElement.dataset.style);
+      document.querySelector('[data-theme-opt=dark]').click();
+      out.push(document.documentElement.dataset.themeMode);
+      document.querySelector('[data-theme-opt=light]').click();
+      out.push(document.documentElement.dataset.themeMode);
       document.querySelector('[data-theme-opt=dark]').click();
       out.push(document.documentElement.dataset.themeMode);
       document.querySelector('[data-theme-opt=system]').click();
@@ -1747,42 +1749,42 @@ async function main() {
       Storage.prototype.setItem = original;
       return out;
     })()`);
-    check('写入失败偏好仍切换', JSON.stringify(resilientPrefs) === JSON.stringify(['classic', 'xcode', 'dark', 'system']), JSON.stringify(resilientPrefs));
+    check('写入失败偏好仍切换', JSON.stringify(resilientPrefs) === JSON.stringify(['dark', 'light', 'dark', 'system']), JSON.stringify(resilientPrefs));
     await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
     check('Esc 关闭外观浮层', (await evaluate('document.getElementById("appearance-pop").hidden')) === true);
     await evaluate('document.getElementById("appearance-toggle").click()');
     await evaluate('document.body.click()');
     check('点击外部关闭外观浮层', (await evaluate('document.getElementById("appearance-pop").hidden')) === true);
-    check('外观按钮说明当前状态', /Xcode/.test(await evaluate('document.getElementById("appearance-toggle").getAttribute("aria-label")')));
+    check('外观按钮说明当前状态', /Material 3/.test(await evaluate('document.getElementById("appearance-toggle").getAttribute("aria-label")')));
     const beforeNavWidth = await evaluate('document.querySelector(".doc-card").getBoundingClientRect().width');
     await evaluate('document.getElementById("nav-toggle").click()');
     check('导航打开', await waitFor('document.documentElement.dataset.navOpen === "1" && getComputedStyle(document.getElementById("nav-panel")).display !== "none"', 2000));
     check('导航不挤压正文', Math.abs((await evaluate('document.querySelector(".doc-card").getBoundingClientRect().width')) - beforeNavWidth) < 1);
     const lightChevron = await evaluate(`(() => {
-      const svg = document.querySelector('#nav-panel .nav-chevron');
-      const style = getComputedStyle(svg);
-      return { classes: svg.getAttribute('class'), fill: style.fill, stroke: style.stroke, color: style.color };
+      const icon = document.querySelector('#nav-panel .nav-chevron');
+      const style = getComputedStyle(icon);
+      return { classes: icon.getAttribute('class'), icon: icon.dataset.icon, family: style.fontFamily, color: style.color };
     })()`);
     check(
-      '导航三角保留 icon 基类',
-      lightChevron.classes?.split(/\s+/).includes('icon') && lightChevron.fill === 'none' && lightChevron.stroke !== 'none',
+      '导航三角使用 Material Symbols',
+      lightChevron.classes?.split(/\s+/).includes('icon') && lightChevron.icon === 'chevron_right' && /Material Symbols Rounded/.test(lightChevron.family),
       JSON.stringify(lightChevron),
     );
     await evaluate('document.documentElement.dataset.theme = "dark"');
     await sleep(50);
     const darkChevron = await evaluate(`(() => {
-      const svg = document.querySelector('#nav-panel .nav-chevron');
-      const style = getComputedStyle(svg);
+      const icon = document.querySelector('#nav-panel .nav-chevron');
+      const style = getComputedStyle(icon);
       const probe = document.createElement('span');
       probe.style.color = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
       document.body.appendChild(probe);
       const muted = getComputedStyle(probe).color;
       probe.remove();
-      return { fill: style.fill, stroke: style.stroke, color: style.color, muted };
+      return { color: style.color, muted, family: style.fontFamily };
     })()`);
     check(
-      '深色导航三角不是黑块',
-      darkChevron.fill === 'none' && darkChevron.stroke !== 'none' && darkChevron.color === darkChevron.muted,
+      '深色导航三角颜色跟随主题',
+      /Material Symbols Rounded/.test(darkChevron.family) && darkChevron.color === darkChevron.muted,
       JSON.stringify(darkChevron),
     );
     await evaluate('delete document.documentElement.dataset.theme');
@@ -1796,7 +1798,7 @@ async function main() {
     check(
       '渐进搜索结果不重复',
       (await evaluate(`(() => {
-        const paths = [...document.querySelectorAll('.result-group .result-head .path span')].map((node) => node.textContent);
+        const paths = [...document.querySelectorAll('.result-group .result-head .path > span:not(.icon)')].map((node) => node.textContent);
         return new Set(paths).size === 45;
       })()`)) === true,
     );
@@ -2098,8 +2100,8 @@ async function main() {
     check('TOC 面板可展开', await waitFor('document.querySelectorAll(".toc-pop .toc-link").length === 7', 2000));
     check('TOC 面板无标题噪声', (await evaluate('document.querySelector(".toc-pop-head")?.textContent.trim() === ""')) === true);
     check(
-      'TOC 面板当前项无整行底色',
-      (await evaluate('getComputedStyle(document.querySelector(".toc-pop .toc-link.active")).backgroundColor')) === 'rgba(0, 0, 0, 0)',
+      'TOC 面板当前项使用选中底色',
+      (await evaluate('getComputedStyle(document.querySelector(".toc-pop .toc-link.active")).backgroundColor')) === 'rgb(216, 226, 255)',
     );
     await evaluate('document.querySelectorAll(".toc-pop .toc-link")[3].focus()');
     check(
@@ -2186,8 +2188,8 @@ async function main() {
       (await evaluate('!document.querySelector("#toc-island .toc-island-head") && !document.querySelector("#toc-island .toc-island-count")')) === true,
     );
     check(
-      '1600 当前项无整行底色',
-      (await evaluate('getComputedStyle(document.querySelector("#toc-island .toc-link.active")).backgroundColor')) === 'rgba(0, 0, 0, 0)',
+      '1600 当前项使用选中底色',
+      (await evaluate('getComputedStyle(document.querySelector("#toc-island .toc-link.active")).backgroundColor')) === 'rgb(216, 226, 255)',
     );
     await scrollContentToBottom();
     await evaluate('document.querySelector("#toc-island .toc-link").click()');
@@ -2829,12 +2831,15 @@ async function main() {
     await goto('/icon-test/');
     const iconRows = await evaluate(`(() => [...document.querySelectorAll('.dir-row[data-file]')].map((row) => {
       const svg = row.querySelector('.file-icon svg');
+      const fontIcon = row.querySelector('.file-icon .icon.material-symbols-rounded');
+      const mark = svg || fontIcon;
       const painted = svg?.querySelector('[fill]:not([fill="none"])');
       return {
         file: row.dataset.file,
-        cls: svg?.getAttribute('class') || '',
-        fill: painted ? getComputedStyle(painted).fill : '',
-        box: Math.round(svg?.getBoundingClientRect().width || 0),
+        cls: mark?.getAttribute('class') || '',
+        icon: fontIcon?.dataset.icon || '',
+        fill: painted ? getComputedStyle(painted).fill : (fontIcon ? 'font' : ''),
+        box: Math.round(mark?.getBoundingClientRect().width || 0),
         external: Boolean(svg?.querySelector('image, script')),
         source: Boolean(row.querySelector('a[href*="?raw=1"]')),
         media: row.dataset.media || '',
@@ -2892,7 +2897,7 @@ async function main() {
     check('类型图标内联无外链且保留填充色', iconRows.filter((row) => expectedIcons[row.file]).every((row) => !row.external && row.fill !== '' && row.fill !== 'none' && row.fill !== 'rgba(0, 0, 0, 0)'), JSON.stringify(iconRows.filter((row) => row.fill === '' || row.fill === 'none')));
     check('未知与无后缀回退通用图标', ['unknown.xyz', 'README'].every((file) => {
       const row = byFile[file];
-      return row && row.cls.includes('icon') && !row.cls.includes('file-type-icon') && row.box === 16;
+      return row && row.cls.split(/\s+/).includes('icon') && row.icon === 'draft' && !row.cls.includes('file-type-icon') && row.box === 16;
     }), JSON.stringify([byFile['unknown.xyz'], byFile['README']]));
     check('类型图标保留目录行行为', byFile['page.html']?.source === true && byFile['photo.png']?.media === 'image' && byFile['clip.mp4']?.media === 'video' && byFile['song.mp3']?.media === 'audio');
     const folderIcon = await evaluate(`(() => {
@@ -2908,13 +2913,10 @@ async function main() {
       const path = row.querySelector('[fill]:not([fill="none"])');
       const box = row.querySelector('.file-icon');
       const result = { fill: getComputedStyle(path).fill, bg: getComputedStyle(box).backgroundColor };
-      document.documentElement.dataset.style = 'classic';
-      result.classicFill = getComputedStyle(path).fill;
-      delete document.documentElement.dataset.style;
       delete document.documentElement.dataset.theme;
       return result;
     })()`);
-    check('深色与经典预设保留图标填充色', darkIcon.fill !== 'none' && darkIcon.fill !== 'rgba(0, 0, 0, 0)' && darkIcon.fill !== darkIcon.bg && darkIcon.classicFill === darkIcon.fill, JSON.stringify(darkIcon));
+    check('深色主题保留彩色类型图标填充色', darkIcon.fill !== 'none' && darkIcon.fill !== 'rgba(0, 0, 0, 0)' && darkIcon.fill !== darkIcon.bg, JSON.stringify(darkIcon));
 
     console.log('== directory header and sorting ==');
     await goto('/sort-test/');

@@ -103,3 +103,14 @@ ADR 0042、原型测试报告与证据。
 未开始（下一阶段）：把 token/页面样式迁入 `web/src/`，迁移 Rust 模板与 Preact 岛屿
 到 M3 结构、ripple 与动效，替换生产图标为全量字体，更新导出字体嵌入、测试、夹具与
 旧 ADR 状态。本原型阶段不改生产路由与二进制，现有 3.1.1 行为保持不变。
+
+
+## 2026-12-17 生产迁移记录
+
+本日第二阶段已完成：生产 `web/src/styles/app.css` 已切换为 Material 3 token 与
+Rust/Preact 模板迁移；`assets/fonts/` 内嵌 4 个字体并注册 `font/woff2` 资产路由；
+服务端与前端图标统一为 `.icon.material-symbols-rounded[data-icon]`；外观浮层只保留
+Material 3 固定风格与明暗三态；单文件 HTML 与离线包内嵌 Roboto / Roboto Mono。
+单文件二进制约 14 MB，浏览器探针 575 项、黑盒 339 项、Rust 测试与性能/冒烟/信任
+套件全部通过。复测入口见 `tests/fixtures/material-design/README.md`，报告见
+`docs/testing/reports/browser-report-2026-12-17-material-design-migration.md`。

@@ -30,8 +30,8 @@ bash tests/run-all.sh
 [`docs/guides/build-hygiene.md`](docs/guides/build-hygiene.md)，取舍见
 [ADR 0023](docs/architecture/adr/0023-dev-build-artifact-size.md)。
 
-必须全绿：`cargo test`（108 单元 + 137 渲染兼容 + 32 golden）、310 项黑盒 HTTP、
-9 项 pty 信任测试、482 项 headless Chrome 验收、4 项源码页性能预算。
+必须全绿：`cargo test`（121 单元 + 137 渲染兼容 + golden 语料）、339 项黑盒 HTTP、
+9 项 pty 信任测试、575 项 headless Chrome 验收、4 项源码页性能预算。
 
 ## 协作流程
 
@@ -246,21 +246,38 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
     无 BOM 中文 UTF-16 可能识别失败，检测标签必须如实写“检测编码”。
 22. **`.xhtml`/`.xht`/`.mf` 是文本源码页**：包内 EPUB 章节与 JAR 清单只进源码页，
     不扩展 HTML 的 Trust/MIME 路径；不要把 `.epub` 做成阅读器，也不执行 `.jar`/`.apk`。
-23. **CSS 基线是 Chromium 88**：`web/src/styles/` 与 `assets/*.css` 不得使用
-    `light-dark()`、`color-mix()`、现代颜色函数、`:has`、`@container`、CSS 嵌套、
-    `dvh` 等基线外语法（`inset`/`aspect-ratio`/`:is`/`:where` 在 88 上可用）。
-    色板按风格预设各写一套（`:root` Xcode 浅色 + `[data-style="classic"]` 经典浅色），
-    每套另有 `prefers-color-scheme` 与 `[data-theme="dark"]` 两份深色，必须逐项一致；
-    深色只在 `@media screen` 生效，半透明层次用
+23. **CSS 基线是 Chromium 88 + Material 3 单一风格**：`web/src/styles/` 与
+    `assets/*.css` 不得使用 `light-dark()`、`color-mix()`、现代颜色函数、`:has`、
+    `@container`、CSS 嵌套、`accent-color`、`dvh` 等基线外语法（`inset`/`aspect-ratio`/
+    `:is`/`:where` 在 88 上可用）。色板只有一套 Material 3（`:root` 浅色冷灰 +
+    蓝色点缀 + 错误红）：`prefers-color-scheme` 与 `[data-theme="dark"]` 两份深色
+    必须逐项一致；深色只在 `@media screen` 生效，打印/导出回落到浅色 token；
+    不再有 `data-style` / `data-style="classic"` / `mdview-style`。半透明层次用
     `--topbar-bg`/`--surface-translucent`/`--accent-wash`/`--hover`。
     改样式后跑 `node tests/check-css-baseline.mjs`（已接入 `run-all.sh`）；详见
-    [ADR 0024](docs/architecture/adr/0024-browser-baseline-chromium-88.md)。旧内核
-    会静默丢弃整条声明，Chrome 探针永远测不出来。
+    [ADR 0024](docs/architecture/adr/0024-browser-baseline-chromium-88.md) 与
+    [ADR 0042](docs/architecture/adr/0042-material-design-system.md)。
 
 24. **资源加载与压缩**：highlight.js/highlight.css 只在源码页与含 `<pre>` 的文档
     加载，无代码页面不加载；文本响应走 gzip/br（tower-http），二进制不压缩并保留
     `Vary: accept-encoding`；vendor CSS 在构建时 minify 但保持独立文件；旧侧栏/
     三列外壳的 CSS 已删除，不要恢复。见 ADR 0038。
+
+25. **字体与图标**：Roboto（正体/斜体）与 Roboto Mono 拉丁子集在 `assets/fonts/`，
+    全量 Material Symbols Rounded 可变字体（约 5.2 MB，3,949 个名称）也在
+    `assets/fonts/`，全部由 `src/assets.rs` 嵌入并计入 `asset_version()`；内部资产
+    URL 必须带 `?__mdview=asset&v=<hash>`，字体返回 `font/woff2`；`app.css` 的
+    `@font-face` 用 `__MDVIEW_ASSET_VERSION__` 占位符，由 `assets::app_css()` 注入
+    版本（源码用 `https://mdview.invalid` 占位主机避免 esbuild 尝试打包字体）。
+    界面图标统一用 `.icon.material-symbols-rounded[data-icon]` + `::before` 连字
+    （保持按钮 `textContent` 干净），服务端 `src/server.rs::icon()` 与
+    `web/src/icons.tsx` 只做旧名→Symbols 名映射；`assets/file-icons/` 的 40 个
+    彩色 Material 文件类型图标保留。产品内不新增图标目录路由，原型里的图标目录
+    仅用于评审。单文件 HTML 导出与离线包内嵌 Roboto / Roboto Mono（data URI），
+    不嵌入 5.2 MB 的 Material Symbols；离线包 `offline.rs` 会剥离站点 `@font-face`
+    再写入内嵌字体。状态层/ripple 见 `web/src/app.ts` 与 `app.css` 的 M3 视觉层，
+    `prefers-reduced-motion` 下关闭动画；不要把 `.totop` 等 fixed 元素塞进
+    `position: relative` 的状态层选择器列表。
 
 ## 改哪里
 
@@ -274,7 +291,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | 搜索范围/结果/分批 | `search_files`（cursor 批次）/ `render_search` / `search.ts` 追加；正文按检测编码解码后只扫文本文件 |
 | 目录行列对齐 | `list_dir` 的五列模板 + `web/src/styles/app.css` 的 `.dir-row` grid |
 | 搜索结果行定位 | `render_markdown_with_sourcepos` + `web/src/islands/linetarget.ts` |
-| 外观预设 / 明暗浮层 | `web/src/islands/appearance.ts` + `app.css` 的 `[data-style]` 色板 + `html_page` 的 `data-style` 与浮层标记 |
+| 外观明暗浮层 / M3 token | `web/src/islands/appearance.ts` + `web/src/styles/app.css` 的 `:root` 浅色与两份深色 token + `html_page` 的 `mdview-theme` 内联脚本与浮层标记 |
 | 顶栏文件名 / 缝隙面包屑 / 主岛功能区 | `html_page`、`PageHead`、`island_head_html` + `app.css` 的 `.topbar-title`/`.gap-crumb`/`.island-head` |
 | 搜索页页头 / 错误页 | `PageHead`/`PageMeta`/`PageAction` + `app.css` 的 `.page-head` |
 | 文件查找 / 复制 | `web/src/islands/filetools.ts` + `.find-panel` |
@@ -299,7 +316,9 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | 压缩包页面 | `ArchiveView` + `list_dir_with` 的包根页头 |
 | CSP/安全级别 | `csp_header` + `csp_levels` 测试 |
 | Trust 配置 | `src/trust.rs` + 配置往返测试 |
-| 页面样式 | `web/src/styles/app.css`；VS Code 样式在 `assets/*.css` |
+| 页面样式 / M3 组件 / 状态层 / ripple | `web/src/styles/app.css`（M3 视觉层）+ `web/src/app.ts`；VS Code 样式在 `assets/*.css` |
+| 图标字体 / 字体资产 / 许可 | `assets/fonts/`、`src/assets.rs`、`src/server.rs::icon()`、`web/src/icons.tsx`、`THIRD-PARTY-NOTICES.md` |
+| 导出内嵌字体 | `web/src/islands/export.ts` 的 `embeddedExportFontFaces()` + `src/offline.rs` 的 `offline_fonts_css()`/`strip_font_faces()` |
 | feature/fix 人工复测文档 | `tests/fixtures/<slug>/README.md`；纯修复可用 README-only 目录，PR 与 F-xx 链接 |
 | 构建管线 | `build.rs`、`web/build.mjs`、`web/package.json` |
 | 高亮语言包 | `tools/build-assets/`，重新生成 `assets/highlight.min.js` |
@@ -318,9 +337,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
   UTF-32 不预览。标签写“编码”，不要承诺“真实编码”。
 - **引用块末元素边距**：`web/src/styles/app.css` 用 `blockquote :first-child/:last-child`
   收掉块内首末外边距；否则最后一段（或列表末项）的 16px/4px 会留在底色里，看起来底部多一行空带。
-- **导出固定浅色**：`web/src/islands/export.ts` 在 SVG `foreignObject` 里重建正文，必须用
-  `app.css` 第一段 `:root` 的浅色变量覆盖，不能复制当前主题的实际变量；`@media print`
-  也要用 `html, html:not([data-theme="light"])` 覆盖三段主题选择器。改色板变量名时两处一起改。
+- **导出固定浅色**：`web/src/islands/export.ts` 在 SVG `foreignObject` 里重建正文，`paletteFor` 只收集 `:root` 浅色 token（深色时再收集 `[data-theme="dark"]` / 系统深色块），不能复制当前主题的实际变量；`@media print` 里也要强制浅色。改色板变量名时一起改。
 - **图片被包 `<a class="zoom">`**：父节点是链接时不包（徽章）；href 必须与 src
   逐字节相同。
 - **表格对齐**：必须输出 `style="text-align:…"`，不是 `align="…"`。

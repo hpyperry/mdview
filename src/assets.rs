@@ -6,6 +6,12 @@
 pub const HIGHLIGHT_JS: &[u8] = include_bytes!("../assets/highlight.min.js");
 pub const FAVICON_SVG: &str = include_str!("../assets/favicon.svg");
 pub const FAVICON_PNG: &[u8] = include_bytes!("../assets/favicon.png");
+pub const ROBOTO_NORMAL: &[u8] = include_bytes!("../assets/fonts/roboto-latin-wght-normal.woff2");
+pub const ROBOTO_ITALIC: &[u8] = include_bytes!("../assets/fonts/roboto-latin-wght-italic.woff2");
+pub const ROBOTO_MONO: &[u8] =
+    include_bytes!("../assets/fonts/roboto-mono-latin-wght-normal.woff2");
+pub const MATERIAL_SYMBOLS_FONT: &[u8] =
+    include_bytes!("../assets/fonts/material-symbols-rounded.woff2");
 pub const HIGHLIGHT_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/highlight.css"));
 pub const MARKDOWN_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/markdown.css"));
 pub const APP_JS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/app.js"));
@@ -30,6 +36,10 @@ pub fn asset_version() -> &'static str {
             APP_CSS.as_bytes(),
             FAVICON_SVG.as_bytes(),
             FAVICON_PNG,
+            ROBOTO_NORMAL,
+            ROBOTO_ITALIC,
+            ROBOTO_MONO,
+            MATERIAL_SYMBOLS_FONT,
         ] {
             for &byte in bytes {
                 hash ^= u64::from(byte);
@@ -40,9 +50,35 @@ pub fn asset_version() -> &'static str {
     })
 }
 
+/// App stylesheet with the cache-busting asset version substituted into the
+/// embedded @font-face URLs. The source CSS keeps a placeholder so the version
+/// stays a single source of truth across fonts, icons and styles.
+pub fn app_css() -> String {
+    APP_CSS
+        .replace("https://mdview.invalid", "")
+        .replace("__MDVIEW_ASSET_VERSION__", asset_version())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn embedded_fonts_present() {
+        assert!(ROBOTO_NORMAL.starts_with(b"wOF2"));
+        assert!(ROBOTO_ITALIC.starts_with(b"wOF2"));
+        assert!(ROBOTO_MONO.starts_with(b"wOF2"));
+        assert!(MATERIAL_SYMBOLS_FONT.starts_with(b"wOF2"));
+        assert!(MATERIAL_SYMBOLS_FONT.len() > 4_000_000);
+    }
+
+    #[test]
+    fn app_css_embeds_current_asset_version() {
+        let css = app_css();
+        assert!(!css.contains("__MDVIEW_ASSET_VERSION__"));
+        assert!(css.contains(&format!("v={}", asset_version())));
+        assert!(css.contains("/_assets/material-symbols-rounded.woff2"));
+    }
 
     #[test]
     fn asset_version_is_stable_hex() {

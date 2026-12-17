@@ -55,7 +55,6 @@ docs/prototypes/material/
 │   ├── material.css    # 目标组件与页面样式
 │   └── prototype.css   # 仅原型评审条/画廊/预览器
 └── assets/
-    ├── fonts/          # Material Symbols Rounded + Roboto + Roboto Mono + LICENSE
     ├── icons.js        # 3,949 个图标名（仅目录页用）
     ├── prototype.js    # 原型交互脚本（主题/浮层/ripple/查找/图标目录）
     ├── file-icons/     # 从 assets/file-icons/ 复制的 40 个彩色文件图标
@@ -68,8 +67,8 @@ docs/prototypes/material/
   “主题”等），不接后端，不执行真实复制/导出/下载。
 - CSS 遵循 Chromium 88 基线（未使用 `color-mix()`、`light-dark()`、`:has()`、
   `@layer`、CSS 嵌套、`accent-color` 等）。
-- 字体来源与许可见 `assets/fonts/LICENSE-*.txt`；生产接入步骤见
-  [`docs/design/icon-integration.md`](../../design/icon-integration.md)。
+- 字体源文件与许可已迁到仓库根 `assets/fonts/`（原型 CSS 以相对路径引用）；
+  生产接入结果见 [`docs/design/icon-integration.md`](../../design/icon-integration.md)。
 
 ## 关联
 

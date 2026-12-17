@@ -1,0 +1,96 @@
+# Material 3 生产迁移测试报告（2026-12-17）
+
+- 关联：主 Issue 待发布（草稿 `docs/prototypes/material/ISSUE_DRAFT.md`）/ F-121
+- 夹具：`tests/fixtures/material-design/README.md`（可直接作为 `--root`）
+- 类型：browser（视觉 + 交互 + 导出）；含 Rust 单测、黑盒与性能/冒烟
+
+## 环境
+
+| 项 | 值 |
+|---|---|
+| 日期 | 2026-12-17 |
+| 分支 / commit | `feat/material-design` @ 本地提交 |
+| 平台 | macOS 27.2.1 arm64 |
+| Rust / Node | rustc 1.96.0 / Node v22.22.3 |
+| 浏览器 | Google Chrome 159.0.8154.60 headless |
+| 被测根 | `tests/fixtures/material-design/`（`target/release/mdview --root ... --trust --port 8003`） |
+| 产物 | `target/release/mdview` 约 14.1 MB（14,767,760 字节）（新增 4 个内嵌字体，Material Symbols Rounded 5.2 MB） |
+
+## 自动套件
+
+| 套件 | 命令 | 结果 |
+|---|---|---|
+| 单元/集成 | `cargo test` | 121 lib + 137 render_compat + golden 通过 |
+| 代码风格 | `cargo fmt --all --check`、`cargo clippy --all-targets -- -D warnings` | 通过 |
+| Web 类型 | `npm --prefix web run typecheck` | 通过 |
+| CSS 基线 / 深色色板 | `node tests/check-css-baseline.mjs` | `css baseline: ok (3 stylesheets, Chromium 88+)`（唯一 Material 色板两份深色逐项一致） |
+| 文档链接 | `node tests/check-doc-links.mjs` | `doc links: ok (854 checked)` |
+| 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=339 FAIL=0（新增 10 项字体资产/版本/外观断言） |
+| TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
+| 浏览器探针 | `node tests/browser-probe.mjs` | PASS=575 FAIL=0（更新外观/图标断言并新增导出字体断言） |
+| 源码页性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| 全量本地验收 | `bash tests/run-all.sh` | 全部通过（见结论） |
+
+## 实现摘要
+
+- `web/src/styles/app.css`：Material 3 冷灰 token（`#ededf2` 背景 / `#fdfcff` 表面 /
+  `#345da4` 蓝色点缀 / `#b4271f` 错误红），系统深色与手动深色两份 token 同步；
+  删除 `data-style` / classic 色板；补充 M3 组件视觉层、状态层与 ripple；
+  `@font-face` 使用 `__MDVIEW_ASSET_VERSION__` 占位符并通过 `https://mdview.invalid`
+  占位主机避免 esbuild 尝试打包字体。
+- `web/src/app.ts`：全局 pointerdown ripple（尊重 `prefers-reduced-motion`）。
+- `web/src/icons.tsx`、`src/server.rs::icon()`：图标统一为
+  `.icon.material-symbols-rounded[data-icon]`，CSS `::before` 连字渲染，保持按钮
+  `textContent` 不变；保留 40 个彩色文件类型图标。
+- `src/assets.rs`、`src/server.rs`：嵌入 Roboto 正体/斜体、Roboto Mono 与
+  Material Symbols Rounded，全部计入资产哈希；新增 `font/woff2` 资产路由
+  `/_assets/{name}.woff2?__mdview=asset&v=<hash>`，无标记 404；`asset_app_css` 注入
+  当前版本号。
+- `src/offline.rs`、`web/src/islands/export.ts`：单文件 HTML 与离线包内嵌
+  Roboto/Roboto Mono 三套 `@font-face`（data URI），不嵌入 5.2 MB 图标字体；
+  导出 CSS 裁剪去掉站点 `@font-face` 与旧预设判断。
+- `web/src/islands/appearance.ts`、`src/server.rs`：外观浮层只保留固定 Material 3
+  风格与系统/浅色/深色三态；移除 `mdview-style` 与 `data-style`。
+
+## 复测步骤与证据
+
+| 编号 | 场景 | 操作 | 预期 | 结果 | 证据 |
+|---|---|---|---|---|---|
+| F-121 | 目录页 | 打开 `/` | 冷灰背景、白色主岛、彩色文件类型图标、Material Symbols 文件夹/操作图标、目录列对齐 | 通过 | `../evidence/2026-12-17/production-directory.png` |
+| F-121 | 文档页（浅色） | 打开 `/guide.md` | M3 标题/表格/代码块/引用/提示块/任务列表，Roboto 与 Roboto Mono 生效，sticky 操作栏与 TOC 岛正常 | 通过 | `../evidence/2026-12-17/production-doc.png` |
+| F-121 | 文档页（深色） | 深色主题打开 `/guide.md` | 冷灰深色 surface、蓝色链接/选中、`--bg`/`--surface` token 同步 | 通过 | `../evidence/2026-12-17/production-doc-dark.png` |
+| F-121 | 源码页 | 打开 `/demo.rs` | 行号 12px、语法高亮、minimap、回顶按钮让开 minimap | 通过 | `../evidence/2026-12-17/production-source.png` |
+| F-121 | 搜索页 | 打开 `/search?__mdview=search&q=Material` | M3 搜索栏、结果分组卡片、高亮与继续搜索按钮 | 通过 | `../evidence/2026-12-17/production-search.png` |
+| F-121 | 文本源码页 | 打开 `/notes.txt` | 文本源码样式与图标正常 | 通过 | `../evidence/2026-12-17/production-text.png` |
+| F-121 | 外观浮层 | 浏览器探针 `== appearance ==` | 仅 Material 3 风格；明暗三态、写入失败仍切换、Esc/外部关闭；无 `data-style` | 通过 | 探针输出 |
+| F-121 | 图标与字体 | 探针/黑盒/单测 | 图标字体 `font/woff2`、immutable、版本 hash；无标记 404；旧图标名全部映射；文件图标保留 | 通过 | `selftest-rust.sh`、`cargo test` 输出 |
+| F-121 | 导出字体 | 导出单文件 HTML / 离线包 | HTML 3 个 `data:font/woff2;base64,`、无 `/_assets/` 字体 URL；离线包 `offline.css` 同 | 通过 | 探针（浏览器）与 `build_zip_handles_chinese_markdown_links`（Rust） |
+| F-121 | 减少动态效果 | 探针 `prefers-reduced-motion: reduce` | 卡片动画 `none`、过渡 `0s`、ripple 不挂载 | 通过 | 探针输出 |
+| F-121 | 布局回归 | 探针 1440/1600/1280/1200/390 轮次 | 主岛/TOC/目录/源码布局与旧几何一致，575 项全过 | 通过 | 探针输出 |
+
+## 发现与修复
+
+- 开发中发现并修正：`.totop` 被状态层选择器误设为 `position: relative`，已显式保持
+  `position: fixed`（回顶按钮让开 minimap 断言恢复通过）；目录日期/大小列 `font`
+  简写覆盖了 `font-variant-numeric: tabular-nums`，已补回；通用文件回退图标尺寸
+  调回 16px；`prefers-reduced-motion` 改用 `animation: none` / `transition: none`
+  以保持旧探针 `0s` 断言；离线包与 HTML 导出补测字体内嵌、去除站点字体 URL。
+- 旧测试更新（设计口径变化，不是绕过）：外观「风格」单选改为固定 Material 3 与
+  明暗三态；导出完成/下载图标从 SVG path 改为字体图标 `data-icon="check"`；
+  图标回退从 `svg.icon` 改为字体图标 `draft`；TOC active 项改为 accent container
+  选中底色；导出深色色板检查对应新 token。
+
+## 覆盖缺口
+
+- 未在 Chromium 88 真机/旧内核上做像素截图回归，只通过 CSS 基线黑名单扫描与现代
+  Chrome 159 全量探针；旧内核专用回退（`content-visibility` 等）未改。
+- 图标字体首次加载的字体切换（FOUT/FOIT）仅观察字体加载断言，未做低端机性能采样。
+- 导出编辑验证覆盖了正文/代码块字体和离线 CSS 字体嵌入，未对每一类裸 HTML 文档
+  内的自定义 `@font-face` 做专项测试。
+
+## 结论
+
+通过。Material 3 生产迁移完成：样式、外观三态、字体与全量图标、ripple/动效、
+导出内嵌字体与离线包均已落地，全部本地套件转绿；可进入评审与 PR 阶段。主 Issue
+仍因本机 `gh` token 失效待补建（草稿 `docs/prototypes/material/ISSUE_DRAFT.md`）。

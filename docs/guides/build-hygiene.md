@@ -1,8 +1,8 @@
 # 构建产物与磁盘占用
 
 这篇讲本机 `target/` 为什么会长到 GB 级、dev profile 的取舍，以及什么时候该清。
-交付物体积是另一回事：`target/release/mdview` 通常 4–5 MB，见
-[安装、运行与 Trust](install.md)。
+交付物体积是另一回事：`target/release/mdview` 当前约 14 MB（内嵌 Material Symbols
+Rounded 5.2 MB 与 Roboto/Roboto Mono 字体），见 [安装、运行与 Trust](install.md)。
 
 ## 结论
 

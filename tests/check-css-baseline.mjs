@@ -91,17 +91,12 @@ if (/content-visibility\s*:\s*auto/.test(appCssText)) {
     });
   }
 }
-// 每个风格预设都有两份深色（系统偏好 + 手动切换），必须逐项一致。
+// Material 3 单一风格保留两份深色（系统偏好 + 手动切换），必须逐项一致。
 const palettes = [
   {
-    label: 'Xcode',
+    label: 'Material',
     system: /@media\s*screen\s*and\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*html:not\(\[data-theme="light"\]\)\s*\{([\s\S]*?)\}\s*\}/,
     manual: /html\[data-theme="dark"\]\s*\{([\s\S]*?)\}/,
-  },
-  {
-    label: '经典',
-    system: /@media\s*screen\s*and\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*html:not\(\[data-theme="light"\]\)\[data-style="classic"\]\s*\{([\s\S]*?)\}\s*\}/,
-    manual: /html\[data-theme="dark"\]\[data-style="classic"\]\s*\{([\s\S]*?)\}/,
   },
 ];
 
@@ -126,7 +121,7 @@ for (const palette of palettes) {
     violations.push({
       file: 'web/src/styles/app.css',
       line: 1,
-      message: `${palette.label} dark palette blocks not found: expected @media screen (prefers-color-scheme:dark) { html:not([data-theme="light"])${palette.label === '经典' ? '[data-style="classic"]' : ''} } and html[data-theme="dark"]${palette.label === '经典' ? '[data-style="classic"]' : ''}`,
+      message: `${palette.label} dark palette blocks not found: expected @media screen (prefers-color-scheme:dark) { html:not([data-theme="light"]) } and html[data-theme="dark"]`,
     });
     continue;
   }
