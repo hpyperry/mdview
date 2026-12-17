@@ -20,7 +20,7 @@
 | F-02 | `--root` / 默认当前目录 | 根目录相对 URL 与路径夹紧正确 | CLI 单测、`selftest-rust.sh` | ✅ 自动 |
 | F-03 | `--host` / `--port` / `--port-tries` | 默认 `127.0.0.1:8000`（只监听本机），局域网访问需显式 `--host 0.0.0.0`；端口占用时按次数回退，日志显示实际端口 | CLI 单测、黑盒端口回退 | ✅ 自动 |
 | F-04 | `--safe` | 只放行 `.md`/`.markdown`、图片与 HTML 源码；文本/其他文件 404 | 黑盒 safe server | ✅ 自动 |
-| F-05 | `--max-preview` | 超限的 Markdown/源码/文本强制下载，`?raw=1` 也不能绕过；图片与音视频（预览岛媒体）不受上限约束，仍按原字节内联与预览，`?download=1` 强制下载；搜索跳过超限文件；`0` 表示不限制 | 黑盒 max-preview、服务端单测 | ✅ 自动 |
+| F-05 | `--max-preview` | 超限不再强制下载：Markdown 直接显示轻量源码，HTML 正常渲染而源码页轻量，源码/文本输出全文但关闭语法高亮、缩略图、页内搜索与行锚点；图片与音视频不受上限约束仍按原字节内联与预览；`?download=1` 才强制下载；搜索跳过超限文件；`0` 表示不限制（ADR 0044） | 黑盒 max-preview、服务端单测；[复测文档](../../tests/fixtures/large-file-lite/README.md) · [报告](../testing/reports/test-report-2026-12-17-large-file-lite.md) | ✅ 自动 |
 | F-06 | `--no-search` | 关闭带 `__mdview=search` 的搜索页与搜索入口；不带标记的 `/search` 仍是文件路径；岛清单省略 `search` | 黑盒 no-search | ✅ 自动 |
 | F-07 | `--trust` / `--untrusted` | 本次运行强制信任状态，不写配置 | `trust-tty.sh`、Trust 单测 | ✅ 自动 |
 | F-08 | `--security-level` | 0–3 档 CSP；配置持久化；`script-src` 只用 nonce | CSP 单测、TTY/配置往返 | ✅ 自动 |
@@ -217,6 +217,8 @@
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
 | F-121 | Material 3 视觉系统与设计原型 | 全站统一 Material 3：浅色采用 GitHub 配色（`#f6f8fa` 背景/`#ffffff` 表面/`#0969da` 主色/`#ddf4ff` 容器），深色采用 Dracula 配色（`#282a36` 背景与表面/`#44475a` 容器/`#bd93f9` 紫色主色/`#8be9fd` 青色次色，代码高亮同步 Dracula token），错误保留红；不使用自定义品牌标与 favicon，首页入口使用 home 图标（ADR 0043）；手写 CSS + M3 token，保留 Chromium 88 与现有外壳/TOC/滚动/操作顺序；单一 Material 风格与系统/浅色/深色三态，删除 xcode/classic 与 `mdview-style`；全站内嵌 Roboto（正体/斜体）与 Roboto Mono（中文系统回退），单文件 HTML 导出与离线包也内嵌两套字体（data URI）；全量 3,949 个 Material Symbols Rounded 可变字体离线内嵌（`font/woff2`、immutable、计入资产 hash），保留 40 个彩色文件类型图标，产品内不新增图标路由；M3 状态层 + ripple + 标准动效并支持 prefers-reduced-motion。可交互原型画廊与图标目录保留在 `docs/prototypes/material/` 作设计参考 | 单元/渲染/黑盒/浏览器探针、CSS 基线、导出字体断言、视觉截图；[复测文档](../../tests/fixtures/material-design/README.md) · [测试报告](../testing/reports/browser-report-2026-12-17-material-design-migration.md) · [原型报告](../testing/reports/browser-report-2026-12-17-material-prototype.md) | ✅ 自动 |
+
+| F-122 | 超大文件轻量源码 | 超过 `--max-preview`（默认 20 MiB，0 不限）的 Markdown 点击直接输出源码页不渲染 Markdown；HTML 直接访问仍正常渲染（可信原文/未信任第二 origin），`?raw=1`/回退源码页轻量；图片/音视频保持原字节内联与媒体预览；所有源码/文本超限进入轻量模式：输出完整文本、保留 500 行分块与 `content-visibility`、复制和下载，关闭语法高亮（不加载 highlight.js/css、无语言 class、无 source 岛）、minimap（改用 scrollbar 岛）、页内查找与 `#L` 行锚点；页面含 `data-source-lite="1"` 与轻量模式提示；仅显式 `?download=1` 强制附件；压缩包条目同规则；搜索仍跳过超限正文 | 服务端单测、黑盒 HTTP；[复测文档](../../tests/fixtures/large-file-lite/README.md) · [报告](../testing/reports/test-report-2026-12-17-large-file-lite.md) | ✅ 自动 |
 
 ## 变更规则
 

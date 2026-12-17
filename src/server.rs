@@ -1313,15 +1313,16 @@ async fn handle_file(
     // 图片/音视频是浏览器原生媒体，服务端只流式发原字节，不渲染也不嗅探内容；
     // 预览岛与直接打开都按原字节返回。`--max-preview` 只限制需要服务端处理的
     // 文档/源码/文本，媒体下载始终走 `?download=1`。
-    let force_download = explicit_download
-        || (state.max_preview > 0 && size > state.max_preview && media_kind(path).is_none());
-    if force_download {
+    // 超过 --max-preview 不再强制下载：Markdown 直接显示轻量源码，文本/源码页
+    // 切换轻量模式；只有显式 ?download=1 才返回附件。
+    if explicit_download {
         return serve_file(state, path, &info, size, true, is_head).await;
     }
 
     match info.kind {
         Kind::Markdown => {
-            if query.get("raw").map(|value| value == "1").unwrap_or(false) {
+            let oversized = state.max_preview > 0 && size > state.max_preview;
+            if query.get("raw").map(|value| value == "1").unwrap_or(false) || oversized {
                 return source_page(state, path, rel, &info, mtime, headers, None, is_head).await;
             }
             if state.trust.trusted {
@@ -2375,6 +2376,7 @@ async fn list_dir_with(
             ],
             &[],
             false,
+            false,
         )
     });
     let body = format!(
@@ -3180,6 +3182,24 @@ fn source_lines(text: &str, limit: usize) -> (String, String, usize) {
     (gutter, code, shown)
 }
 
+/// 轻量源码模式：行号只是纯文本，不生成 #L 锚点，也不交给 source 岛增强。
+fn source_lines_plain(text: &str) -> (String, String, usize) {
+    let mut gutter = String::new();
+    let mut code = String::new();
+    let mut shown = 0usize;
+    for (index, line) in text.split('\n').enumerate() {
+        if index > 0 {
+            gutter.push('\n');
+        }
+        let number = index + 1;
+        let _ = write!(gutter, "{number}");
+        escape_html_into(&mut code, line);
+        code.push('\n');
+        shown = number;
+    }
+    (gutter, code, shown)
+}
+
 /// Render the whole source as fixed-height chunks. The server never truncates:
 /// offscreen chunks are skipped by the browser through `content-visibility`.
 fn source_chunked(text: &str, chunk_lines: usize, code_class: &str) -> (String, usize) {
@@ -3251,6 +3271,7 @@ async fn source_page(
     };
     let encoding_label = decoded.label();
     let text = decoded.text;
+    let source_lite = state.max_preview > 0 && size as u64 > state.max_preview;
     // Chunking exists for very long files; a large file with only a handful of
     // lines (for example a minified bundle) fits in one block and should not
     // show the "large file" note.
@@ -3274,14 +3295,23 @@ async fn source_page(
             )
         })
         .unwrap_or_default();
-    let code_class = highlight_language(path)
-        .map(|lang| format!(" class=\"language-{lang}\""))
-        .unwrap_or_default();
+    let code_class = if source_lite {
+        String::new()
+    } else {
+        highlight_language(path)
+            .map(|lang| format!(" class=\"language-{lang}\""))
+            .unwrap_or_default()
+    };
+    let lite_attr = if source_lite {
+        " data-source-lite=\"1\""
+    } else {
+        ""
+    };
     let (source_markup, line_count) = if chunked_mode {
         let (chunks, total) = source_chunked(&text, SOURCE_CHUNK_LINES, &code_class);
         (
             format!(
-                "<div class=\"source-wrap source-chunked\" data-source-lines=\"{total}\" \
+                "<div class=\"source-wrap source-chunked\"{lite_attr} data-source-lines=\"{total}\" \
                  data-chunk-lines=\"{chunk_lines}\">{chunks}</div>\
                  <p class=\"source-note\">文件较大（{size} · {total} 行），已分块加载完整内容。</p>",
                 total = total,
@@ -3290,6 +3320,18 @@ async fn source_page(
                 size = format_size(size as u64)
             ),
             total,
+        )
+    } else if source_lite {
+        let (gutter, code, shown) = source_lines_plain(&text);
+        (
+            format!(
+                "<div class=\"source-wrap\"{lite_attr}><div class=\"source\">\
+                 <pre class=\"gutter\">{gutter}</pre>\
+                 <pre class=\"code\"><code>{code}</code></pre></div></div>",
+                gutter = gutter,
+                code = code
+            ),
+            shown,
         )
     } else {
         let (gutter, code, shown) = source_lines(&text, usize::MAX);
@@ -3304,6 +3346,25 @@ async fn source_page(
             ),
             shown,
         )
+    };
+    let lite_notice = if source_lite {
+        let message = if info.kind == Kind::Markdown {
+            format!(
+                "文件超过预览上限（{}），已直接显示源码（轻量模式：关闭语法高亮、缩略图、页内搜索和行锚点）。",
+                format_size(size as u64)
+            )
+        } else {
+            format!(
+                "文件超过预览上限（{}），已启用轻量源码模式：关闭语法高亮、缩略图、页内搜索和行锚点。",
+                format_size(size as u64)
+            )
+        };
+        format!(
+            "<p class=\"source-note source-notice source-lite-notice\">{}</p>",
+            escape_html(&message)
+        )
+    } else {
+        String::new()
     };
     let crumbs = page_crumbs(state, rel, PageKind::Source);
     let kind_label = source_language_label(path, info);
@@ -3329,8 +3390,13 @@ async fn source_page(
         .meta(PageMeta::text(format!("{line_count} 行")))
         .meta(PageMeta::text(mtime_label.clone()));
     // Order: search, copy, download, then the remaining actions.
+    // 轻量源码模式关闭页内搜索，也保留完整源码的复制与下载入口。
+    head = if source_lite {
+        head
+    } else {
+        head.action(PageAction::button("find-open", "搜索", "search").aria("在文件中搜索"))
+    };
     head = head
-        .action(PageAction::button("find-open", "搜索", "search").aria("在文件中搜索"))
         .action(PageAction::button("copy-file", "复制", "copy").aria("复制全文"))
         .action(PageAction::link(
             format!("/{}?download=1", encode_path(rel)),
@@ -3338,21 +3404,27 @@ async fn source_page(
             "download",
         ));
     if info.kind == Kind::Markdown {
-        head = head.action(PageAction::link(
-            format!("/{}", encode_path(rel)),
-            "预览",
-            "book",
-        ));
+        if !source_lite {
+            head = head.action(PageAction::link(
+                format!("/{}", encode_path(rel)),
+                "预览",
+                "book",
+            ));
+        }
     } else if let Some(href) = preview_href {
         head = head.action(PageAction::link(href, "预览", "book"));
     }
     head = head.topbar_title().island().file_tools();
+    if source_lite {
+        head = head.no_find();
+    }
     let island_head = head.render_island_head();
     let gap_crumb = head.render_gap_crumb();
     let body = format!(
-        "<div class=\"content-card\">{island_head}{notice_html}{source_markup}</div>",
+        "<div class=\"content-card\">{island_head}{notice_html}{lite_notice}{source_markup}</div>",
         island_head = island_head.as_deref().unwrap_or_default(),
         notice_html = notice_html,
+        lite_notice = lite_notice,
         source_markup = source_markup
     );
     html_page(
@@ -4128,7 +4200,12 @@ fn gap_crumb_html(crumbs: &str) -> Option<String> {
 /// Sticky top row of the main island: actions on the left, file metadata on
 /// the right. The "more" popup is empty by default; the island-head runtime
 /// moves the action nodes into it when the row gets too narrow.
-fn island_head_html(actions: &[PageAction], meta: &[PageMeta], file_tools: bool) -> Option<String> {
+fn island_head_html(
+    actions: &[PageAction],
+    meta: &[PageMeta],
+    file_tools: bool,
+    find_panel_enabled: bool,
+) -> Option<String> {
     if actions.is_empty() && meta.is_empty() {
         return None;
     }
@@ -4138,7 +4215,7 @@ fn island_head_html(actions: &[PageAction], meta: &[PageMeta], file_tools: bool)
         .map(PageMeta::render_text)
         .collect::<Vec<_>>()
         .join("<span class=\"island-meta-sep\">·</span>");
-    let find_panel = if file_tools {
+    let find_panel = if file_tools && find_panel_enabled {
         format!(
             "<div class=\"find-panel\" id=\"find-panel\" role=\"search\" aria-label=\"在文件中查找\" hidden>\
              <input id=\"find-input\" class=\"find-input\" type=\"search\" \
@@ -4182,6 +4259,7 @@ struct PageHead {
     island_layout: bool,
     title_in_topbar: bool,
     file_tools: bool,
+    find_panel: bool,
 }
 
 impl PageHead {
@@ -4197,6 +4275,7 @@ impl PageHead {
             island_layout: false,
             title_in_topbar: false,
             file_tools: false,
+            find_panel: true,
         }
     }
 
@@ -4219,11 +4298,17 @@ impl PageHead {
         self
     }
 
+    /// Keep copy/full-file tools but omit the in-file find panel.
+    fn no_find(mut self) -> Self {
+        self.find_panel = false;
+        self
+    }
+
     fn render_island_head(&self) -> Option<String> {
         if !self.island_layout {
             return None;
         }
-        island_head_html(&self.actions, &self.meta, self.file_tools)
+        island_head_html(&self.actions, &self.meta, self.file_tools, self.find_panel)
     }
 
     fn render_gap_crumb(&self) -> Option<String> {
@@ -4332,6 +4417,7 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         topbar_search(&page.query)
     };
     let is_doc = page.kind == PageKind::Doc;
+    let source_lite = page.kind == PageKind::Source && page.body.contains("data-source-lite=\"1\"");
     let shell_class = if is_doc { "shell has-toc" } else { "shell" };
     let toc_rail = if is_doc {
         "<aside class=\"toc-rail\" id=\"toc-rail\" aria-label=\"本页目录\"></aside>".to_string()
@@ -4366,7 +4452,7 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         }
     }
     islands.push("totop");
-    if page.kind != PageKind::Source {
+    if page.kind != PageKind::Source || source_lite {
         islands.push("scrollbar");
     }
     if is_doc || page.kind == PageKind::Source {
@@ -4375,7 +4461,8 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
     if is_doc {
         islands.extend(["toc", "code", "linetarget", "media", "export"]);
     }
-    if page.kind == PageKind::Source {
+    // 轻量源码模式不挂 source/minimap 岛：关闭语法高亮、行锚点与 minimap。
+    if page.kind == PageKind::Source && !source_lite {
         islands.push("source");
         islands.push("minimap");
     }
@@ -4389,8 +4476,8 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
     // highlight.js only matters when the page actually renders code: source
     // pages always, Markdown pages only when the server-rendered body has a
     // <pre> block. Directory/search/trust pages skip the 1 MB bundle.
-    let needs_highlight =
-        page.kind == PageKind::Source || (page.kind == PageKind::Doc && page.body.contains("<pre"));
+    let needs_highlight = (page.kind == PageKind::Source && !source_lite)
+        || (page.kind == PageKind::Doc && page.body.contains("<pre"));
     let highlight_css = if needs_highlight {
         format!(
             "<link rel=\"stylesheet\" href=\"/_assets/highlight.css?__mdview=asset&v={version}\">"
@@ -4421,7 +4508,7 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
          <link rel=\"icon\" href=\"data:,\">\
          <script nonce=\"{nonce}\" src=\"/_assets/app.js?__mdview=asset&v={version}\" defer></script>\
          {highlight_js}\
-         </head><body data-totop=\"1\" data-page=\"{page_class}\" data-islands=\"{islands}\" \
+         </head><body data-totop=\"1\" data-page=\"{page_class}\" data-islands=\"{islands}\"{source_lite_attr} \
          data-current-path=\"{current_path}\" data-current-dir=\"{current_is_dir}\">\
          <div class=\"{app_class}\"><header class=\"topbar\">\
          <a class=\"icon-btn brand\" href=\"/\" aria-label=\"返回首页\">{home}</a>\
@@ -4459,6 +4546,11 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         version = version,
         highlight_css = highlight_css,
         highlight_js = highlight_js,
+        source_lite_attr = if source_lite {
+            " data-source-lite=\"1\""
+        } else {
+            ""
+        },
         page_class = page_class,
         islands = islands,
         root = root,
@@ -6166,16 +6258,12 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert!(!headers.contains_key(header::CONTENT_DISPOSITION));
 
-        let (status, headers, _) = call(app, Method::GET, "/style.css").await;
+        let (status, headers, body) = call(app, Method::GET, "/style.css").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(
-            headers
-                .get(header::CONTENT_DISPOSITION)
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .contains("attachment")
-        );
+        assert!(!headers.contains_key(header::CONTENT_DISPOSITION));
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("data-source-lite=\"1\""), "{html}");
+        assert!(html.contains("body { color: red; }"), "{html}");
     }
 
     #[tokio::test]
@@ -6600,16 +6688,12 @@ mod tests {
         let app = app(state(dir.path(), false, 5, 0));
         let (status, _, _) = call(app.clone(), Method::GET, "/sample.zip/").await;
         assert_eq!(status, StatusCode::OK);
-        let (status, headers, _) = call(app.clone(), Method::GET, "/sample.zip/docs/a.md").await;
+        let (status, headers, body) = call(app.clone(), Method::GET, "/sample.zip/docs/a.md").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(
-            headers
-                .get(header::CONTENT_DISPOSITION)
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .contains("attachment")
-        );
+        assert!(!headers.contains_key(header::CONTENT_DISPOSITION));
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("data-source-lite=\"1\""), "{html}");
+        assert!(html.contains("Archive A"), "{html}");
     }
 
     #[tokio::test]
@@ -6810,12 +6894,25 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn max_preview_forces_download() {
+    async fn max_preview_uses_lightweight_source() {
         let dir = fixture();
         std::fs::write(dir.path().join("clip.mp4"), [0u8; 8]).unwrap();
         std::fs::write(dir.path().join("tone.wav"), [0u8; 8]).unwrap();
         let app = app(state(dir.path(), false, 5, 0));
+
+        // 超过 --max-preview 的源码/文本不再强制下载，而是轻量源码页。
         let (status, headers, body) = call(app.clone(), Method::GET, "/b.txt").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(!headers.contains_key(header::CONTENT_DISPOSITION));
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("data-source-lite=\"1\""), "{html}");
+        assert!(html.contains("hello"), "{html}");
+        assert!(!html.contains("id=\"find-open\""), "{html}");
+        assert!(!html.contains("id=\"find-panel\""), "{html}");
+        assert!(!html.contains("/_assets/highlight.js"), "{html}");
+        assert!(!html.contains("minimap"), "{html}");
+
+        let (status, headers, body) = call(app.clone(), Method::GET, "/b.txt?download=1").await;
         assert_eq!(status, StatusCode::OK);
         assert!(
             headers
@@ -6826,6 +6923,37 @@ mod tests {
                 .contains("attachment")
         );
         assert_eq!(body, b"hello\nworld\n");
+
+        // 超过上限的 Markdown 点击后直接显示源码（不再渲染 Markdown，不下载）。
+        let (status, headers, body) = call(app.clone(), Method::GET, "/a.md").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(!headers.contains_key(header::CONTENT_DISPOSITION));
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("data-source-lite=\"1\""), "{html}");
+        assert!(html.contains("# hi"), "{html}");
+        assert!(!html.contains("class=\"markdown-body\""), "{html}");
+        assert!(!html.contains("data-tip=\"预览\""), "{html}");
+        assert!(!html.contains("/_assets/highlight.js"), "{html}");
+
+        // HTML 正常渲染，但源码页同样遵循轻量源码规则。
+        let (status, headers, body) = call(app.clone(), Method::GET, "/page.html").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(!headers.contains_key(header::CONTENT_DISPOSITION));
+        let raw_html = String::from_utf8(body).unwrap();
+        assert!(raw_html.contains("<h1>Page</h1>"), "{raw_html}");
+        assert!(!raw_html.contains("data-source-lite"), "{raw_html}");
+        let (status, _, body) = call(app.clone(), Method::GET, "/page.html?raw=1").await;
+        assert_eq!(status, StatusCode::OK);
+        let source_html = String::from_utf8(body).unwrap();
+        assert!(
+            source_html.contains("data-source-lite=\"1\""),
+            "{source_html}"
+        );
+        assert!(source_html.contains("Page"), "{source_html}");
+        assert!(
+            !source_html.contains("/_assets/highlight.js"),
+            "{source_html}"
+        );
 
         // 超过 --max-preview 的图片/音视频仍按原字节内联，目录行保留预览标记；
         // 只有显式 ?download=1 才强制附件。
@@ -6861,6 +6989,23 @@ mod tests {
                 "{path}"
             );
         }
+        // 超大且多于 500 行的源码仍分块输出全文，但同样处于轻量模式。
+        let mut big = String::new();
+        for i in 0..600 {
+            big.push_str(&format!("lite line {i} {}\n", "x".repeat(500)));
+        }
+        std::fs::write(dir.path().join("big-lite.txt"), big).unwrap();
+        let (status, headers, body) = call(app.clone(), Method::GET, "/big-lite.txt").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(!headers.contains_key(header::CONTENT_DISPOSITION));
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("source-chunked"), "{html}");
+        assert!(html.contains("data-source-lite=\"1\""), "{html}");
+        assert!(html.contains("lite line 599"), "{html}");
+        assert!(html.contains("已分块加载完整内容"), "{html}");
+        assert!(!html.contains("id=\"L1\""), "{html}");
+        assert!(!html.contains("/_assets/highlight.js"), "{html}");
+
         let (_, _, body) = call(app, Method::GET, "/").await;
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("data-media=\"image\" data-media-src=\"/img.png\""));

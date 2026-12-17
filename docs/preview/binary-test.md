@@ -6,7 +6,7 @@
 
 | 顺序 | 条件 | 结果 |
 |---|---|---|
-| 1 | 超过 `--max-preview`（默认 **20 MiB**）的文档/源码/文本 | 准确类型 + `Content-Disposition: attachment` → **下载**（图片与音视频仍内联预览） |
+| 1 | 超过 `--max-preview`（默认 **20 MiB**）的 Markdown/源码/文本 | Markdown 直接显示**轻量源码页**；HTML 正常渲染、源码页轻量；源码/文本输出全文并关闭语法高亮、缩略图、页内搜索和行锚点；不再强制下载 |
 | 2 | 命中源码/配置扩展名表 | **源码查看页**（行号 + 客户端高亮） |
 | 3 | 命中内置 MIME 表 | 按表（图片/PDF…） |
 | 4 | **无扩展名** | 看开头 **512 字节**有无 NUL：有→下载，无→按文本预览 |
@@ -49,18 +49,19 @@
 
 | 文件 | 表观大小 | 预期 |
 |---|---|---|
-| [big.md](large/big.md) | 21 MiB | ⬇️ 下载（**注意：不渲染**）|
-| [big.txt](large/big.txt) | 22 MiB | ⬇️ 下载 |
-| [big.bin](large/big.bin) | 23 MiB | ⬇️ 下载 |
+| [big.md](large/big.md) | 21 MiB | 📄 **直接显示轻量源码**（不渲染 Markdown，不再下载；关闭语法高亮、缩略图、页内搜索和行锚点）|
+| [big.txt](large/big.txt) | 22 MiB | 📄 轻量源码页（输出全文，关闭高亮、缩略图、页内搜索和行锚点）|
+| [big.bin](large/big.bin) | 23 MiB | 📥 `application/octet-stream`（按类型由浏览器下载，不再按大小强制 `attachment`）|
 | [big.png](large/big.png) | 24 MiB | 🖼️ 仍内联返回（媒体不受限制；示例是稀疏文件，解码会失败）|
-| [noext_big](large/noext_big) | 25 MiB | ⬇️ 下载（先撞大小限制，不看嗅探）|
+| [noext_big](large/noext_big) | 25 MiB | 📥 二进制 `application/octet-stream`（先按类型判定，不再被大小闸门拦成强制附件）|
 
-### 关键对照：`?raw=1` 也不能绕过文档上限
+### 关键对照：`?raw=1` 与显式下载
 
-图片与音视频不受 `--max-preview` 限制；媒体下载请用 `?download=1`。
+图片与音视频不受 `--max-preview` 限制；显式 `?download=1` 仍强制下载。
 
-- [big.md](large/big.md) → 下载
-- [big.md?raw=1](large/big.md?raw=1) → **同样下载**（源码视图也受上限约束）
+- [big.md](large/big.md) → 轻量源码页（不再下载）
+- [big.md?raw=1](large/big.md?raw=1) → 轻量源码页
+- [big.md?download=1](large/big.md?download=1) → 显式下载原文件
 
 ### 对照：正常大小仍然预览
 
@@ -82,7 +83,7 @@ EOF
 ```
 
 想看超大文本到底有多卡，把它放进服务根目录点开即可 —— 默认 20 MiB 是经验上限，
-超过就改为下载。
+超过后不会下载，而是直接显示轻量源码（关闭高亮、缩略图、页内搜索和行锚点）。
 
 ## 5. 常用参数
 

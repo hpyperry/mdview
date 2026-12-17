@@ -33,7 +33,7 @@ pub struct Cli {
     #[arg(long)]
     pub safe: bool,
 
-    /// 超过该大小的文档/文本不再预览，改为下载（图片与音视频仍预览）；0 = 不限制
+    /// 超过该大小的 Markdown 直接显示源码，源码页启用轻量模式（关闭高亮/缩略图/页内搜索/行锚点）；0 = 不限制
     #[arg(long = "max-preview", default_value = "20M")]
     pub max_preview: String,
 

@@ -51,3 +51,4 @@
 | [0041](0041-media-preview-island.md) | 媒体预览岛：弹层查看器，原字节不变 | accepted | 2026-12-07 |
 | [0042](0042-material-design-system.md) | Material 3 视觉系统：GitHub 浅色 + Dracula 深色、单一风格、内嵌字体与全量图标 | accepted（已落地） | 2026-12-17 |
 | [0043](0043-home-icon-no-brand-mark.md) | 顶栏首页入口改用 home 图标，移除品牌标与 favicon | accepted | 2026-12-17 |
+| [0044](0044-oversized-preview-lite-source.md) | 超大文件取消自动下载，源码切换轻量模式 | accepted | 2026-12-17 |

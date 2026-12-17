@@ -1,0 +1,15 @@
+fn big_1() -> usize { 1 }
+fn big_2() -> usize { 2 }
+fn big_3() -> usize { 3 }
+fn big_4() -> usize { 4 }
+fn big_5() -> usize { 5 }
+fn big_6() -> usize { 6 }
+fn big_7() -> usize { 7 }
+fn big_8() -> usize { 8 }
+fn big_9() -> usize { 9 }
+fn big_10() -> usize { 10 }
+fn big_11() -> usize { 11 }
+fn big_12() -> usize { 12 }
+fn big_13() -> usize { 13 }
+fn big_14() -> usize { 14 }
+fn big_15() -> usize { 15 }

@@ -26,7 +26,7 @@
 | 格式 | `cargo fmt --all --check` | **通过** |
 | CSS 基线 | `node tests/check-css-baseline.mjs` | **通过**（Chromium 88 黑名单 + 深色色板同步） |
 | Web 类型 | `npm --prefix web run typecheck` | **通过** |
-| 黑盒 HTTP | `bash tests/selftest-rust.sh` | **PASS=343 FAIL=0** |
+| 黑盒 HTTP | `bash tests/selftest-rust.sh` | **PASS=360 FAIL=0** |
 | 浏览器验收 | `node tests/browser-probe.mjs` | **PASS=600 FAIL=0** |
 | 视觉巡览 | `node tests/visual-walkthrough.mjs` | **34 状态 / 34 通过**（截图画廊在 `evidence/2026-12-17/walkthrough/index.html`） |
 | 源码页性能 | `node tests/perf-source.mjs` | **4 项预算通过** |
@@ -60,6 +60,7 @@
 - Markdown：标题/粗体/删除线/任务列表只读 checkbox/裸 HTML/表格 `style` 与四边描边/标题无 id；
 - 源码页：文件名为标题、类型/大小/行数/修改时间标签、行锚点、第 5 行内容、`预览`、下载入口；大于 256 KB 的文件
   全文输出为 24 个分块、服务端保留末行、无 `?text=1` 文本通道；
+- 轻量源码：超过 `--max-preview` 不再强制下载；Markdown 直接显示轻量源码，HTML 正常渲染而源码页轻量，源码页关闭语法高亮、minimap、页内查找和行锚点；显式 `?download=1` 仍为附件；
 - 岛屿清单：文档页 `appearance nav search totop toc linetarget code media`，源码页
   `appearance nav search totop source`，搜索页与 `--no-search` 各自收敛；
 - 导航分层：初始只到三层、第三层目录占位、`dir=` 只返回直接子项、`active` 脊柱
@@ -76,7 +77,7 @@
   （含搜索只覆盖放行类型）；
 - Trust：拦截面、一次性令牌、复用拒绝、raw/download 绕过；
 - CSP：nonce、`form-action 'self'`、`base-uri`、nosniff；
-- 参数：`--no-search`、`--max-preview`（超限文档/源码下载 + 搜索跳过；图片/音视频仍预览）、端口占用回退。
+- 参数：`--no-search`、`--max-preview`（超限 Markdown 直接轻量源码、源码页轻量、搜索跳过、不再强制下载；图片/音视频仍预览）、端口占用回退。
 
 ## 渲染一致性
 
@@ -137,7 +138,7 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
 
 - 最近一次远程完整绿色：`CI · 41444350375`（2026-11-02，PR #35），8/8 job
   成功；macOS/Ubuntu/Windows 测试、Node 类型检查、4 目标构建全绿。
-- 本地 `run-all.sh` 当前为 343/600。
+- 本地 `run-all.sh` 当前为 360/600。
 - Release 由 annotated tag `v*` 触发 `release.yml`；发布结果以对应 GitHub Release
   为准。
 - 岛屿架构首跑 `39421064321` 暴露两个 CI 问题：Linux Chrome 因新增的
@@ -146,7 +147,7 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
   参数、DevTools 超时 30s，并加 `Cross.toml` 透传预构建路径。
 - 更早的 `39285530389` 曾受 GitHub Actions `degraded_performance` 影响，
   8 个 job 长时间 queued；那是平台事件，不是代码失败。
-- 测试矩阵覆盖：`cargo test`、黑盒 343、TTY 9、浏览器 600、源码页性能 4；
+- 测试矩阵覆盖：`cargo test`、黑盒 360、TTY 9、浏览器 600、源码页性能 4；
   Windows 跳过 pty/浏览器/性能，其余全跑。
 - artifact 冒烟：macOS arm64、Linux x86_64 musl、Windows x86_64 通过；
   Linux arm64 musl 只构建（x86 runner 无法执行 arm64）。

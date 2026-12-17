@@ -30,7 +30,7 @@ bash tests/run-all.sh
 [`docs/guides/build-hygiene.md`](docs/guides/build-hygiene.md)，取舍见
 [ADR 0023](docs/architecture/adr/0023-dev-build-artifact-size.md)。
 
-必须全绿：`cargo test`（121 单元 + 137 渲染兼容 + golden 语料）、343 项黑盒 HTTP、
+必须全绿：`cargo test`（121 单元 + 137 渲染兼容 + golden 语料）、360 项黑盒 HTTP、
 9 项 pty 信任测试、600 项 headless Chrome 验收、4 项源码页性能预算。
 
 ## 协作流程
@@ -213,7 +213,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 13. **HTML 子资源**：主 origin 的相对 CSS/JS/JSON 按 `Sec-Fetch-Dest`（退化看
     `Accept`）返回原字节与真实 MIME；无 `Sec-Fetch-*` 时，`Accept: */*` + 子资源
     扩展名（`js/mjs/cjs/css/json/map/webmanifest/xml`）也判为子资源；直接导航仍是
-    源码页。`--max-preview` 只限制文档，不限制子资源。第二 origin 是纯静态镜像，
+    源码页。`--max-preview` 只用于轻量源码阈值，不强制下载，也不限制子资源。第二 origin 是纯静态镜像，
     所有文件都按扩展名返回真实 MIME。HTML 内容命中在搜索里必须链到
     `?raw=1#L<n>`。
 14. **SVG 直开**：`image/svg+xml` 响应必须带
@@ -223,7 +223,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
     嵌套包按普通文件下载，不递归。支持 ZIP 容器（`.zip`/`.jar`/`.epub`/`.cbz` 等
     自然归档扩展名）、tar 家族（`.tar`/`.tar.gz`/`.tar.bz2`/`.tar.xz`）与 `.7z`；
     `.tar.zst`/RAR/单文件压缩流/Office 容器不在范围，按普通文件下载。压缩包检测发生
-    在 `--max-preview` 下载判断之前；包内条目仍受 `--max-preview` 限制。
+    在预览处理之前；包内条目遵循 `--max-preview` 轻量源码规则（Markdown 直接轻量源码、HTML 正常渲染/源码轻量）。
 16. **压缩包解压缓存**：进程私有 0700 临时根；按 (路径, mtime, size) 复用；
     包 200 MB / 解压 1 GB / 2 万条 / 单条 100 MB；拒绝加密、多卷、绝对路径、
     `..`、软链/硬链/设备、重复路径。新增格式沿用同一上限；`.tar.xz` 必须用
@@ -397,6 +397,10 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 - **大源码回退**：`content-visibility: auto` 必须和 `contain-intrinsic-*` 一起放在
   `@supports` 里；单独使用会让 86–97 的离屏分块按 0 高度布局，滚动条与 `#L<n>` 跳。
   `source.ts` 的 `replaceChildren` 要保留回退，否则 <86 直接丢行号。
+- **轻量源码模式**：超过 `--max-preview` 的源码页输出 `.source-wrap[data-source-lite="1"]`
+  与 body 同名属性，不挂 `source`/`minimap` 岛、不加载 highlight 资产、不出 find
+  面板和行锚点，保留完整文本/分块/复制/下载；超限 Markdown 直接走源码页且不显示
+  “预览”按钮，HTML 仍正常渲染、源码页轻量。不要改回按大小强制下载。
 - **H1 下划线**：`assets/markdown.css` 给全局 `h1` 加了 `border-bottom`；
   `web/src/styles/app.css` 的 `h1` 重置负责外壳标题。新增页面标题不要绕开它。
 - **HTML 信任目录**：`/x.html` 在 trusted 根必须是主 origin 的原字节顶层原文，
@@ -423,8 +427,10 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
   canonicalize，否则 `..` 会变成同一包内的别名 URL。
 - **压缩包临时根**：macOS 的 `/var` 与 `/private/var` 会让 `starts_with` 误判；
   缓存里存 canonical 后的 root，再和条目 canonical 比较。
-- **压缩包与 max-preview**：容器可以大于 `--max-preview` 仍可浏览；条目预览仍按
-  `--max-preview` 下载。检测顺序不要反过来。
+- **大文件与 max-preview**：`--max-preview` 不再触发强制下载；Markdown 超限直接
+  显示轻量源码，HTML 正常渲染而源码页轻量，源码/文本超限关闭语法高亮、minimap、
+  页内查找与 `#L` 行锚点（仍输出全文、保留分块/复制/下载与显式 `?download=1`）。
+  压缩包检测在预览处理之前，包内条目同规则。检测顺序不要反过来。
 - **嵌套压缩包**：只把第一个压缩包段当容器；包内 `.zip` 只当普通文件，不能再解压。
 - **压缩包格式识别**：tar 别名（`.tbz2`/`.tbz`/`.txz`）先于 `.tar` 判断；ZIP 容器
   只认 `ZIP_CONTAINER_EXT` 白名单；`.tar.zst`、RAR、单文件流、Office 容器不要误加。

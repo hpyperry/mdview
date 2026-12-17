@@ -97,7 +97,7 @@ function highlightSmallSource(source: HTMLElement): void {
 
 export function mountSource(): void {
   const source = document.querySelector<HTMLElement>('.source-wrap');
-  if (!source) return;
+  if (!source || source.hasAttribute('data-source-lite')) return;
   const card = document.querySelector<HTMLElement>('.content-card');
   const wrap = source.classList.contains('source-chunked')
     ? source
