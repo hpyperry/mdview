@@ -7,7 +7,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/large-file-lite --trust --max-preview 1M --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/large-file-lite --trust --max-preview 1M --port 8003 --port-tries 0
 ```
 
 - 入口：`/`、`/big.md`、`/big.rs`、`/big.txt`、`/big.html`、`/big.html?raw=1`、`/pixel.png`
@@ -22,7 +22,7 @@ cargo build --release
 2. 操作：点击 `big.rs` 与 `big.txt`。
    预期：同样进入轻量源码页，关闭语法高亮、缩略图、页内搜索和行锚点，保留复制与下载。
 3. 操作：点击 `big.html`，再点源码入口或访问 `/big.html?raw=1`。
-   预期：`big.html` 正常渲染 HTML 原文（无 mdview 外壳）；源码页进入轻量模式，并保留“预览”入口。
+   预期：`big.html` 正常渲染 HTML 原文（无 mirador 外壳）；源码页进入轻量模式，并保留“预览”入口。
 4. 操作：查看 `big.md`、`big.rs` 的下载按钮或访问 `?download=1`；打开 `pixel.png`。
    预期：显式下载仍返回附件；图片仍内联，目录行仍可打开媒体预览岛。
 5. 操作：在 `--max-preview 0` 下打开同一组文件。

@@ -1,6 +1,6 @@
 # 右侧 TOC：常驻目录岛 + 折叠细轨
 
-- Status: accepted；取代旧的“24px 鱼骨细轨 + 悬停整块面板”作为 宽屏唯一形态；F-50/F-51/F-52 的验收口径随之更新。断点、宽度与分栏动画由 [ADR 0028](0028-full-width-shell-and-toc-split.md) 调整。
+- Status: accepted；取代旧的“24px 鱼骨细轨 + 悬停整块面板”作为宽屏唯一形态；F-50/F-51/F-52 的验收口径随之更新。断点、宽度与分栏动画由 [ADR 0028](0028-full-width-shell-and-toc-split.md) / [ADR 0036](0036-wide-content-group.md) 调整：现行断点为 ≥1280px 常驻 TOC 岛、1100–1279px 24px 细轨、<1100px 内联目录（本文的 1560px 等旧数值不再适用）。
 - Date: 2026-11-06
 
 ## 背景

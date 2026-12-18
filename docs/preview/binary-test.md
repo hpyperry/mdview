@@ -89,13 +89,13 @@ EOF
 
 ```bash
 # 关掉上限（任何大小都尝试预览）
-mdview --root docs --max-preview 0
+mirador --root docs --max-preview 0
 
 # 收紧到 1 MiB（舒适阈值）
-mdview --root docs --max-preview 1M
+mirador --root docs --max-preview 1M
 
 # 放宽到 100 MiB
-mdview --root docs --max-preview 100M
+mirador --root docs --max-preview 100M
 ```
 
 ---

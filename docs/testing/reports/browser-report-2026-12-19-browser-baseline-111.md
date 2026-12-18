@@ -1,6 +1,6 @@
 # Chromium 111 基线升级 回归报告（2026-12-19）
 
-- 关联：Issue [#136](https://github.com/hpyperry/mdview/issues/136) / F-93 / F-31 / F-121 / F-102 / F-104 / F-115
+- 关联：Issue [#136](https://github.com/hpyperry/mirador/issues/136) / F-93 / F-31 / F-121 / F-102 / F-104 / F-115
 - 夹具：[`tests/fixtures/browser-baseline-111/README.md`](../../../tests/fixtures/browser-baseline-111/README.md)
 - 方案：[`docs/architecture/browser-baseline-111-plan.md`](../../architecture/browser-baseline-111-plan.md)、[ADR 0046](../../architecture/adr/0046-browser-baseline-chromium-111.md)
 - 类型：browser（基线/视觉/交互回归）
@@ -31,10 +31,10 @@
 | TTY 信任 | `bash tests/trust-tty.sh` | **PASS=10 FAIL=0** |
 | 浏览器探针 | `node tests/browser-probe.mjs` | **PASS=631 FAIL=0**（含缺失可选 API 降级模拟 4 项） |
 | 源码页性能 | `node tests/perf-source.mjs` | 4 项预算通过（259/126/192/92 ms） |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | **PASS=7 FAIL=0** |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | **PASS=7 FAIL=0** |
 | 111/109/105 基线自检 | 本机 Chrome 159 + Docker/qemu 真实 111.0.5563.19 / 109.0.5414.46 / 105.0.5195.19 跑 `probe.html --dump-dom` | **全部 PASS**（111：colorMix/container/has/dvh/overflowClip 支持，lightDark/allowDiscrete 不支持；109：colorMix 回退，dvh 支持；105：colorMix/dvh 回退，container/has 支持；三者回退色与 vh 高度有效） |
 | 视觉巡览 | `node tests/visual-walkthrough.mjs` | **TOTAL=34 PASS=34 FAIL=0**；画册 [`../evidence/2026-12-19/walkthrough/index.html`](../evidence/2026-12-19/walkthrough/index.html) |
-| 本地全量 | `bash tests/run-all.sh` | **ALL LOCAL CHECKS PASSED**（`/tmp/mdview-run-all.log`） |
+| 本地全量 | `bash tests/run-all.sh` | **ALL LOCAL CHECKS PASSED**（`/tmp/mirador-run-all.log`） |
 
 ## 变更点与复测证据
 

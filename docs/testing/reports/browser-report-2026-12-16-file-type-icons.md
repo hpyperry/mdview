@@ -13,7 +13,7 @@
 | 平台 | macOS 27.2.1 arm64 |
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 159.0.8154.60 |
-| 被测根 | `tests/fixtures/file-type-icons/root`（`target/release/mdview --root ... --trust --port 8308`） |
+| 被测根 | `tests/fixtures/file-type-icons/root`（`target/release/mirador --root ... --trust --port 8308`） |
 | 端口 | 8325（截图临时服务） |
 
 ## 自动套件
@@ -31,7 +31,7 @@
   `8d12ab25bf8ba6ba0de82496c8e0462f3538875c`，取 40 个常用 SVG 存入
   `assets/file-icons/`（原始合计约 22.7 KB），由 `src/file_icons.rs` 用
   `include_str!` 内联进二进制；仅添加 `file-type-icon` 类名/属性并给渐变 ID 加前缀。
-- 发布二进制 `target/release/mdview`：接入前 9,054,528 字节 → 接入后 9,087,552 字节，
+- 发布二进制 `target/release/mirador`：接入前 9,054,528 字节 → 接入后 9,087,552 字节，
   增加 33,024 字节（约 32.3 KB），低于 100 KB 预算。
 - 所有图标均为内联 SVG，无外部图标请求；`THIRD-PARTY-NOTICES.md` 已补充 MIT/版权/上游。
 

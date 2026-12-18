@@ -20,7 +20,7 @@
 
 | 落点 | 现状 | 111 后改动 | 验证/风险 |
 |---|---|---|---|
-| `web/build.mjs` | `target: ['chrome88']` 同时管 app JS 与 `app.css`/`markdown.css`/`highlight.css` 压缩 | 改为 `chrome111`；保留 CSS target 防止 esbuild 压出基线外语法 | 检查 dist CSS/JS 语法；`MDVIEW_WEB_PREBUILT` 与 build.rs 不变 |
+| `web/build.mjs` | `target: ['chrome88']` 同时管 app JS 与 `app.css`/`markdown.css`/`highlight.css` 压缩 | 改为 `chrome111`；保留 CSS target 防止 esbuild 压出基线外语法 | 检查 dist CSS/JS 语法；`MIRADOR_WEB_PREBUILT` 与 build.rs 不变 |
 | `tools/build-assets/package.json` | `--target=chrome88` 重建 `assets/highlight.min.js` | 改 `chrome111`，重建 bundle | 产物语法与体积检查；`worker-highlight.ts` 的 `hlworker.js` 是手写 ES5 风格启动串，无需改 target |
 | `web/tsconfig.json` | target/lib ES2020，仅 `tsc --noEmit` | 保持 ES2020 或按需加 lib；新增 API 用局部类型/能力 helper，不把浏览器能力下限交给 TS lib | `npm --prefix web run typecheck` |
 | `src/assets.rs` / `build.rs` / `src/server.rs` 资产路由 | asset_version 自动按字节哈希；单文件内嵌；CSP nonce | 不改结构；确认新 CSS 体积/版本变化与 CSP 无关 | 黑盒资产版本、CSP 断言 |

@@ -1,6 +1,6 @@
 # 导出 HTML 裁剪未使用 CSS 复测文档
 
-- 关联：Issue [#106](https://github.com/hpyperry/mdview/issues/106) / F-104
+- 关联：Issue [#106](https://github.com/hpyperry/mirador/issues/106) / F-104
 - 关联测试报告：[`docs/testing/reports/browser-report-2026-12-15-export-html-css-prune.md`](../../../docs/testing/reports/browser-report-2026-12-15-export-html-css-prune.md)
 - 证据：[`docs/testing/evidence/2026-12-15/`](../../../docs/testing/evidence/2026-12-15/)
 - 夹具根：复用 `tests/fixtures/export-artifact/`（可直接作为 `--root`）
@@ -8,7 +8,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/export-artifact --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/export-artifact --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/doc.md`

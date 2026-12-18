@@ -8,7 +8,7 @@ vendor CSS 构建时压缩、旧外壳 CSS 清理、meta description。README-on
 
 ```bash
 cargo build --release
-./target/release/mdview --root . --trust --host 127.0.0.1 --port 8306 --port-tries 0
+./target/release/mirador --root . --trust --host 127.0.0.1 --port 8306 --port-tries 0
 ```
 
 ## 复测入口
@@ -20,7 +20,7 @@ cargo build --release
 | 含代码文档 | 打开 `/docs/manual/README.md` | 引用并把代码高亮 |
 | 源码页 | 打开 `/docs/manual/README.md?raw=1` | 引用 highlight.js，行号与高亮正常 |
 | HTML 压缩 | `curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip' http://127.0.0.1:8306/docs/README.md` | `content-encoding: gzip`、`vary: accept-encoding` |
-| CSS Brotli | `curl -s -D - -o /dev/null -H 'Accept-Encoding: br' 'http://127.0.0.1:8306/_assets/app.css?__mdview=asset'` | `content-encoding: br` |
+| CSS Brotli | `curl -s -D - -o /dev/null -H 'Accept-Encoding: br' 'http://127.0.0.1:8306/_assets/app.css?__mirador=asset'` | `content-encoding: br` |
 | 二进制不压缩 | 同上，请求 `/docs/manual/images/01-directory.png` | 无 `content-encoding` |
 | Lighthouse | 见测试报告命令 | 目录页性能 100；手册桌面 95、移动 76；SEO 100 |
 

@@ -8,7 +8,7 @@
 //! Expectations that intentionally differ from the old Python suite are marked
 //! with `accepted deviation` in the test name or comment.
 
-use mdview::render::render_markdown;
+use mirador::render::render_markdown;
 
 fn r(src: &str) -> String {
     render_markdown(src, "docs/a.md")

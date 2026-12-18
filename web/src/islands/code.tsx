@@ -94,7 +94,7 @@ export function mountMarkdownCode(): void {
       } catch {
         // keep plain text
       }
-      code.dispatchEvent(new CustomEvent('mdview:highlighted', { bubbles: true }));
+      code.dispatchEvent(new CustomEvent('mirador:highlighted', { bubbles: true }));
     };
     if ('IntersectionObserver' in window) {
       const record = { wrapper, observer: null as IntersectionObserver | null, highlight };

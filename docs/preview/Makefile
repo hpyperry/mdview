@@ -8,7 +8,7 @@ build:
 	$(CARGO) build --release --locked
 
 run:
-	./target/release/mdview --root docs --port $(PORT)
+	./target/release/mirador --root docs --port $(PORT)
 
 test:
 	$(CARGO) test && $(CARGO) clippy --all-targets -- -D warnings

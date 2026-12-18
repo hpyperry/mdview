@@ -7,7 +7,7 @@
 
 ```bash
 cargo build --release
-target/release/mdview \
+target/release/mirador \
   --root tests/fixtures/return-position/root \
   --trust \
   --host 127.0.0.1 --port 8305 --port-tries 0

@@ -37,7 +37,7 @@
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=357 FAIL=0 |
 | TTY Trust | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | 性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
-| artifact | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 | CSS 基线 | `node tests/check-css-baseline.mjs` | ok |
 | 文档链接 | `node tests/check-doc-links.mjs` | ok |
 | 汇总 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |

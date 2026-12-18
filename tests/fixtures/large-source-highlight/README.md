@@ -1,13 +1,13 @@
 # 大源码高亮空闲调度复测文档
 
-- 关联：Issue [#70](https://github.com/hpyperry/mdview/issues/70) / PR [#71](https://github.com/hpyperry/mdview/pull/71) / F-101
+- 关联：Issue [#70](https://github.com/hpyperry/mirador/issues/70) / PR [#71](https://github.com/hpyperry/mirador/pull/71) / F-101
 - 关联测试报告：`docs/testing/reports/test-report-2026-11-07-large-source-highlight.md`
 - 夹具根：`tests/fixtures/large-source-highlight/root/`（可直接作为 `--root`）
 - 启动：
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/large-source-highlight/root --trust --port 8007 --port-tries 0
+./target/release/mirador --root tests/fixtures/large-source-highlight/root --trust --port 8007 --port-tries 0
 ```
 
 - 入口：`/big.rs`

@@ -36,12 +36,12 @@ Chromium 86+；2026-11-04 已由 [ADR 0024](../architecture/adr/0024-browser-bas
 
 | 审计项 | 状态 |
 |---|---|
-| 旧客户端 JS/JSON MIME | 已修复：[PR #42](https://github.com/hpyperry/mdview/pull/42)（`ab4d097`） |
-| `content-visibility` 的 intrinsic-size 门禁 | 已修复：[PR #44](https://github.com/hpyperry/mdview/pull/44) |
-| `replaceChildren` 回退 | 已修复：[PR #44](https://github.com/hpyperry/mdview/pull/44) |
-| `:modal` 探针兼容 | 已修复：[PR #44](https://github.com/hpyperry/mdview/pull/44) |
-| `highlight.min.js` 构建 target | 已修复：[PR #47](https://github.com/hpyperry/mdview/pull/47)（`chrome88`） |
-| 基线提升到 Chromium 88 | 已合并：[PR #47](https://github.com/hpyperry/mdview/pull/47) / ADR 0024 |
+| 旧客户端 JS/JSON MIME | 已修复：[PR #42](https://github.com/hpyperry/mirador/pull/42)（`ab4d097`） |
+| `content-visibility` 的 intrinsic-size 门禁 | 已修复：[PR #44](https://github.com/hpyperry/mirador/pull/44) |
+| `replaceChildren` 回退 | 已修复：[PR #44](https://github.com/hpyperry/mirador/pull/44) |
+| `:modal` 探针兼容 | 已修复：[PR #44](https://github.com/hpyperry/mirador/pull/44) |
+| `highlight.min.js` 构建 target | 已修复：[PR #47](https://github.com/hpyperry/mirador/pull/47)（`chrome88`） |
+| 基线提升到 Chromium 88 | 已合并：[PR #47](https://github.com/hpyperry/mirador/pull/47) / ADR 0024 |
 | 旧内核 `--headless` 探测 | 未做 |
 | 旧引擎实测（Chromium 88） | 2026-11-04 通过 25/25，见[报告](../testing/reports/legacy-chromium-88-2026-11-04.md) |
 | <86 视觉/API、`app.js` 语法、`.md` fetch 契约 | 未做，见 §7 / §9 |
@@ -295,7 +295,7 @@ HTML 侧没有发现旧内核专属的标签问题：`<dialog>` 37+、`<iframe s
 
 ```bash
 cargo build --release
-./target/release/mdview \
+./target/release/mirador \
   --root tests/fixtures/legacy-subresource-mime \
   --trust --port 8003 --port-tries 0
 ```

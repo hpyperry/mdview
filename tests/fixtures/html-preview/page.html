@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="hero">
-  <p class="eyebrow">mdview fixture</p>
+  <p class="eyebrow">mirador fixture</p>
   <h1>HTML 测试页</h1>
   <p>这个页面同时用来测 Trusted 原文、未信任沙箱、相对 CSS、脚本与链接。</p>
 </header>
@@ -31,16 +31,16 @@
   const lines = [];
   lines.push(`origin: ${location.origin}`);
   try {
-    localStorage.setItem('mdview-fixture', 'ok');
-    lines.push(`localStorage: ok (${localStorage.getItem('mdview-fixture')})`);
+    localStorage.setItem('mirador-fixture', 'ok');
+    lines.push(`localStorage: ok (${localStorage.getItem('mirador-fixture')})`);
   } catch (error) {
     lines.push(`localStorage: blocked (${error.name})`);
   }
   try {
-    const response = await fetch('/_nav?__mdview=nav');
-    lines.push(`fetch /_nav?__mdview=nav: ${response.status}`);
+    const response = await fetch('/_nav?__mirador=nav');
+    lines.push(`fetch /_nav?__mirador=nav: ${response.status}`);
   } catch (error) {
-    lines.push(`fetch /_nav?__mdview=nav: blocked (${error.name})`);
+    lines.push(`fetch /_nav?__mirador=nav: blocked (${error.name})`);
   }
   document.body.dataset.script = 'yes';
   document.getElementById('probe').textContent = lines.join('\n');

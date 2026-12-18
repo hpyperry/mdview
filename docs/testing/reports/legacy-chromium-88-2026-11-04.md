@@ -11,7 +11,7 @@
 |---|---|
 | 引擎 | HeadlessChrome/88.0.4287.0（Chromium snapshot revision 815036） |
 | 容器 | Ubuntu 24.04 **amd64**（Docker Desktop on Apple Silicon，qemu 模拟） |
-| 服务端 | `target/release/mdview`，`--host 0.0.0.0 --trust`，端口 7415 |
+| 服务端 | `target/release/mirador`，`--host 0.0.0.0 --trust`，端口 7415 |
 | 驱动 | 宿主机 Node 22 + 原生 WebSocket/CDP，连接容器 9222 |
 | 页面 | `legacy.html` + `docs.js`、`big.txt`（15000 行）、`doc.md` + `pic.png` |
 
@@ -43,8 +43,8 @@ docker exec -d chrome86deps sh -c '/opt/chrome86/chrome --headless --no-sandbox 
   --no-zygote --single-process --disable-gpu --disable-dev-shm-usage \
   --remote-debugging-address=0.0.0.0 --remote-debugging-port=9222 about:blank'
 
-# 4. 宿主机起 mdview，构造夹具（docs.js / big.txt / doc.md / pic.png / style.css）
-target/release/mdview --root /tmp/legacy-root --host 0.0.0.0 --trust --port 7415
+# 4. 宿主机起 mirador，构造夹具（docs.js / big.txt / doc.md / pic.png / style.css）
+target/release/mirador --root /tmp/legacy-root --host 0.0.0.0 --trust --port 7415
 ```
 
 检查脚本为临时 CDP harness（不在仓库内）：连接 `http://127.0.0.1:9222/json/version`，

@@ -174,7 +174,7 @@ const DEFAULT_EXPORT_MAX_PAGES: u32 = 200;
 const DEFAULT_EXPORT_MAX_DEPTH: u32 = 16;
 
 /// The standalone HTML preview runs in an opaque origin: scripts may execute,
-/// but they cannot read the mdview origin, local files or storage.
+/// but they cannot read the mirador origin, local files or storage.
 /// Direct SVG navigation is sandboxed as well. Links still work after a user
 /// click, but embedded `<script>` elements do not run.
 const SVG_SANDBOX_CSP: &str = "sandbox allow-top-navigation-by-user-activation";
@@ -403,7 +403,7 @@ pub fn app(state: AppState) -> Router {
         .layer(CompressionLayer::new())
 }
 
-/// Read-only static server for the HTML origin. It deliberately has no mdview
+/// Read-only static server for the HTML origin. It deliberately has no mirador
 /// routes: no search, no nav JSON, no embedded assets. Everything under the
 /// root is served as raw bytes with its real MIME, and HTML runs as a normal
 /// top-level document on this separate origin.
@@ -481,7 +481,7 @@ fn loggable_uri(uri: &Uri) -> String {
     format!("{}?{}", uri.path(), redacted)
 }
 
-const INTERNAL_QUERY_KEY: &str = "__mdview";
+const INTERNAL_QUERY_KEY: &str = "__mirador";
 
 fn internal_marker(query: &HashMap<String, String>) -> Option<&str> {
     query.get(INTERNAL_QUERY_KEY).map(String::as_str)
@@ -1105,7 +1105,7 @@ fn print_banner(
         );
     }
     println!(
-        "mdview {}  单文件离线 Markdown 预览",
+        "mirador {}  单文件离线只读目录与工作区浏览",
         env!("CARGO_PKG_VERSION")
     );
     println!("  root:        {}", root.display());
@@ -1362,7 +1362,7 @@ async fn handle_file(
 
     // The second origin is a pure static mirror: never render, never show the
     // source page, never enforce `--max-preview`. HTML is raw and scripts run
-    // on that origin, isolated from the mdview origin by the port boundary.
+    // on that origin, isolated from the mirador origin by the port boundary.
     if mode == ServeMode::Static {
         return serve_static_file(state, path, &info, size, is_head).await;
     }
@@ -1370,7 +1370,10 @@ async fn handle_file(
     let fetch = fetch_kind(headers, path);
     let explicit_download = query.get("download").map(|v| v == "1").unwrap_or(false);
 
-    if query.get("__mdview").is_some_and(|value| value == "export") {
+    if query
+        .get("__mirador")
+        .is_some_and(|value| value == "export")
+    {
         if state.trust.trusted && !state.safe && info.kind == Kind::Markdown {
             return render_page(state, path, rel, is_head).await;
         }
@@ -1384,7 +1387,7 @@ async fn handle_file(
         .await;
     }
     if query
-        .get("__mdview")
+        .get("__mirador")
         .is_some_and(|value| value == "offline")
     {
         if info.kind != Kind::Markdown {
@@ -1446,7 +1449,7 @@ async fn handle_file(
             }
             // Untrusted HTML runs on a separate origin, not in a sandboxed
             // iframe on this one. That is what makes storage, service workers
-            // and module scripts work without giving the page mdview's origin.
+            // and module scripts work without giving the page mirador's origin.
             if let Some(origin) = html_origin(state, headers) {
                 return temporary_redirect(&html_redirect_location(&origin, uri));
             }
@@ -1520,7 +1523,7 @@ fn html_redirect_location(origin: &str, uri: &Uri) -> String {
                         && !part.starts_with("raw=")
                         && !part.starts_with("download=")
                         && !part.starts_with("open=")
-                        && !part.starts_with("__mdview=")
+                        && !part.starts_with("__mirador=")
                 })
                 .collect()
         })
@@ -1884,7 +1887,7 @@ impl Drop for CleanupFile {
 fn build_dir_zip(root: &Path, prefix: &str) -> std::io::Result<tempfile::TempPath> {
     let zip_error = |error: zip::result::ZipError| std::io::Error::other(error.to_string());
     let mut temp = tempfile::Builder::new()
-        .prefix("mdview-zip-")
+        .prefix("mirador-zip-")
         .suffix(".zip")
         .tempfile()?;
     {
@@ -3016,7 +3019,7 @@ impl SearchKind {
 fn search_page_form(q: &str) -> String {
     format!(
         "<form class=\"search-page-form\" action=\"/search\" method=\"get\" role=\"search\">\
-         <input type=\"hidden\" name=\"__mdview\" value=\"search\">\
+         <input type=\"hidden\" name=\"__mirador\" value=\"search\">\
          <input type=\"search\" name=\"q\" value=\"{}\" placeholder=\"搜索文件名和内容\" \
          aria-label=\"搜索文件名和内容\" autocomplete=\"off\">\
          <button class=\"action primary\" type=\"submit\">{}<span>搜索</span></button></form>",
@@ -3114,7 +3117,7 @@ fn render_search(q: &str, results: &SearchResults, crumbs: &str) -> String {
     }
     if results.more {
         let more_href = format!(
-            "/search?__mdview=search&q={}&cursor={}",
+            "/search?__mirador=search&q={}&cursor={}",
             utf8_percent_encode(q, NON_ALPHANUMERIC),
             results.next_cursor
         );
@@ -3684,7 +3687,10 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
                 "0"
             },
         )
-        .data("export-offline-url", format!("/{encoded}?__mdview=offline"));
+        .data(
+            "export-offline-url",
+            format!("/{encoded}?__mirador=offline"),
+        );
     if let Some(token) = offline_open_token {
         html_action = html_action.data("export-offline-open", token);
     }
@@ -4631,12 +4637,12 @@ impl PageHead {
 fn topbar_search(query: &str) -> String {
     format!(
         "<div class=\"search-wrap\">\
-         <a class=\"icon-btn search-open\" id=\"search-open\" href=\"/search?__mdview=search\" \
+         <a class=\"icon-btn search-open\" id=\"search-open\" href=\"/search?__mirador=search\" \
          aria-label=\"全局搜索\" data-tip=\"全局搜索\" \
          aria-expanded=\"false\">{search}</a>\
          <div class=\"search-pop\" id=\"search-pop\" hidden>\
          <form class=\"search-form\" id=\"search-form\" action=\"/search\" method=\"get\" role=\"search\">\
-         <input type=\"hidden\" name=\"__mdview\" value=\"search\">\
+         <input type=\"hidden\" name=\"__mirador\" value=\"search\">\
          {search}<input id=\"search-input\" type=\"search\" name=\"q\" value=\"{query}\" \
          placeholder=\"搜索文件名和内容\" aria-label=\"搜索文件名和内容\" autocomplete=\"off\">\
          <button class=\"search-submit\" type=\"submit\">搜索</button></form>\
@@ -4719,14 +4725,14 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
         || (page.kind == PageKind::Doc && page.body.contains("<pre"));
     let highlight_css = if needs_highlight {
         format!(
-            "<link rel=\"stylesheet\" href=\"/_assets/highlight.css?__mdview=asset&v={version}\">"
+            "<link rel=\"stylesheet\" href=\"/_assets/highlight.css?__mirador=asset&v={version}\">"
         )
     } else {
         String::new()
     };
     let highlight_js = if needs_highlight {
         format!(
-            "<script nonce=\"{nonce}\" src=\"/_assets/highlight.js?__mdview=asset&v={version}\" defer></script>"
+            "<script nonce=\"{nonce}\" src=\"/_assets/highlight.js?__mirador=asset&v={version}\" defer></script>"
         )
     } else {
         String::new()
@@ -4734,18 +4740,18 @@ async fn html_page(state: &AppState, status: StatusCode, page: Page, is_head: bo
     let html = format!(
         "<!doctype html><html lang=\"zh-CN\" class=\"no-js\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <meta name=\"description\" content=\"mdview：单文件、零外部请求的离线 Markdown 预览服务器\">\
-         <title>{title} · mdview</title>\
+         <meta name=\"description\" content=\"mirador：单文件、零外部请求的离线只读目录与工作区浏览服务器\">\
+         <title>{title} · mirador</title>\
          <script nonce=\"{nonce}\">(function(){{try{{var d=document.documentElement;\
-         var t=localStorage.getItem('mdview-theme');\
+         var t=localStorage.getItem('mirador-theme');\
          if(t==='light'||t==='dark'){{d.dataset.theme=t;d.dataset.themeMode=t;}}\
          else if(t==='system'){{d.dataset.themeMode='system';}}\
          }}catch(e){{}}}})();</script>\
-         <link rel=\"stylesheet\" href=\"/_assets/markdown.css?__mdview=asset&v={version}\">\
+         <link rel=\"stylesheet\" href=\"/_assets/markdown.css?__mirador=asset&v={version}\">\
          {highlight_css}\
-         <link rel=\"stylesheet\" href=\"/_assets/app.css?__mdview=asset&v={version}\">\
+         <link rel=\"stylesheet\" href=\"/_assets/app.css?__mirador=asset&v={version}\">\
          <link rel=\"icon\" href=\"data:,\">\
-         <script nonce=\"{nonce}\" src=\"/_assets/app.js?__mdview=asset&v={version}\" defer></script>\
+         <script nonce=\"{nonce}\" src=\"/_assets/app.js?__mirador=asset&v={version}\" defer></script>\
          {highlight_js}\
          </head><body data-totop=\"1\" data-page=\"{page_class}\" data-islands=\"{islands}\"{source_lite_attr} \
          data-current-path=\"{current_path}\" data-current-dir=\"{current_is_dir}\">\
@@ -5752,7 +5758,7 @@ mod tests {
             "/",
             "/a.md",
             "/a.md?raw=1",
-            "/search?__mdview=search&q=second",
+            "/search?__mirador=search&q=second",
         ];
         for uri in cases {
             let (status, _, body) = call(app.clone(), Method::GET, uri).await;
@@ -5764,7 +5770,12 @@ mod tests {
 
         // Only the search page still owns a content page head; file pages keep
         // their identity in the topbar, gap breadcrumb and island head.
-        let (_, _, body) = call(app.clone(), Method::GET, "/search?__mdview=search&q=second").await;
+        let (_, _, body) = call(
+            app.clone(),
+            Method::GET,
+            "/search?__mirador=search&q=second",
+        )
+        .await;
         let html = String::from_utf8(body).unwrap();
         assert!(
             html.contains("<header class=\"page-head search-head\">"),
@@ -5812,7 +5823,7 @@ mod tests {
         assert!(html.contains("id=\"appearance-pop\""));
         assert!(html.contains("aria-label=\"外观：Material 3，跟随系统\""));
         assert!(!html.contains("data-style"));
-        assert!(!html.contains("mdview-style"));
+        assert!(!html.contains("mirador-style"));
         assert!(html.contains("data-theme-opt=\"system\""));
         assert!(html.contains("data-icon=\"palette\""));
         assert!(!html.contains("id=\"theme-toggle\""));
@@ -5824,7 +5835,7 @@ mod tests {
         assert!(html.contains("data-export-max-pages=\"200\""));
         assert!(html.contains("data-export-max-depth=\"16\""));
         assert!(html.contains("data-export-follow-links=\"1\""));
-        assert!(html.contains("data-export-offline-url=\"/a.md?__mdview=offline\""));
+        assert!(html.contains("data-export-offline-url=\"/a.md?__mirador=offline\""));
         assert!(!html.contains("id=\"export-offline\""), "{html}");
         assert!(html.contains("class=\"markdown-body\""));
         assert!(html.contains("id=\"nav-toggle\""));
@@ -5850,13 +5861,13 @@ mod tests {
     async fn export_markdown_render_requires_trusted_root() {
         let dir = fixture();
         let trusted = app(state(dir.path(), false, 0, 0));
-        let (status, _, body) = call(trusted, Method::GET, "/a.md?__mdview=export").await;
+        let (status, _, body) = call(trusted, Method::GET, "/a.md?__mirador=export").await;
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("class=\"markdown-body\""), "{html}");
 
         let untrusted = app(state_untrusted(dir.path(), false, 0, 0));
-        let (status, _, body) = call(untrusted, Method::GET, "/a.md?__mdview=export").await;
+        let (status, _, body) = call(untrusted, Method::GET, "/a.md?__mirador=export").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         let html = String::from_utf8(body).unwrap();
         assert!(!html.contains("class=\"markdown-body\""), "{html}");
@@ -5866,7 +5877,7 @@ mod tests {
         );
 
         let safe = app(state(dir.path(), true, 0, 0));
-        let (status, _, _) = call(safe.clone(), Method::GET, "/a.md?__mdview=export").await;
+        let (status, _, _) = call(safe.clone(), Method::GET, "/a.md?__mirador=export").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         let (status, _, body) = call(safe, Method::GET, "/a.md").await;
         assert_eq!(status, StatusCode::OK);
@@ -5911,7 +5922,7 @@ mod tests {
         let (_, _, body) = call(
             app.clone(),
             Method::GET,
-            "/search?__mdview=search&q=unique_markdown_body",
+            "/search?__mirador=search&q=unique_markdown_body",
         )
         .await;
         let html = String::from_utf8(body).unwrap();
@@ -5920,13 +5931,13 @@ mod tests {
         let (_, _, body) = call(
             app.clone(),
             Method::GET,
-            "/search?__mdview=search&q=Component",
+            "/search?__mirador=search&q=Component",
         )
         .await;
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("href=\"/a.mdx#L3\""), "{html}");
 
-        let (_, _, body) = call(app, Method::GET, "/_nav?__mdview=nav").await;
+        let (_, _, body) = call(app, Method::GET, "/_nav?__mirador=nav").await;
         let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
         let tree = payload["tree"].as_array().unwrap();
         let markdown = tree
@@ -6007,7 +6018,7 @@ mod tests {
         let (_, _, body) = call(
             app.clone(),
             Method::GET,
-            "/search?__mdview=search&q=%E4%B8%AD%E6%96%87",
+            "/search?__mirador=search&q=%E4%B8%AD%E6%96%87",
         )
         .await;
         let html = String::from_utf8(body).unwrap();
@@ -6180,7 +6191,7 @@ mod tests {
         assert!(!html.contains("<iframe"), "{html}");
 
         // The static origin serves the original document, not the source page
-        // and not an mdview shell.
+        // and not an mirador shell.
         let (status, headers, body) = call(static_app.clone(), Method::GET, "/page.html").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(
@@ -6207,17 +6218,17 @@ mod tests {
         );
         assert_eq!(String::from_utf8(body).unwrap(), "body { color: red; }\n");
 
-        // Directories and mdview's internal routes do not exist there.
+        // Directories and mirador's internal routes do not exist there.
         for uri in [
             "/",
             "/sub/",
-            "/_nav?__mdview=nav",
-            "/search?__mdview=search",
+            "/_nav?__mirador=nav",
+            "/search?__mirador=search",
         ] {
             let (status, _, body) = call(static_app.clone(), Method::GET, uri).await;
             assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
             let text = String::from_utf8(body).unwrap();
-            assert!(!text.contains("mdview"), "{uri}: {text}");
+            assert!(!text.contains("mirador"), "{uri}: {text}");
         }
 
         // Static errors still honour HEAD.
@@ -6463,7 +6474,7 @@ mod tests {
     async fn html_search_hits_open_source_lines() {
         let dir = fixture();
         let app = app(state(dir.path(), false, 0, 0));
-        let (status, _, body) = call(app, Method::GET, "/search?__mdview=search&q=HTML").await;
+        let (status, _, body) = call(app, Method::GET, "/search?__mirador=search&q=HTML").await;
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("href=\"/page.html?raw=1#L1\""), "{html}");
@@ -6584,7 +6595,7 @@ mod tests {
         let (status, _, body) = call(
             trusted.clone(),
             Method::GET,
-            "/doc.md?__mdview=offline&prepare=1",
+            "/doc.md?__mirador=offline&prepare=1",
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -6594,7 +6605,7 @@ mod tests {
         let (status, _, body) = call(
             trusted,
             Method::GET,
-            &format!("/doc.md?__mdview=offline&token={token}"),
+            &format!("/doc.md?__mirador=offline&token={token}"),
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -6614,7 +6625,7 @@ mod tests {
             "{names:?}"
         );
         assert!(
-            names.iter().any(|name| name == "_mdview/offline.css"),
+            names.iter().any(|name| name == "_mirador/offline.css"),
             "{names:?}"
         );
         let mut index_html = String::new();
@@ -6634,12 +6645,12 @@ mod tests {
         let (status, _, _) = call(
             untrusted.clone(),
             Method::GET,
-            "/doc.md?__mdview=offline&prepare=1",
+            "/doc.md?__mirador=offline&prepare=1",
         )
         .await;
         assert_eq!(status, StatusCode::FORBIDDEN);
         let safe = app(state(dir.path(), true, 0, 0));
-        let (status, _, _) = call(safe, Method::GET, "/doc.md?__mdview=offline&prepare=1").await;
+        let (status, _, _) = call(safe, Method::GET, "/doc.md?__mirador=offline&prepare=1").await;
         assert_eq!(status, StatusCode::FORBIDDEN);
     }
 
@@ -7414,7 +7425,7 @@ mod tests {
         std::fs::write(locked.join("secret.md"), "secret\n").unwrap();
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
         let app = app(state(dir.path(), false, 0, 0));
-        let (status, _, body) = call(app, Method::GET, "/_nav?__mdview=nav").await;
+        let (status, _, body) = call(app, Method::GET, "/_nav?__mirador=nav").await;
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
         assert_eq!(status, StatusCode::OK);
         let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
@@ -7440,7 +7451,7 @@ mod tests {
         std::fs::create_dir(dir.path().join(".hidden")).unwrap();
         std::fs::write(dir.path().join(".hidden").join("h.md"), "# hidden\n").unwrap();
         let app = app(state(dir.path(), false, 0, 0));
-        let (status, headers, body) = call(app, Method::GET, "/_nav?__mdview=nav").await;
+        let (status, headers, body) = call(app, Method::GET, "/_nav?__mirador=nav").await;
         assert_eq!(status, StatusCode::OK);
         assert!(
             headers
@@ -7476,7 +7487,7 @@ mod tests {
         assert!(!body.windows(8).any(|window| window == b".hidden"));
 
         let safe_app = super::app(state(dir.path(), true, 0, 0));
-        let (status, _, safe_body) = call(safe_app, Method::GET, "/_nav?__mdview=nav").await;
+        let (status, _, safe_body) = call(safe_app, Method::GET, "/_nav?__mirador=nav").await;
         assert_eq!(status, StatusCode::OK);
         assert!(!safe_body.windows(7).any(|window| window == b"bin.dat"));
         assert!(safe_body.windows(7).any(|window| window == b"img.png"));
@@ -7492,7 +7503,7 @@ mod tests {
         std::fs::write(level3.join("l4").join("deep.md"), "# deep\n").unwrap();
         let app = app(state(root, false, 0, 0));
 
-        let (status, headers, body) = call(app.clone(), Method::GET, "/_nav?__mdview=nav").await;
+        let (status, headers, body) = call(app.clone(), Method::GET, "/_nav?__mirador=nav").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(headers.get(header::CACHE_CONTROL).unwrap(), "no-store");
         let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
@@ -7508,7 +7519,7 @@ mod tests {
         );
 
         let (status, _, body) =
-            call(app.clone(), Method::GET, "/_nav?__mdview=nav&dir=l1/l2/l3").await;
+            call(app.clone(), Method::GET, "/_nav?__mirador=nav&dir=l1/l2/l3").await;
         assert_eq!(status, StatusCode::OK);
         let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
         let nodes = payload["nodes"].as_array().unwrap();
@@ -7523,7 +7534,7 @@ mod tests {
             "lazy response must not include grandchildren"
         );
 
-        let (status, _, body) = call(app, Method::GET, "/_nav?__mdview=nav&dir=l1/l2/l3/l4").await;
+        let (status, _, body) = call(app, Method::GET, "/_nav?__mirador=nav&dir=l1/l2/l3/l4").await;
         assert_eq!(status, StatusCode::OK);
         let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
         let nodes = payload["nodes"].as_array().unwrap();
@@ -7542,7 +7553,7 @@ mod tests {
         let (status, _, body) = call(
             app.clone(),
             Method::GET,
-            "/_nav?__mdview=nav&active=l1/l2/l3/l4/deep.md",
+            "/_nav?__mirador=nav&active=l1/l2/l3/l4/deep.md",
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -7560,7 +7571,7 @@ mod tests {
         let (status, _, body) = call(
             app,
             Method::GET,
-            "/_nav?__mdview=nav&active=../../outside.md",
+            "/_nav?__mirador=nav&active=../../outside.md",
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -7578,15 +7589,15 @@ mod tests {
         let app = app(state(root, false, 0, 0));
 
         for uri in [
-            "/_nav?__mdview=nav&dir=..",
-            "/_nav?__mdview=nav&dir=../",
-            "/_nav?__mdview=nav&dir=l1/../../",
-            "/_nav?__mdview=nav&dir=/etc",
-            "/_nav?__mdview=nav&dir=a.md",
-            "/_nav?__mdview=nav&dir=.hidden",
-            "/_nav?__mdview=nav&dir=node_modules",
-            "/_nav?__mdview=nav&dir=l1%5C..",
-            "/_nav?__mdview=nav&dir=l1%00",
+            "/_nav?__mirador=nav&dir=..",
+            "/_nav?__mirador=nav&dir=../",
+            "/_nav?__mirador=nav&dir=l1/../../",
+            "/_nav?__mirador=nav&dir=/etc",
+            "/_nav?__mirador=nav&dir=a.md",
+            "/_nav?__mirador=nav&dir=.hidden",
+            "/_nav?__mirador=nav&dir=node_modules",
+            "/_nav?__mirador=nav&dir=l1%5C..",
+            "/_nav?__mirador=nav&dir=l1%00",
         ] {
             let (status, _, body) = call(app.clone(), Method::GET, uri).await;
             assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
@@ -7604,8 +7615,8 @@ mod tests {
             symlink(outside.path(), root.join("outside")).unwrap();
             symlink(root.join("l1"), root.join("link")).unwrap();
             for uri in [
-                "/_nav?__mdview=nav&dir=outside",
-                "/_nav?__mdview=nav&dir=link",
+                "/_nav?__mirador=nav&dir=outside",
+                "/_nav?__mirador=nav&dir=link",
             ] {
                 let (status, _, _) = call(app.clone(), Method::GET, uri).await;
                 assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
@@ -7626,7 +7637,7 @@ mod tests {
         std::fs::write(sub.join("pic.png"), b"\x89PNG\r\n\x1a\n").unwrap();
 
         let safe_app = app(state(root, true, 0, 0));
-        let (status, _, body) = call(safe_app, Method::GET, "/_nav?__mdview=nav&dir=sub").await;
+        let (status, _, body) = call(safe_app, Method::GET, "/_nav?__mirador=nav&dir=sub").await;
         assert_eq!(status, StatusCode::OK);
         let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
         let names: Vec<&str> = payload["nodes"]
@@ -7642,7 +7653,7 @@ mod tests {
         assert!(!names.contains(&"node_modules"));
 
         let full_app = app(state(root, false, 0, 0));
-        let (status, _, body) = call(full_app, Method::GET, "/_nav?__mdview=nav&dir=sub").await;
+        let (status, _, body) = call(full_app, Method::GET, "/_nav?__mirador=nav&dir=sub").await;
         assert_eq!(status, StatusCode::OK);
         let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
         let names: Vec<&str> = payload["nodes"]
@@ -7663,7 +7674,7 @@ mod tests {
         std::fs::create_dir_all(root.join("my dir")).unwrap();
         std::fs::write(root.join("my dir").join("中文.md"), "# 中文\n").unwrap();
         let app = app(state(root, false, 0, 0));
-        let (status, _, body) = call(app, Method::GET, "/_nav?__mdview=nav&dir=my%20dir").await;
+        let (status, _, body) = call(app, Method::GET, "/_nav?__mirador=nav&dir=my%20dir").await;
         assert_eq!(status, StatusCode::OK);
         assert!(String::from_utf8_lossy(&body).contains("中文.md"));
     }
@@ -7747,8 +7758,12 @@ mod tests {
     async fn search_groups_docs_text_and_files() {
         let dir = fixture();
         let app = app(state(dir.path(), false, 0, 0));
-        let (status, _, body) =
-            call(app.clone(), Method::GET, "/search?__mdview=search&q=second").await;
+        let (status, _, body) = call(
+            app.clone(),
+            Method::GET,
+            "/search?__mirador=search&q=second",
+        )
+        .await;
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("a.md"), "{html}");
@@ -7764,7 +7779,7 @@ mod tests {
         assert!(!html.contains("实时扫描"), "{html}");
         assert!(!html.contains("?raw=1#L3"), "{html}");
 
-        let (_, _, body) = call(app.clone(), Method::GET, "/search?__mdview=search&q=hello").await;
+        let (_, _, body) = call(app.clone(), Method::GET, "/search?__mirador=search&q=hello").await;
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("b.txt"), "{html}");
         assert!(html.contains("href=\"/b.txt#L1\""), "{html}");
@@ -7773,7 +7788,7 @@ mod tests {
         let (_, _, body) = call(
             app.clone(),
             Method::GET,
-            "/search?__mdview=search&q=fn%20main",
+            "/search?__mirador=search&q=fn%20main",
         )
         .await;
         let html = String::from_utf8(body).unwrap();
@@ -7784,7 +7799,7 @@ mod tests {
         let (_, _, body) = call(
             app.clone(),
             Method::GET,
-            "/search?__mdview=search&q=img.png",
+            "/search?__mirador=search&q=img.png",
         )
         .await;
         let html = String::from_utf8(body).unwrap();
@@ -7795,11 +7810,11 @@ mod tests {
         );
         assert!(!html.contains("文件名命中"), "{html}");
 
-        let (_, _, body) = call(app.clone(), Method::GET, "/search?__mdview=search&q=zzz").await;
+        let (_, _, body) = call(app.clone(), Method::GET, "/search?__mirador=search&q=zzz").await;
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("没有找到相关内容"), "{html}");
 
-        let (status, _, _) = call(app, Method::GET, "/search?__mdview=search").await;
+        let (status, _, _) = call(app, Method::GET, "/search?__mirador=search").await;
         assert_eq!(status, StatusCode::OK);
     }
 
@@ -7807,7 +7822,7 @@ mod tests {
     async fn safe_search_skips_blocked_files() {
         let dir = fixture();
         let app = app(state(dir.path(), true, 0, 0));
-        let (_, _, body) = call(app.clone(), Method::GET, "/search?__mdview=search&q=hello").await;
+        let (_, _, body) = call(app.clone(), Method::GET, "/search?__mirador=search&q=hello").await;
         let html = String::from_utf8(body).unwrap();
         assert!(!html.contains("b.txt"), "{html}");
         assert!(
@@ -7815,7 +7830,7 @@ mod tests {
             "{html}"
         );
 
-        let (_, _, body) = call(app, Method::GET, "/search?__mdview=search&q=second").await;
+        let (_, _, body) = call(app, Method::GET, "/search?__mirador=search&q=second").await;
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("a.md"), "{html}");
     }
@@ -7901,8 +7916,12 @@ mod tests {
             0,
             TrustState::new(true, 0),
         ));
-        let (status, _, _) =
-            call(app.clone(), Method::GET, "/search?__mdview=search&q=second").await;
+        let (status, _, _) = call(
+            app.clone(),
+            Method::GET,
+            "/search?__mirador=search&q=second",
+        )
+        .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         let (_, _, body) = call(app, Method::GET, "/").await;
         let html = String::from_utf8(body).unwrap();
@@ -7946,7 +7965,7 @@ mod tests {
         assert!(html.contains("<h1>search</h1>"), "{html}");
 
         let (status, _, body) =
-            call(app.clone(), Method::GET, "/search?__mdview=search&q=hello").await;
+            call(app.clone(), Method::GET, "/search?__mirador=search&q=hello").await;
         assert_eq!(status, StatusCode::OK);
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("class=\"search-page-form\""), "{html}");
@@ -7957,7 +7976,7 @@ mod tests {
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("a real nav file"), "{html}");
 
-        let (status, headers, body) = call(app.clone(), Method::GET, "/_nav?__mdview=nav").await;
+        let (status, headers, body) = call(app.clone(), Method::GET, "/_nav?__mirador=nav").await;
         assert_eq!(status, StatusCode::OK);
         assert!(
             headers
@@ -7983,7 +8002,7 @@ mod tests {
         assert!(html.contains("a real app css"), "{html}");
 
         let (status, headers, body) =
-            call(app.clone(), Method::GET, "/_assets/app.css?__mdview=asset").await;
+            call(app.clone(), Method::GET, "/_assets/app.css?__mirador=asset").await;
         assert_eq!(status, StatusCode::OK);
         assert!(
             headers
@@ -8009,7 +8028,7 @@ mod tests {
             ("roboto-mono-latin-wght-normal.woff2", 20_000),
             ("material-symbols-rounded.woff2", 4_000_000),
         ] {
-            let path = format!("/_assets/{name}?__mdview=asset");
+            let path = format!("/_assets/{name}?__mirador=asset");
             let (status, headers, body) = call(app.clone(), Method::GET, &path).await;
             assert_eq!(status, StatusCode::OK, "{name}");
             assert_eq!(
@@ -8033,15 +8052,15 @@ mod tests {
             assert_eq!(status, StatusCode::NOT_FOUND, "{name} without marker");
         }
         let (status, headers, body) =
-            call(app.clone(), Method::GET, "/_assets/app.css?__mdview=asset").await;
+            call(app.clone(), Method::GET, "/_assets/app.css?__mirador=asset").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(
             headers.get(header::CONTENT_TYPE).unwrap().to_str().unwrap(),
             "text/css; charset=utf-8"
         );
         let css = String::from_utf8(body).unwrap();
-        assert!(!css.contains("__MDVIEW_ASSET_VERSION__"));
-        assert!(!css.contains("mdview.invalid"));
+        assert!(!css.contains("__MIRADOR_ASSET_VERSION__"));
+        assert!(!css.contains("mirador.invalid"));
         let version = crate::assets::asset_version();
         for name in [
             "roboto-latin-wght-normal.woff2",
@@ -8050,7 +8069,7 @@ mod tests {
             "material-symbols-rounded.woff2",
         ] {
             assert!(
-                css.contains(&format!("/_assets/{name}?__mdview=asset&v={version}")),
+                css.contains(&format!("/_assets/{name}?__mirador=asset&v={version}")),
                 "missing versioned font url {name}"
             );
         }
@@ -8064,7 +8083,7 @@ mod tests {
         let (status, headers, body) = call(
             app.clone(),
             Method::GET,
-            "/_assets/highlight.js?__mdview=asset",
+            "/_assets/highlight.js?__mirador=asset",
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -8081,22 +8100,22 @@ mod tests {
         let (status, _, _) = call(
             app.clone(),
             Method::GET,
-            "/_assets/highlight.css?__mdview=asset",
+            "/_assets/highlight.css?__mirador=asset",
         )
         .await;
         assert_eq!(status, StatusCode::OK);
         let (status, _, _) = call(
             app.clone(),
             Method::GET,
-            "/_assets/markdown.css?__mdview=asset",
+            "/_assets/markdown.css?__mirador=asset",
         )
         .await;
         assert_eq!(status, StatusCode::OK);
         let (status, _, _) =
-            call(app.clone(), Method::GET, "/_assets/app.css?__mdview=asset").await;
+            call(app.clone(), Method::GET, "/_assets/app.css?__mirador=asset").await;
         assert_eq!(status, StatusCode::OK);
         let (status, headers, body) =
-            call(app.clone(), Method::GET, "/_assets/app.js?__mdview=asset").await;
+            call(app.clone(), Method::GET, "/_assets/app.js?__mirador=asset").await;
         assert_eq!(status, StatusCode::OK);
         assert!(
             headers
@@ -8110,24 +8129,24 @@ mod tests {
 
         let (_, _, body) = call(app.clone(), Method::GET, "/a.md").await;
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains("/_assets/markdown.css?__mdview=asset"));
-        assert!(!html.contains("/_assets/highlight.js?__mdview=asset"));
-        assert!(html.contains("/_assets/app.css?__mdview=asset"));
+        assert!(html.contains("/_assets/markdown.css?__mirador=asset"));
+        assert!(!html.contains("/_assets/highlight.js?__mirador=asset"));
+        assert!(html.contains("/_assets/app.css?__mirador=asset"));
         assert!(html.contains("name=\"description\""));
-        assert!(html.contains("/_assets/app.js?__mdview=asset"));
+        assert!(html.contains("/_assets/app.js?__mirador=asset"));
         assert!(html.contains("rel=\"icon\" href=\"data:,\""));
         assert!(!html.contains("favicon."));
         assert!(html.contains("class=\"icon-btn brand\""));
         assert!(html.contains("data-icon=\"home\""));
         assert!(html.contains(&format!(
-            "__mdview=asset&v={}",
+            "__mirador=asset&v={}",
             crate::assets::asset_version()
         )));
         assert!(html.contains("nonce="));
 
         let (_, _, body) = call(app, Method::GET, "/code.rs").await;
         let html = String::from_utf8(body).unwrap();
-        assert!(html.contains("/_assets/highlight.js?__mdview=asset"));
+        assert!(html.contains("/_assets/highlight.js?__mirador=asset"));
         assert!(html.contains("class=\"language-rust\""));
     }
 

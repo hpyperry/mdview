@@ -39,8 +39,8 @@ function findChrome() {
 }
 
 function findBinary() {
-  if (process.env.MDVIEW_BIN) return process.env.MDVIEW_BIN;
-  const release = join(REPO, 'target/release/mdview');
+  if (process.env.MIRADOR_BIN) return process.env.MIRADOR_BIN;
+  const release = join(REPO, 'target/release/mirador');
   const built = spawnSync('cargo', ['build', '--release', '--quiet'], {
     cwd: REPO,
     stdio: 'inherit',
@@ -148,7 +148,7 @@ async function main() {
     process.exit(2);
   }
   const binary = findBinary();
-  const tmp = await mkdtemp(join(tmpdir(), 'mdview-perf-'));
+  const tmp = await mkdtemp(join(tmpdir(), 'mirador-perf-'));
   const root = join(tmp, 'root');
   const profile = join(tmp, 'chrome');
   await mkdir(root, { recursive: true });

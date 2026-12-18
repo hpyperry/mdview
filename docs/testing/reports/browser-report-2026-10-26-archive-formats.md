@@ -1,6 +1,6 @@
 # 浏览器验收：压缩包格式扩展（2026-10-26）
 
-**被测版本**：mdview 2.1.0 工作树 + `feat/archive-formats`
+**被测版本**：mirador 2.1.0 工作树 + `feat/archive-formats`
 **验收方式**：release 二进制 + headless Chrome 自动探针 + 真实浏览器截图
 **结论**：tar.bz2/tar.xz、JAR/EPUB/CBZ 容器与 `.xhtml` 源码页均通过；未发现阻断问题。
 
@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 平台 | macOS 27.0.0 arm64 |
-| 服务 | `target/release/mdview --root tests/fixtures/archives --trust` |
+| 服务 | `target/release/mirador --root tests/fixtures/archives --trust` |
 | 入口 | `/sample.epub/`、`/sample.epub/OEBPS/chapter1.xhtml`、`/sample.cbz/`、`/sample.tar.bz2/` |
 | 用法 | 桌面、深色主题 |
 

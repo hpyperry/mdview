@@ -232,7 +232,7 @@ type 服务器 struct {
 }
 
 func main() {
-	s := 服务器{名称: "mdview", 端口: 8000}
+	s := 服务器{名称: "mirador", 端口: 8000}
 	fmt.Printf("%s:%d\\n", s.名称, s.端口)
 }
 '''),
@@ -272,7 +272,7 @@ ORDER BY 评论数 DESC
 LIMIT 10;
 '''),
     "config/sample.yaml": ("yaml", '''# 中文注释：YAML
-name: mdview
+name: mirador
 版本: 1.0.0
 服务:
   地址: 0.0.0.0
@@ -294,7 +294,7 @@ search = true
 highlight = true
 '''),
     "config/sample.ini": ("ini", '''; INI 的分号注释本轮不着色（分号在 C/JS 里是语句结束符）
-[mdview]
+[mirador]
 host=0.0.0.0
 port=8000
 safe=true
@@ -302,7 +302,7 @@ safe=true
 verbose=false
 '''),
     "config/sample.json": ("json", '''{
-  "名称": "mdview",
+  "名称": "mirador",
   "version": "1.0.0",
   "依赖": [],
   "特性": { "搜索": true, "高亮": true, "计数": 3 },
@@ -337,11 +337,11 @@ server.name=中文名称
 2026-10-12 21:00:04 INFO  已渲染 12 篇文档
 '''),
     "text/sample.csv": ("csv", '''名称,端口,说明
-mdview,8000,中文说明
+mirador,8000,中文说明
 搜索,8001,"含逗号, 的字段"
 '''),
     "text/sample.tsv": ("tsv", '''名称\t端口\t说明
-mdview\t8000\t中文说明
+mirador\t8000\t中文说明
 '''),
     "text/sample.rst": ("rst", '''中文 RST 样例
 ==============
@@ -380,7 +380,7 @@ build:
 	$(CARGO) build --release --locked
 
 run:
-	./target/release/mdview --root docs --port $(PORT)
+	./target/release/mirador --root docs --port $(PORT)
 
 test:
 	$(CARGO) test && $(CARGO) clippy --all-targets -- -D warnings
@@ -394,9 +394,9 @@ COPY . .
 RUN cargo build --release --locked
 
 FROM debian:bookworm-slim
-COPY --from=builder /app/target/release/mdview /usr/local/bin/mdview
+COPY --from=builder /app/target/release/mirador /usr/local/bin/mirador
 EXPOSE 8000
-CMD ["mdview", "--root", "/docs", "--host", "0.0.0.0"]
+CMD ["mirador", "--root", "/docs", "--host", "0.0.0.0"]
 '''),
     ".gitignore": ("gitignore", '''# 中文注释：.gitignore（点文件，按文件名判定为文本）
 __pycache__/

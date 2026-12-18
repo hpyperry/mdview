@@ -7,15 +7,15 @@ type IdleWindow = Window & {
 };
 
 function markMounted(name: string): void {
-  const diagnostics = window.__mdviewIslands;
+  const diagnostics = window.__miradorIslands;
   if (diagnostics && !diagnostics.mounted.includes(name)) diagnostics.mounted.push(name);
 }
 
 function markError(name: string, error: unknown): void {
-  const diagnostics = window.__mdviewIslands;
+  const diagnostics = window.__miradorIslands;
   const message = `${name}: ${error instanceof Error ? error.message : String(error)}`;
   diagnostics?.errors.push(message);
-  console.error(`[mdview] island ${name} failed`, error);
+  console.error(`[mirador] island ${name} failed`, error);
 }
 
 function run(island: IslandDefinition): void {
@@ -100,7 +100,7 @@ function boot(): void {
   document.documentElement.classList.add('js');
   wrapRawTables();
   initRipple();
-  window.__mdviewIslands = { mounted: [], errors: [] };
+  window.__miradorIslands = { mounted: [], errors: [] };
 
   const manifest = (document.body.dataset.islands || '').split(/\s+/).filter(Boolean);
   for (const name of manifest) {

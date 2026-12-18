@@ -13,7 +13,7 @@
 | 平台 | macOS 27.2.1 arm64 |
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 159.0.8154.60 |
-| 被测根 | `tests/fixtures/export-html-menu/root`（`target/release/mdview --root ... --trust --port 8307`） |
+| 被测根 | `tests/fixtures/export-html-menu/root`（`target/release/mirador --root ... --trust --port 8307`） |
 | 端口 | 8321（截图临时服务） |
 
 ## 自动套件
@@ -32,7 +32,7 @@
 | F-119 | 下拉选项 | 打开 `/doc.md`，点击工具栏「导出 HTML」 | 弹出「单文件 HTML」「离线包」两项菜单；菜单在视口内；工具栏只剩 3 个导出按钮 | 通过 | `../evidence/2026-12-16/export-html-menu.png` |
 | F-119 | 菜单交互 | Esc / 点击外部 / 方向键 | Esc 收起并归还焦点；点击外部收起；首项自动聚焦，上下键在两选项间切换 | 通过 | 浏览器探针断言 |
 | F-119 | 单文件 HTML | 菜单选「单文件 HTML」 | 下载 `.html`，内嵌样式、图片、链接文档与复制按钮；浅色/深色/原始行为回归通过 | 通过 | 浏览器探针断言 |
-| F-119 | 离线包 | 菜单选「离线包」 | prepare 返回 token，下载 zip 200/PK；含入口 HTML、`_mdview/offline.css`、`highlight.min.js` 与可达资源 | 通过 | 浏览器探针、服务端单测 |
+| F-119 | 离线包 | 菜单选「离线包」 | prepare 返回 token，下载 zip 200/PK；含入口 HTML、`_mirador/offline.css`、`highlight.min.js` 与可达资源 | 通过 | 浏览器探针、服务端单测 |
 | F-119 | 中文链接回归 | 导出含 `` `[说明](目录/标.md)` `` 的文档；启动线上仓库根点离线包 | 不再 panic 或返回「无法生成离线包」；离线包包含 `目录/标.md.html` 且入口链接改写为相对路径 | 通过 | `offline::tests`、`offline_package_builds_zip_and_requires_trust`；仓库根 `README.md` prepare 返回 395 文件并下载成功 |
 | F-119 | 安全模式 | `--safe` 打开文档并展开菜单 | 离线包选项禁用并显示“当前模式下不可用”；服务端仍返回 403 | 通过 | 服务端单测（`data-export-offline-disabled`）与前端禁用分支 |
 

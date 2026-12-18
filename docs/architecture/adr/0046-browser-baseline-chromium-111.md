@@ -2,7 +2,7 @@
 
 - Status: accepted；取代 [ADR 0024](0024-browser-baseline-chromium-88.md) 的 Chromium 88 基线。CSS 约束由 [`tests/check-css-baseline.mjs`](../../../tests/check-css-baseline.mjs) 执行，JS/构建目标由 [`tests/check-js-baseline.mjs`](../../../tests/check-js-baseline.mjs) 执行。
 - Date: 2026-12-19
-- 关联：Issue [#136](https://github.com/hpyperry/mdview/issues/136)、方案 [`../browser-baseline-111-plan.md`](../browser-baseline-111-plan.md)、调研 [`../../research/browser-baseline-2026-12.md`](../../research/browser-baseline-2026-12.md)
+- 关联：Issue [#136](https://github.com/hpyperry/mirador/issues/136)、方案 [`../browser-baseline-111-plan.md`](../browser-baseline-111-plan.md)、调研 [`../../research/browser-baseline-2026-12.md`](../../research/browser-baseline-2026-12.md)
 
 ## 背景
 
@@ -13,7 +13,7 @@
 - Tailwind CSS v4 要求 Chrome 111 / Safari 16.4 / Firefox 128；
 - GitHub 使用滚动的 Baseline Widely Available 加少量按需 JS polyfill，CSS/HTML 不做 polyfill。
 
-mdview 继续锁 88 会错过 111 已稳定支持的布局/颜色/视口能力（`@container`、`:has()`、`color-mix()`、`dvh` 等），而只为少数内网旧内核维护静态回退的成本越来越高。内部见到的 105 内核出现过“版本号够但 API 缺失”的情况，因此版本号之外仍保留关键 API 的轻量检测。
+mirador 继续锁 88 会错过 111 已稳定支持的布局/颜色/视口能力（`@container`、`:has()`、`color-mix()`、`dvh` 等），而只为少数内网旧内核维护静态回退的成本越来越高。内部见到的 105 内核出现过“版本号够但 API 缺失”的情况，因此版本号之外仍保留关键 API 的轻量检测。
 
 ## 决定
 
@@ -36,4 +36,4 @@ mdview 继续锁 88 会错过 111 已稳定支持的布局/颜色/视口能力�
 - `node tests/check-css-baseline.mjs`、`node tests/check-js-baseline.mjs`
 - `node tests/browser-probe.mjs`（含缺失可选 API 降级模拟）
 - `node tests/baseline-probe.mjs --profile=111|109|105`（真实 Chromium 快照；111 门禁，109/105 诊断）
-- `bash tests/run-all.sh` 与测试报告（`docs/testing/reports/test-report-<date>-browser-baseline-111.md`）
+- `bash tests/run-all.sh` 与测试报告（`docs/testing/reports/browser-report-2026-12-19-browser-baseline-111.md`）

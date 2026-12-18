@@ -59,9 +59,9 @@ export function abortAfter(ms: number): { signal: AbortSignal; cancel: () => voi
 }
 
 export function showToast(message: string, duration = 2400): void {
-  document.getElementById('mdview-toast')?.remove();
+  document.getElementById('mirador-toast')?.remove();
   const toast = document.createElement('div');
-  toast.id = 'mdview-toast';
+  toast.id = 'mirador-toast';
   toast.className = 'toast';
   toast.setAttribute('role', 'status');
   toast.setAttribute('aria-live', 'polite');

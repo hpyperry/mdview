@@ -1,6 +1,6 @@
 # 硬边角采用 comrak 行为：Linkify、引用定义、front matter、长尾
 
-- Status: superseded by [0040](0040-comrak-as-baseline.md)
+- Status: superseded by [0040](0040-comrak-as-baseline.md)。本文按 comrak 0.56 写；comrak 1.4 起空 `---\n---` front matter 消费为空输出（不再是两个 `<hr>`），现行扩展集、中文 autolink 裁尾与安全边界见 ADR 0040 及 `GLOSSARY.md`。
 - Date: 2026-10-19
 
 **Partially supersedes**: [ADR 0005](0005-vscode-1.142-as-oracle.md) 的

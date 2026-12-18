@@ -1,6 +1,6 @@
 # 裸 HTML、Trust 与 CSP：复刻 VS Code 预览的安全模型
 
-- Status: accepted；`form-action` 由 [ADR 0009](0009-search-scope-and-form-csp.md) 从 `'none'` 放宽为 `'self'`
+- Status: accepted；`form-action` 由 [ADR 0009](0009-search-scope-and-form-csp.md) 从 `'none'` 放宽为 `'self'`，`connect-src` 由 [ADR 0013](0013-full-site-navigation-island.md) 恢复为 `'self'`，独立 HTML 的未信任路径由 [ADR 0025](0025-html-second-origin.md) 改为第二 origin；裸 HTML 的 Trust/CSP 规则继续有效
 - Date: 2026-10-19
 
 VS Code 核心语义要求裸 HTML 透传（markdown-it `html: true`）。这推翻了旧版

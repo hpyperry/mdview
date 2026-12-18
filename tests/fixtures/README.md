@@ -1,7 +1,7 @@
 # 手动测试夹具与复测文档
 
 每个 feature/fix 至少一份人工复测文档。有夹具时放在 `tests/fixtures/<slug>/`，
-目录内是可被 mdview 直接服务的测试文件和一份 README；纯修复可以只放 README，但要在
+目录内是可被 mirador 直接服务的测试文件和一份 README；纯修复可以只放 README，但要在
 文档里说明实际使用的 root/入口。自动化测试可以使用这些目录中的夹具；人工复测直接
 用目录启动服务。
 
@@ -33,15 +33,13 @@ README 是**复测文档**，不是测试执行报告。必须包含：
 | `legacy-baseline-fallbacks/` | `content-visibility` 的 intrinsic-size 门禁、`replaceChildren` 回退与 `:modal` 探针兼容（Issue #43） |
 | `dev-build-size/` | dev profile `debug = 1`、干净构建体积基线、行号表检查（README-only） |
 | `target-auto-clean/` | post-merge hook：超阈值清理 `target/debug`、开关与阈值覆盖（README-only） |
-| `material-prototype/` | Material 3 可交互原型画廊：全页面/浮层/390px/暗色与全量图标目录（README-only，静态入口 `docs/prototypes/material/index.html`） |
-| `material-unified/` | Material 3 统一设计语言原型画廊：新色板/组件/图标与 9 页面 + 390px 预览（README-only，静态入口 `docs/prototypes/material-unified/index.html`） |
 | `material-design/` | Material 3 统一设计语言生产复测：雾蓝灰单一种子色、tonal 元信息 chips、统一中性底块的 MDI 文件图标、目录/文档/源码/搜索/导出（F-121） |
 
 通用启动方式（使用子目录 root 的以该目录 README 为准）：
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/<feature> --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/<feature> --trust --port 8003 --port-tries 0
 ```
 
 新增 feature/fix 夹具时：

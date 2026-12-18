@@ -54,7 +54,7 @@ interface DirStatus {
   error: string;
 }
 
-const EXPANDED_KEY = 'mdview-nav-expanded';
+const EXPANDED_KEY = 'mirador-nav-expanded';
 const HOVER_DELAY = 150;
 const HOVER_PREFETCH =
   typeof window !== 'undefined' &&
@@ -274,7 +274,7 @@ function NavApp({ panel, toggle, rootName, currentPath, currentIsDir }: NavProps
       setDirStatus((current) => ({ ...current, [path]: { loading: true, error: '' } }));
       const promise = (async () => {
         try {
-          const params = new URLSearchParams({ __mdview: 'nav', dir: path });
+          const params = new URLSearchParams({ __mirador: 'nav', dir: path });
           const data = await fetchNav<NavDirPayload>(`/_nav?${params.toString()}`);
           storeChildren(path, Array.isArray(data.nodes) ? data.nodes : []);
           if (data.partial) setPartial(true);
@@ -316,7 +316,7 @@ function NavApp({ panel, toggle, rootName, currentPath, currentIsDir }: NavProps
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams({ __mdview: 'nav' });
+      const params = new URLSearchParams({ __mirador: 'nav' });
       if (currentPath) params.set('active', currentPath);
       const data = await fetchNav<NavPayload>(`/_nav?${params.toString()}`);
       setPayload(data);

@@ -10,6 +10,7 @@
 
 | 日期 | 主题 | 报告 | 证据 | 功能 |
 |---|---|---|---|---|
+| 2026-12-19 | 定位重整、ADR 审计与更名 mirador | [test-report-2026-12-19-reposition-rename.md](test-report-2026-12-19-reposition-rename.md) | 无截图（命令输出见报告） | 文档/改名 |
 | 2026-10-26 | 导航分层预载 | [browser-report-2026-10-26-nav-lazy.md](browser-report-2026-10-26-nav-lazy.md) | [`../evidence/2026-10-26/`](../evidence/2026-10-26/) | F-46 / F-47 / F-49 |
 | 2026-10-26 | 压缩包格式扩展 | [browser-report-2026-10-26-archive-formats.md](browser-report-2026-10-26-archive-formats.md) | [`../evidence/2026-10-26/`](../evidence/2026-10-26/) | F-81 / F-92 |
 | 2026-10-27 | 文件编码检测 | [browser-report-2026-10-27-encodings.md](browser-report-2026-10-27-encodings.md) | [`../evidence/2026-10-27/`](../evidence/2026-10-27/) | F-89 / F-90 |
@@ -19,9 +20,7 @@
 | 2026-11-06 | 统一页头 PageHead | [browser-report-2026-11-06-page-head.md](browser-report-2026-11-06-page-head.md) | [`../evidence/2026-11-06/`](../evidence/2026-11-06/) | F-29 / F-45 |
 | 2026-11-06 | 全宽内容岛与 TOC 分栏动效 | [browser-report-2026-11-06-shell-layout.md](browser-report-2026-11-06-shell-layout.md) | [`../evidence/2026-11-06/`](../evidence/2026-11-06/) | F-29 / F-35 / F-45 / F-50 / F-51 / F-52 |
 | 2026-11-07 | 渐进搜索与扫描上限 | [browser-report-2026-11-07-search-progressive.md](browser-report-2026-11-07-search-progressive.md) | [`../evidence/2026-11-07/`](../evidence/2026-11-07/) | F-99 |
-| 2026-11-07 | 固定页头岛（已被顶栏方案取代） | [browser-report-2026-11-07-fixed-head.md](browser-report-2026-11-07-fixed-head.md) | [`../evidence/2026-11-07/`](../evidence/2026-11-07/) | F-100 |
-| 2026-11-07 | 顶栏页面上下文（已被干净顶栏取代） | [browser-report-2026-11-07-topbar-context.md](browser-report-2026-11-07-topbar-context.md) | [`../evidence/2026-11-07/`](../evidence/2026-11-07/) | F-29 / F-45 / F-100 |
-| 2026-11-07 | 干净顶栏与页头岛 | [browser-report-2026-11-07-clean-topbar.md](browser-report-2026-11-07-clean-topbar.md) | [`../evidence/2026-11-07/`](../evidence/2026-11-07/) | F-29 / F-45 / F-100 |
+| 2026-11-07 | 干净顶栏与页头岛（后续布局由 ADR 0034 调整） | [browser-report-2026-11-07-clean-topbar.md](browser-report-2026-11-07-clean-topbar.md) | [`../evidence/2026-11-07/`](../evidence/2026-11-07/) | F-29 / F-45 / F-100 |
 | 2026-11-07 | 大源码高亮空闲调度 | [test-report-2026-11-07-large-source-highlight.md](test-report-2026-11-07-large-source-highlight.md) | 无截图（CDP 长任务数据） | F-101 |
 | 2026-11-07 | 布局 v5（顶栏/缝隙/主岛功能区）与文件工具 | [browser-report-2026-11-07-layout-v5.md](browser-report-2026-11-07-layout-v5.md) | [`../evidence/2026-11-07/`](../evidence/2026-11-07/) | F-100 / F-22 |
 | 2026-11-07 | 源码页铺满与大块高亮 Worker | [browser-report-2026-11-07-source-worker.md](browser-report-2026-11-07-source-worker.md) | [`../evidence/2026-11-07/`](../evidence/2026-11-07/) | F-101 / F-100 |
@@ -31,7 +30,6 @@
 | 2026-11-11 | 能力降级兜底（复制/放大/默认监听） | [browser-report-2026-11-11-capability-fallbacks.md](browser-report-2026-11-11-capability-fallbacks.md) | [`../evidence/2026-11-11/`](../evidence/2026-11-11/) | F-25 / F-53 / F-74 / F-03 |
 | 2026-11-11 | 品牌标记与 favicon | [browser-report-2026-11-11-logo-favicon.md](browser-report-2026-11-11-logo-favicon.md) | [`../evidence/2026-11-11/`](../evidence/2026-11-11/) | F-100 |
 | 2026-11-11 | 资源按需加载与压缩 | [test-report-2026-11-11-performance.md](test-report-2026-11-11-performance.md) | [`../evidence/2026-11-11/`](../evidence/2026-11-11/) | F-102 |
-| 2026-12-07 | 外观预设（Xcode / 经典） | [browser-report-2026-12-07-appearance-presets.md](browser-report-2026-12-07-appearance-presets.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-54 / F-57 / F-103 |
 | 2026-12-07 | 导出 PDF 只含正文 / 单文件 HTML 导出 | [browser-report-2026-12-07-export-standalone.md](browser-report-2026-12-07-export-standalone.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-95 / F-104 |
 | 2026-12-07 | 媒体预览岛 | [browser-report-2026-12-07-media-viewer.md](browser-report-2026-12-07-media-viewer.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-105 |
 | 2026-12-07 | 非文档页无阴影与源码行号 | [browser-report-2026-12-07-source-page-style.md](browser-report-2026-12-07-source-page-style.md) | [`../evidence/2026-12-07/`](../evidence/2026-12-07/) | F-106 |
@@ -58,10 +56,8 @@
 | 2026-12-16 | 目录表头排序与文件夹时间显示 | [browser-report-2026-12-16-dir-header-sort.md](browser-report-2026-12-16-dir-header-sort.md) | [`../evidence/2026-12-16/`](../evidence/2026-12-16/) | F-118 |
 | 2026-12-16 | 导出 HTML 选择菜单与离线包中文链接修复 | [browser-report-2026-12-16-export-html-menu.md](browser-report-2026-12-16-export-html-menu.md) | [`../evidence/2026-12-16/`](../evidence/2026-12-16/) | F-119 / F-115 |
 | 2026-12-16 | 目录列表文件类型图标 | [browser-report-2026-12-16-file-type-icons.md](browser-report-2026-12-16-file-type-icons.md) | [`../evidence/2026-12-16/`](../evidence/2026-12-16/) | F-120 |
-| 2026-12-17 | Material 3 可交互原型与全量图标目录 | [browser-report-2026-12-17-material-prototype.md](browser-report-2026-12-17-material-prototype.md) | [`../evidence/2026-12-17/`](../evidence/2026-12-17/) | F-121 |
 | 2026-12-17 | Material 3 生产迁移（样式/图标字体/导出内嵌） | [browser-report-2026-12-17-material-design-migration.md](browser-report-2026-12-17-material-design-migration.md) | [`../evidence/2026-12-17/`](../evidence/2026-12-17/) | F-121 |
 | 2026-12-17 | 超大文件轻量源码（取消自动下载） | [test-report-2026-12-17-large-file-lite.md](test-report-2026-12-17-large-file-lite.md) | [`../evidence/2026-12-17/`](../evidence/2026-12-17/) | F-05 / F-122 |
 | 2026-12-18 | 审计发现修复（安全/压缩包/导出/交互/测试） | [browser-report-2026-12-18-audit-fixes.md](browser-report-2026-12-18-audit-fixes.md) | [`../evidence/2026-12-18/walkthrough/`](../evidence/2026-12-18/walkthrough/) | F-29 / F-122 等 |
-| 2026-12-18 | Material 3 统一设计语言原型画廊 | [browser-report-2026-12-18-material-unified.md](browser-report-2026-12-18-material-unified.md) | [`../evidence/2026-12-18/material-unified/`](../evidence/2026-12-18/material-unified/) | F-121 |
 | 2026-12-18 | Material 3 统一设计语言生产开发 | [browser-report-2026-12-18-material-unified-production.md](browser-report-2026-12-18-material-unified-production.md) | [`../evidence/2026-12-18/material-unified-production/`](../evidence/2026-12-18/material-unified-production/) | F-121 |
 | 2026-12-19 | Chromium 111 基线升级 | [browser-report-2026-12-19-browser-baseline-111.md](browser-report-2026-12-19-browser-baseline-111.md) | [`../evidence/2026-12-19/`](../evidence/2026-12-19/) | F-93 / F-31 / F-121 / F-102 / F-104 / F-115 |

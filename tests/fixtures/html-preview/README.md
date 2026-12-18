@@ -12,10 +12,10 @@
 cargo build --release
 
 # 已信任根：HTML 在主 origin 走静态原文
-./target/release/mdview --root tests/fixtures/html-preview --trust --port 8000 --port-tries 0
+./target/release/mirador --root tests/fixtures/html-preview --trust --port 8000 --port-tries 0
 
 # 另开一个终端：未信任根：HTML 302 到第二 origin
-./target/release/mdview --root tests/fixtures/html-preview --untrusted \
+./target/release/mirador --root tests/fixtures/html-preview --untrusted \
   --port 8001 --port-tries 0 --html-port 8002
 ```
 
@@ -26,9 +26,9 @@ cargo build --release
 
 打开 `http://127.0.0.1:8000/page.html`，预期：
 
-- 页面没有 mdview 顶栏、面包屑、tabs 或 iframe；
+- 页面没有 mirador 顶栏、面包屑、tabs 或 iframe；
 - 相对 `style.css` 生效；
-- “运行时探针”显示 `localStorage: ok`、`fetch /_nav?__mdview=nav: 200`；
+- “运行时探针”显示 `localStorage: ok`、`fetch /_nav?__mirador=nav: 200`；
 - 点击 `打开 guide.md` 进入 Markdown 页面；
 - 点击 `target=_top` / `target=_blank` 都按普通浏览器行为导航；
 - `http://127.0.0.1:8000/report.html` 是报告本身，没有外壳；
@@ -42,10 +42,10 @@ cargo build --release
 打开 `http://127.0.0.1:8001/page.html`，浏览器应 **302** 到
 `http://127.0.0.1:8002/page.html`，预期：
 
-- 地址栏是第二 origin，页面没有 mdview 顶栏、面包屑、tabs 或 iframe；
+- 地址栏是第二 origin，页面没有 mirador 顶栏、面包屑、tabs 或 iframe；
 - 相对 `style.css` 生效；
-- “运行时探针”显示 `localStorage: ok`、`fetch /_nav?__mdview=nav: 404`；
-- `http://127.0.0.1:8002/_nav?__mdview=nav` 返回 404（纯文本），没有导航 JSON；
+- “运行时探针”显示 `localStorage: ok`、`fetch /_nav?__mirador=nav: 404`；
+- `http://127.0.0.1:8002/_nav?__mirador=nav` 返回 404（纯文本），没有导航 JSON；
 - `http://127.0.0.1:8002/_assets/app.js` 返回 404；
 - `http://127.0.0.1:8002/page.html?raw=1` 是原文（第二 origin 不渲染源码页）；
 - 主 origin 的 `http://127.0.0.1:8001/page.html?raw=1` 是源码页，
@@ -86,8 +86,8 @@ Content-Security-Policy: sandbox allow-top-navigation-by-user-activation
 
 ## 5. 搜索
 
-打开 `http://127.0.0.1:8000/search?__mdview=search&q=htmlneedle`（trusted）或
-`http://127.0.0.1:8001/search?__mdview=search&q=htmlneedle`（untrusted 主 origin），
+打开 `http://127.0.0.1:8000/search?__mirador=search&q=htmlneedle`（trusted）或
+`http://127.0.0.1:8001/search?__mirador=search&q=htmlneedle`（untrusted 主 origin），
 HTML 内容行应链接到 `/page.html?raw=1#L...`；文件标题链接到 `/page.html`
 （未信任时再 302 到第二 origin）。
 

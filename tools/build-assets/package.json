@@ -1,5 +1,5 @@
 {
-  "name": "mdview-build-assets",
+  "name": "mirador-build-assets",
   "private": true,
   "type": "module",
   "scripts": {

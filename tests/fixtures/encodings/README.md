@@ -8,7 +8,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/encodings --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/encodings --trust --port 8003 --port-tries 0
 ```
 
 打开 `http://127.0.0.1:8003/`。
@@ -27,7 +27,7 @@ cargo build --release
 搜索：
 
 ```text
-http://127.0.0.1:8003/search?__mdview=search&q=中文
+http://127.0.0.1:8003/search?__mirador=search&q=中文
 ```
 
 应命中 `gbk.md` 第 1 行（`/gbk.md#L1`），摘要为正确中文。

@@ -1,6 +1,6 @@
 # 媒体预览岛 复测文档
 
-- 关联：Issue [#85](https://github.com/hpyperry/mdview/issues/85) / F-105 / [ADR 0041](../../../docs/architecture/adr/0041-media-preview-island.md)
+- 关联：Issue [#85](https://github.com/hpyperry/mirador/issues/85) / F-105 / [ADR 0041](../../../docs/architecture/adr/0041-media-preview-island.md)
 - 关联测试报告：[browser-report-2026-12-07-media-viewer.md](../../../docs/testing/reports/browser-report-2026-12-07-media-viewer.md)
 - 关联最新修复报告：[browser-report-2026-12-17-material-design-migration.md](../../../docs/testing/reports/browser-report-2026-12-17-material-design-migration.md)
 - 夹具根：`tests/fixtures/media-preview/`（可直接作为 `--root`）
@@ -8,7 +8,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/media-preview --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/media-preview --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/`（目录页）、`/demo.md`（媒体嵌入用例）
@@ -64,7 +64,7 @@ cargo build --release
 10. 操作：禁用 JavaScript 后打开 `/`，点媒体行。
     预期：普通链接，直接打开原文件。
 
-11. 操作：启动 `mdview --root . --trust --max-preview 1K`，把一个超过 1 KB 的
+11. 操作：启动 `mirador --root . --trust --max-preview 1K`，把一个超过 1 KB 的
     PNG/MP4/WAV 放进根目录，打开 `/` 点击媒体行，再直接访问媒体 URL。
     预期：目录行仍弹出预览岛；直接访问返回原字节与正确 MIME、不带附件头；
     点「下载」或访问 `?download=1` 才返回 `Content-Disposition: attachment`。

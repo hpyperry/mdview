@@ -1,7 +1,7 @@
 import { build, transform } from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
 
-const outdir = process.env.MDVIEW_WEB_OUTDIR || 'dist';
+const outdir = process.env.MIRADOR_WEB_OUTDIR || 'dist';
 
 await build({
   entryPoints: ['src/app.ts'],

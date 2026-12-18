@@ -1,6 +1,6 @@
 # Chromium 111 基线自检 复测文档
 
-- 关联：Issue [#136](https://github.com/hpyperry/mdview/issues/136) / F-93、F-31、F-121 · [测试报告](../../../docs/testing/reports/browser-report-2026-12-19-browser-baseline-111.md)
+- 关联：Issue [#136](https://github.com/hpyperry/mirador/issues/136) / F-93、F-31、F-121 · [测试报告](../../../docs/testing/reports/browser-report-2026-12-19-browser-baseline-111.md)
 - 基线：Chromium 111（ADR 0046）
 - 入口：`tests/fixtures/browser-baseline-111/probe.html`（自包含，不发网络请求）
 - 自动化：`node tests/baseline-probe.mjs --profile=111|109|105`、`node tests/check-css-baseline.mjs`、`node tests/check-js-baseline.mjs`、`node tests/browser-probe.mjs`
@@ -61,7 +61,7 @@ Linux 二进制在 Apple Silicon 上用 Docker amd64 容器 + qemu 运行；本�
 
 ## 关联产品复测
 
-- 站点页面：`./target/release/mdview --root docs --trust --port 8003 --port-tries 0`
+- 站点页面：`./target/release/mirador --root docs --trust --port 8003 --port-tries 0`
   （或仓库根），检查暗色主题、移动端媒体预览全屏、代码块与 minimap 裁切、主题切换。
 - 导出：文档页导出单文件 HTML / PNG / 离线包，确认新 CSS 在 111 下主题色与裁剪正常。
 - 浏览器探针：`node tests/browser-probe.mjs` 内含缺失可选 API 的降级模拟

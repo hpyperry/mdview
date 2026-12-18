@@ -1,6 +1,6 @@
 # Material 3 生产迁移测试报告（2026-12-17）
 
-- 关联：Issue [#132](https://github.com/hpyperry/mdview/issues/132) / F-121
+- 关联：Issue [#132](https://github.com/hpyperry/mirador/issues/132) / F-121
 - 夹具：`tests/fixtures/material-design/README.md`（可直接作为 `--root`）
 - 类型：browser（视觉 + 交互 + 导出）；含 Rust 单测、黑盒与性能/冒烟
 
@@ -13,8 +13,8 @@
 | 平台 | macOS 27.2.1 arm64 |
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 159.0.8154.60 headless |
-| 被测根 | `tests/fixtures/material-design/`（`target/release/mdview --root ... --trust --port 8003`） |
-| 产物 | `target/release/mdview` 约 14.1 MB（14,767,760 字节）（新增 4 个内嵌字体，Material Symbols Rounded 5.2 MB） |
+| 被测根 | `tests/fixtures/material-design/`（`target/release/mirador --root ... --trust --port 8003`） |
+| 产物 | `target/release/mirador` 约 14.1 MB（14,767,760 字节）（新增 4 个内嵌字体，Material Symbols Rounded 5.2 MB） |
 
 ## 自动套件
 
@@ -29,14 +29,14 @@
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=603 FAIL=0（更新外观/图标断言并新增导出字体断言） |
 | 源码页性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 | 全量本地验收 | `bash tests/run-all.sh` | 全部通过（见结论） |
 
 ## 实现摘要
 
 - `web/src/styles/app.css`：Material 3 双取色 token——浅色 GitHub（`#f6f8fa` 背景 / `#ffffff` 表面 / `#0969da` 主色 / `#ddf4ff` 容器 / `#cf222e` 错误红），深色 Dracula（`#282a36` 背景与表面 / `#44475a` 当前行 / `#bd93f9` 紫色主色 / `#8be9fd` 青色次色 / `#ff79c6` 粉色第三色 / `#ff5555` 错误红，语法高亮同步 Dracula），系统深色与手动深色两份 token 同步；
   删除 `data-style` / classic 色板；补充 M3 组件视觉层、状态层与 ripple；
-  `@font-face` 使用 `__MDVIEW_ASSET_VERSION__` 占位符并通过 `https://mdview.invalid`
+  `@font-face` 使用 `__MIRADOR_ASSET_VERSION__` 占位符并通过 `https://mirador.invalid`
   占位主机避免 esbuild 尝试打包字体。
 - `web/src/app.ts`：全局 pointerdown ripple（尊重 `prefers-reduced-motion`）。
 - `web/src/icons.tsx`、`src/server.rs::icon()`：图标统一为
@@ -44,13 +44,13 @@
   `textContent` 不变；保留 40 个彩色文件类型图标。
 - `src/assets.rs`、`src/server.rs`：嵌入 Roboto 正体/斜体、Roboto Mono 与
   Material Symbols Rounded，全部计入资产哈希；新增 `font/woff2` 资产路由
-  `/_assets/{name}.woff2?__mdview=asset&v=<hash>`，无标记 404；`asset_app_css` 注入
+  `/_assets/{name}.woff2?__mirador=asset&v=<hash>`，无标记 404；`asset_app_css` 注入
   当前版本号。
 - `src/offline.rs`、`web/src/islands/export.ts`：单文件 HTML 与离线包内嵌
   Roboto/Roboto Mono 三套 `@font-face`（data URI），不嵌入 5.2 MB 图标字体；
   导出 CSS 裁剪去掉站点 `@font-face` 与旧预设判断。
 - `web/src/islands/appearance.ts`、`src/server.rs`：外观浮层只保留固定 Material 3
-  风格与系统/浅色/深色三态；移除 `mdview-style` 与 `data-style`。
+  风格与系统/浅色/深色三态；移除 `mirador-style` 与 `data-style`。
 
 ## 字体使用现状
 
@@ -69,7 +69,7 @@
 | F-121 | 文档页（深色） | 深色主题打开 `/guide.md` | Dracula 深色 surface、紫色/青色交互状态、`--bg`/`--surface` token 同步 | 通过 | `../evidence/2026-12-17/production-doc-dark.png` |
 | F-121 | 目录页（深色） | 深色主题打开 `/` | Dracula `#282a36` 背景、`#44475a` 容器、紫色/青色交互状态 | 通过 | `../evidence/2026-12-17/production-directory-dark.png` |
 | F-121 | 源码页 | 打开 `/demo.rs` | 行号 12px、语法高亮、minimap、回顶按钮让开 minimap | 通过 | `../evidence/2026-12-17/production-source.png` |
-| F-121 | 搜索页 | 打开 `/search?__mdview=search&q=Material` | M3 搜索栏、结果分组卡片、高亮与继续搜索按钮 | 通过 | `../evidence/2026-12-17/production-search.png` |
+| F-121 | 搜索页 | 打开 `/search?__mirador=search&q=Material` | M3 搜索栏、结果分组卡片、高亮与继续搜索按钮 | 通过 | `../evidence/2026-12-17/production-search.png` |
 | F-121 | 文本源码页 | 打开 `/notes.txt` | 文本源码样式与图标正常 | 通过 | `../evidence/2026-12-17/production-text.png` |
 | F-121 | 外观浮层 | 浏览器探针 `== appearance ==` | 仅 Material 3 风格；明暗三态、写入失败仍切换、Esc/外部关闭；无 `data-style` | 通过 | 探针输出 |
 | F-121 | 图标与字体 | 探针/黑盒/单测 | 图标字体 `font/woff2`、immutable、版本 hash；无标记 404；旧图标名全部映射；文件图标保留 | 通过 | `selftest-rust.sh`、`cargo test` 输出 |
@@ -120,4 +120,4 @@
 
 通过。Material 3 生产迁移完成：样式、外观三态、字体与全量图标、ripple/动效、
 导出内嵌字体与离线包均已落地，全部本地套件转绿；可进入评审与 PR 阶段。主 Issue 为
-[#132](https://github.com/hpyperry/mdview/issues/132)（草稿 `docs/prototypes/material/ISSUE_DRAFT.md` 保留为历史）。
+[#132](https://github.com/hpyperry/mirador/issues/132)（设计评审原型与草稿已随文档整理删除）。

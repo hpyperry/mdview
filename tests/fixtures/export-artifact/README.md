@@ -1,13 +1,13 @@
 # 导出图片 / PDF 复测文档
 
-- 关联：Issue [#39](https://github.com/hpyperry/mdview/issues/39) / PR [#40](https://github.com/hpyperry/mdview/pull/40) / F-95；
-  HTML 导出与仅正文 PDF：[Issue #84](https://github.com/hpyperry/mdview/issues/84) / F-104
+- 关联：Issue [#39](https://github.com/hpyperry/mirador/issues/39) / PR [#40](https://github.com/hpyperry/mirador/pull/40) / F-95；
+  HTML 导出与仅正文 PDF：[Issue #84](https://github.com/hpyperry/mirador/issues/84) / F-104
 - 夹具根：`tests/fixtures/export-artifact/`（可直接作为 `--root`）
 - 启动：
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/export-artifact --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/export-artifact --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/doc.md`

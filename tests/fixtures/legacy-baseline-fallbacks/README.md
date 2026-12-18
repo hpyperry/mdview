@@ -1,20 +1,20 @@
 # 旧引擎基线回退 复测文档（3.3 历史基线；4.0 起为 Chromium 111）
 
-- 关联：Issue [#43](https://github.com/hpyperry/mdview/issues/43) / PR [#44](https://github.com/hpyperry/mdview/pull/44) / F-31、F-93
+- 关联：Issue [#43](https://github.com/hpyperry/mirador/issues/43) / PR [#44](https://github.com/hpyperry/mirador/pull/44) / F-31、F-93
 - 夹具根：README-only；大源码用临时生成，不提交大文件
 - 启动：
 
 ```bash
 cargo build --release
-mkdir -p /tmp/mdview-big-source
+mkdir -p /tmp/mirador-big-source
 python3 - <<'PY'
 from pathlib import Path
-Path('/tmp/mdview-big-source/big.txt').write_text(
+Path('/tmp/mirador-big-source/big.txt').write_text(
     ''.join(f'line {i} the quick brown fox jumps over the lazy dog\n' for i in range(1, 15001)),
     encoding='utf-8',
 )
 PY
-./target/release/mdview --root /tmp/mdview-big-source --trust --port 8003 --port-tries 0
+./target/release/mirador --root /tmp/mirador-big-source --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/big.txt`
@@ -75,4 +75,4 @@ PY
 ## 清理
 
 - 停止临时服务并释放端口（8003）。
-- 删除 `/tmp/mdview-big-source`。
+- 删除 `/tmp/mirador-big-source`。

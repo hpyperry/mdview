@@ -1,6 +1,6 @@
 # 渐进搜索与扫描上限测试报告（2026-11-07）
 
-- 关联：Issue [#66](https://github.com/hpyperry/mdview/issues/66) / PR（待建）/ F-99
+- 关联：Issue [#66](https://github.com/hpyperry/mirador/issues/66) / PR（待建）/ F-99
 - 夹具：`tests/fixtures/search-progressive/README.md`（root 为 `tests/fixtures/search-progressive/root/`）
 - 类型：browser（浏览器/视觉）
 
@@ -14,7 +14,7 @@
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 156.0.8078.80（headless） |
 | 被测根 | `tests/fixtures/search-progressive/root` |
-| 启动 | `target/release/mdview --root tests/fixtures/search-progressive/root --trust --port 8006 --port-tries 0` |
+| 启动 | `target/release/mirador --root tests/fixtures/search-progressive/root --trust --port 8006 --port-tries 0` |
 
 ## 自动套件
 
@@ -33,7 +33,7 @@
 
 | 编号 | 场景 | 操作 | 预期 | 结果 | 证据 |
 |---|---|---|---|---|---|
-| F-99 | 首批上限 | 打开 `/search?__mdview=search&q=batchneedle` | 只显示 40 个文件组，底部出现“已扫描前 40 个文件”和「继续搜索」 | 通过 | [F-99_search-progressive-1440.png](../evidence/2026-11-07/F-99_search-progressive-1440.png) |
+| F-99 | 首批上限 | 打开 `/search?__mirador=search&q=batchneedle` | 只显示 40 个文件组，底部出现“已扫描前 40 个文件”和「继续搜索」 | 通过 | [F-99_search-progressive-1440.png](../evidence/2026-11-07/F-99_search-progressive-1440.png) |
 | F-99 | 继续搜索追加 | 点「继续搜索」 | 按钮显示“正在加载…”，剩余 5 个文件追加到末尾；不重复；计数变成 45 个文件 / 45 条结果；按钮消失 | 通过 | 浏览器探针断言 |
 | F-99 | 无 JS 回退 | 禁用 JS 后点「继续搜索」 | 直接导航到 `cursor=...` 的下一批页面，结果仍可读 | 通过 | 浏览器探针无 JS/链接断言 |
 | F-99 | 大目录上限 | 在 `--root /Users/hpy` 搜索宽关键词 | 请求在约 1.2 秒或 2000 个文件内返回，不再等全树扫完 | 通过 | 手动观察；服务端常量与单元测试 |

@@ -7,7 +7,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/wide-layout/root --trust --port 8304 --port-tries 0
+./target/release/mirador --root tests/fixtures/wide-layout/root --trust --port 8304 --port-tries 0
 ```
 
 - 入口：`/long.md`（内容足够长，可滚到顶部和底部）

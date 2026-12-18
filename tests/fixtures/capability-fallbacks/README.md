@@ -7,14 +7,14 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root docs --trust --host 127.0.0.1 --port 8306 --port-tries 0
+./target/release/mirador --root docs --trust --host 127.0.0.1 --port 8306 --port-tries 0
 ```
 
 ## 复测入口
 
 | 场景 | 操作 | 预期 |
 |---|---|---|
-| 默认监听 | `./target/release/mdview --help` / 直接启动 | 默认地址是 `127.0.0.1:8000`，局域网不可访问 |
+| 默认监听 | `./target/release/mirador --help` / 直接启动 | 默认地址是 `127.0.0.1:8000`，局域网不可访问 |
 | 复制的回退 | DevTools 执行 `Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new Error())}})`，再点代码块“复制” | 走 `execCommand('copy')`，按钮显示“已复制” |
 | 复制失败提示 | 再执行 `document.execCommand = () => false`，点主岛工具栏“复制” | 底部出现“复制失败：请允许剪贴板权限，或使用下载”的提示 |
 | 图片放大兜底 | `document.querySelector('dialog.zoomdlg').showModal = undefined`，再点正文图片 | 不再拦截点击，图片按普通链接直接打开 |

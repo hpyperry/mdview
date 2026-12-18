@@ -1,6 +1,6 @@
 # 完整离线包导出复测文档
 
-- 关联：Issue [#111](https://github.com/hpyperry/mdview/issues/111) / F-115 / F-104 / F-114
+- 关联：Issue [#111](https://github.com/hpyperry/mirador/issues/111) / F-115 / F-104 / F-114
 - 关联测试报告：[`docs/testing/reports/browser-report-2026-12-15-export-offline-package.md`](../../../docs/testing/reports/browser-report-2026-12-15-export-offline-package.md)
 - 证据：[`docs/testing/evidence/2026-12-15/`](../../../docs/testing/evidence/2026-12-15/)
 - 夹具根：复用 `tests/fixtures/export-html-linked-docs/`（可直接作为 `--root`）
@@ -8,7 +8,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/export-html-linked-docs --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/export-html-linked-docs --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/doc.md`
@@ -17,7 +17,7 @@ cargo build --release
 ## 复测步骤
 
 1. 操作：打开 `/doc.md`，点「导出 HTML」→「离线包」，等待下载 `doc.zip`；解压到任意目录。
-   预期：包含 `index.html`（根文档入口）、`a.md.html`、`b.html`、`c.html`、图片/CSS/JS/字体/媒体原文件与 `_mdview/offline.css`、`_mdview/highlight.min.js`；不包含无关目录、隐藏文件或 `.git`；资源按原始字节复制，不是 data URI。
+   预期：包含 `index.html`（根文档入口）、`a.md.html`、`b.html`、`c.html`、图片/CSS/JS/字体/媒体原文件与 `_mirador/offline.css`、`_mirador/highlight.min.js`；不包含无关目录、隐藏文件或 `.git`；资源按原始字节复制，不是 data URI。
 2. 操作：断网 `file://` 直接打开 `index.html`，点击「A 文档」「B HTML」。
    预期：Markdown 页排版、代码高亮与复制按钮正常，图片与链接使用包内相对路径；HTML 页保留原始 head 脚本、CSS `@import`/`url()`、图片、音频/视频原文件；链接可跳转到其他生成页或原始 HTML 页。
 3. 操作：检查条目大小与 `prepare=1` JSON。
@@ -31,7 +31,7 @@ cargo build --release
 
 - 只打包当前文档可达集合同源文件；JS 运行时动态请求、ES module 相对 import、Worker 不保证离线可用。
 - 包为原始文件 zip（压缩方式 Stored），大媒体体积接近源文件总大小；不设硬上限但 >1 GiB 需确认。
-- 生成 Markdown 页使用共享 `_mdview/offline.css` 与 `highlight.min.js`，不依赖 mdview 服务。
+- 生成 Markdown 页使用共享 `_mirador/offline.css` 与 `highlight.min.js`，不依赖 mirador 服务。
 
 ## 清理
 

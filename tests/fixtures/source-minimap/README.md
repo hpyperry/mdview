@@ -7,8 +7,8 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root . --trust --port 8004 --port-tries 0
-./target/release/mdview --root tests/fixtures/large-source-highlight/root --trust --port 8003 --port-tries 0
+./target/release/mirador --root . --trust --port 8004 --port-tries 0
+./target/release/mirador --root tests/fixtures/large-source-highlight/root --trust --port 8003 --port-tries 0
 ```
 
 ## 复测步骤

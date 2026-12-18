@@ -1,12 +1,12 @@
 # 旧浏览器子资源 MIME 复测文档
 
-- 关联：Issue [#41](https://github.com/hpyperry/mdview/issues/41) / PR [#42](https://github.com/hpyperry/mdview/pull/42) / F-76
+- 关联：Issue [#41](https://github.com/hpyperry/mirador/issues/41) / PR [#42](https://github.com/hpyperry/mirador/pull/42) / F-76
 - 夹具根：`tests/fixtures/legacy-subresource-mime/`（可直接作为 `--root`）
 - 启动：
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/legacy-subresource-mime --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/legacy-subresource-mime --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/legacy.html`
@@ -15,7 +15,7 @@ cargo build --release
 ## 背景
 
 HTML 子资源（脚本、样式、JSON、字体）必须拿到真实 MIME；直接导航到文本文件仍应显示
-源码页。mdview 用 `Sec-Fetch-Dest` 判断请求上下文，没有时退化看 `Accept`。
+源码页。mirador 用 `Sec-Fetch-Dest` 判断请求上下文，没有时退化看 `Accept`。
 
 Chrome 76 之前的版本不发 `Sec-Fetch-*`，classic script 与 `fetch()` 只发
 `Accept: */*`，旧逻辑会把它当成导航，返回 `text/html` 源码页。浏览器的严格 MIME
@@ -62,7 +62,7 @@ Uncaught TypeError: window.OpenCollection is not a constructor
      http://127.0.0.1:8003/docs.js | head -c 120
    ```
 
-   预期：返回 mdview 源码页（HTML，含 `<h1>docs.js</h1>`），不是原始 JS。
+   预期：返回 mirador 源码页（HTML，含 `<h1>docs.js</h1>`），不是原始 JS。
 
 6. 操作：直接访问 `/legacy.html` 的源码页与目录页。
    预期：HTML 仍按 trusted 原文返回；目录里 `docs.js` 仍可点开源码页。

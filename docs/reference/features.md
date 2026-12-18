@@ -1,7 +1,9 @@
 # 功能矩阵
 
-**适用版本**：mdview 3.0.3
-**最后核对**：2026-12-08
+**适用版本**：mirador（2026-12-19 由 mdview 更名；功能基线 v3.3.0）
+**最后核对**：2026-12-19
+**产品定位**：单文件、离线、零外部请求的只读目录/工作区浏览服务器，Markdown
+是一等渲染能力。功能分类先列目录与文件服务，再列 Markdown 渲染。
 **用途**：后续需求、回归测试和 agent 验收都从这里取编号；新增功能追加编号，不重排旧编号。
 
 状态说明：
@@ -21,7 +23,7 @@
 | F-03 | `--host` / `--port` / `--port-tries` | 默认 `127.0.0.1:8000`（只监听本机），局域网访问需显式 `--host 0.0.0.0`；端口占用时按次数回退，日志显示实际端口 | CLI 单测、黑盒端口回退 | ✅ 自动 |
 | F-04 | `--safe` | 只放行 `.md`/`.markdown`、图片与 HTML 源码；文本/其他文件 404 | 黑盒 safe server | ✅ 自动 |
 | F-05 | `--max-preview` | 超限不再强制下载：Markdown 直接显示轻量源码，HTML 正常渲染而源码页轻量，源码/文本输出全文但关闭语法高亮、缩略图、页内搜索与行锚点；图片与音视频不受上限约束仍按原字节内联与预览；`?download=1` 才强制下载；搜索跳过超限文件；`0` 表示不限制（ADR 0044） | 黑盒 max-preview、服务端单测；[复测文档](../../tests/fixtures/large-file-lite/README.md) · [报告](../testing/reports/test-report-2026-12-17-large-file-lite.md) | ✅ 自动 |
-| F-06 | `--no-search` | 关闭带 `__mdview=search` 的搜索页与搜索入口；不带标记的 `/search` 仍是文件路径；岛清单省略 `search` | 黑盒 no-search | ✅ 自动 |
+| F-06 | `--no-search` | 关闭带 `__mirador=search` 的搜索页与搜索入口；不带标记的 `/search` 仍是文件路径；岛清单省略 `search` | 黑盒 no-search | ✅ 自动 |
 | F-07 | `--trust` / `--untrusted` | 本次运行强制信任状态，不写配置 | `trust-tty.sh`、Trust 单测 | ✅ 自动 |
 | F-08 | `--security-level` | 0–3 档 CSP；配置持久化；`script-src` 只用 nonce | CSP 单测、TTY/配置往返 | ✅ 自动 |
 
@@ -44,7 +46,7 @@
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
 | F-17 | comrak 语义 | 标题、段落、列表、引用、代码、表格、删除线、自动链接；语义以 comrak 为准，不再逐字节对齐 VS Code | `render_compat`、`golden`、ADR 0040 | ✅ 自动 |
-| F-18 | VS Code 语义基准 | 核心语义与代码结构与 VS Code 1.142 对齐；accepted deviations 有记录 | `render_compat`、`golden`、ADR 0005/0007 | ✅ 自动 |
+| F-18 | VS Code 语义基准（历史） | 已被 F-17 取代：语义与扩展集以 comrak 为准（ADR 0040），不再逐字节对齐 VS Code；历史基准仅作背景，安全/URL 契约仍保留 | `render_compat`、`golden`、ADR 0040 | deprecated |
 | F-19 | 裸 HTML 透传 | 不转义；由 Trust + CSP 约束 | `render_compat`、CSP/浏览器检查 | ✅ 自动 |
 | F-20 | 相对目标重写 | 切 `?`/`#` → 解码两次 → 相对解析 → 编码一次 | `render_compat` URL 用例 | ✅ 自动 |
 | F-21 | 协议白名单 | 拒绝 `javascript:`/`vbscript:`/`file:`/非法 `data:`/`vscode:`；`data:image/*;…` 放行 | `render_compat` 安全用例 | ✅ 自动 |
@@ -60,7 +62,7 @@
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
 | F-28 | 非 Markdown 文档文本 / `?raw=1` | 服务端输出带行号的源码页；`.mdx` 默认走这里；头部显示检测编码 | 黑盒、浏览器探针 | ✅ 自动 |
-| F-29 | 源码页头 | 返回内容区独立页头岛；H1 文件名、类型/大小/编码/行数/修改时间徽标；操作只保留预览，不再提供下载（轻量源码模式按 F-122 保留复制与下载） | 黑盒、浏览器探针；[复测文档](../../tests/fixtures/page-head/README.md) | ✅ 自动 |
+| F-29 | 源码页头 | 文件名居中在顶栏，面包屑在顶栏与主岛间隙，主岛顶部 sticky 功能区显示类型/大小/编码/行数/修改时间徽标；操作保留搜索、复制与预览，不再提供下载（轻量源码模式按 F-122 保留复制与下载） | 黑盒、浏览器探针；[复测文档](../../tests/fixtures/page-head/README.md) | ✅ 自动 |
 | F-30 | 行锚点与高亮 | `#L<n>` 锚点、gutter、highlight.js 着色；高亮包延迟到达时在 `DOMContentLoaded` 后补色，不因 island 先启动或慢图而跳过 | 黑盒、浏览器探针 | ✅ 自动 |
 | F-31 | 大源码分块 | >256 KB 全文输出，500 行/块；`content-visibility: auto` 仅在支持 `contain-intrinsic-*` 的引擎启用，不支持 intrinsic-size 的旧内核/厂商内核回退全量渲染 | 黑盒、性能脚本、浏览器探针；[复测文档](../../tests/fixtures/legacy-baseline-fallbacks/README.md) | ✅ 自动 |
 | F-32 | 无 JS 源码 | 无 JS 仍能读全文与行号 | 浏览器无 JS 基线 | ✅ 自动 |
@@ -74,7 +76,7 @@
 | F-109 | Markdown 源码高亮与长行边界 | Markdown 源码按行调用 highlight.js，强调不会跨行配对；`**加粗**` 按行识别；源码内容区在缩略图左侧结束（留 8px），超长行在源码区内部横向滚动，不画到缩略图下面 | 浏览器探针；[复测文档](../../tests/fixtures/source-page-style/README.md) | ✅ 自动 |
 | F-110 | 单列正文宽度与宽表格 | <1280px 单列时正文铺满主岛，左右留白对称；宽表格在正文列内横向滚动，窄屏不被主岛裁切；≥1280px 仍居中并限制最大 1200px 阅读行 | 浏览器探针；[复测文档](../../tests/fixtures/doc-width-table/README.md) | ✅ 自动 |
 | F-111 | 主岛自定义滚动条 | JS 挂载时隐藏原生滚动条，在 `.content-card` 右边缘绘制 10px 轨道；文档页从 sticky 页头下方开始，目录/搜索页从主岛顶部内侧 8px 开始（避开圆角）；默认隐藏，悬停/滚动时显示，支持拖动与滚轮；源码页由 minimap 岛管理同款轨道；no-JS 回退原生滚动条；≤900px 不显示 | 浏览器探针；[复测文档](../../tests/fixtures/card-scrollbar/README.md) · [视觉验收](../testing/reports/browser-report-2026-12-08-card-scrollbar.md) | ✅ 自动 |
-| F-35 | 源码页操作 | 预览收在顶栏点状菜单；回到顶部、面包屑；不提供下载按钮（轻量源码模式除外） | 浏览器探针、视觉 | ✅ 自动 |
+| F-35 | 源码页操作 | 主岛功能区提供搜索、复制；Markdown/HTML 源码页有“预览”；回到顶部与缝隙面包屑；不提供独立下载按钮（轻量源码模式保留复制与下载） | 浏览器探针、视觉 | ✅ 自动 |
 
 ## E. 搜索
 
@@ -95,8 +97,8 @@
 
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
-| F-45 | 统一页头（PageHead） | Markdown/源码/目录/搜索统一使用内容区 `PageHead`：面包屑 + 标题 + 元信息徽标 + 操作；桌面端为 sticky 页头岛；长面包屑在页头内换行，不覆盖标题；内容岛铺满并与顶栏对齐，阅读行最大 1200px | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/page-head/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-07-clean-topbar.md) | ✅ 自动 |
-| F-46 | 全站导航预取 | 页面空闲时请求 `/_nav?__mdview=nav`；初始只取根 + 三层目录，带 `active` 脊柱；打开时通常无全局“加载中…” | 浏览器探针 | ✅ 自动 |
+| F-45 | 统一页头结构（PageHead） | 服务端 `PageHead` 统一生成四类页面的元信息与操作结构；搜索页使用内容区页头，文档/源码/目录页文件名居中在顶栏、面包屑在顶栏与主岛间隙、元信息与操作固定在主岛顶部 sticky 功能区；长面包屑在缝隙内换行不覆盖标题；内容岛铺满并与顶栏对齐，阅读行最大 1200px | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/page-head/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-07-clean-topbar.md) | ✅ 自动 |
+| F-46 | 全站导航预取 | 页面空闲时请求 `/_nav?__mirador=nav`；初始只取根 + 三层目录，带 `active` 脊柱；打开时通常无全局“加载中…” | 浏览器探针 | ✅ 自动 |
 | F-47 | 导航树行为 | 目录只展开/收起，文件才导航；第 3 层目录按需加载一层，桌面悬停预热；当前文件高亮 | 浏览器探针、视觉 | ✅ 自动 |
 | F-48 | 导航浮层/抽屉 | 桌面浮岛不挤压正文；≤900px 抽屉 + 遮罩 | 浏览器探针、视觉 | ✅ 自动 |
 | F-49 | 导航记忆 | 展开状态 localStorage；当前路径祖先自动展开；深层记忆在打开时按祖先链补加载 | 浏览器探针 | ✅ 自动 |
@@ -107,7 +109,7 @@
 | F-54 | 明暗三态 | 跟随系统/浅色/深色；在 Material 3「外观」浮层里三选一（风格固定为 Material 3）；持久化；状态提示；写入失败仍能切换；无 JS 隐藏按钮 | 浏览器探针、视觉 | ✅ 自动 |
 | F-55 | 回到顶部 | 目录/文档/源码页有回顶按钮；常驻目录岛内回顶，细轨模式右移 46px；即时滚动，不依赖 smooth | 浏览器探针 | ✅ 自动 |
 | F-56 | 响应式布局 | 1440/1200/901–1359/≤900/390 无横向溢出；390 目录长文件名最多两行截断并保留完整 `title` | 浏览器探针、视觉 | ✅ 自动 |
-| F-103 | 外观预设（Xcode / 经典） | 已被 F-121 取代：单一 Material 3 风格，删除 `data-style` / `mdview-style` 与经典预设；仅保留系统 / 浅色 / 深色三态明暗。历史验收见旧报告 | [复测文档](../../tests/fixtures/appearance-presets/README.md) · [历史视觉验收](../testing/reports/browser-report-2026-12-07-appearance-presets.md) | deprecated |
+| F-103 | 外观预设（Xcode / 经典） | 已被 F-121 取代：单一 Material 3 风格，删除 `data-style` / `mirador-style` 与经典预设；仅保留系统 / 浅色 / 深色三态明暗。旧夹具与旧报告已随本次文档整理删除，决策见 ADR 0039/0042 | — | deprecated |
 | F-105 | 媒体预览岛 | 目录里的图片/视频/音频行带 `data-media`，点击弹出模态预览岛：默认是居中、圆角、半透明面板（不铺满视口，`--media-bg` 浅色约 18% / 深色约 30% 不透明度 + 10px 背景模糊，工具条透明、舞台透明，顶部 110px 渐变从工具条淡入主体），背景页面可透出；配色跟随浅色/深色主题；入场 220ms 上浮缩放（10px + `.985` 缩放，`cubic-bezier(.2,.8,.3,1)`），内容层 180ms 淡入（位移在 dialog、透明度在内容层，避免 backdrop-filter 被父级 opacity 中断），遮罩 180ms 淡入；关闭 140ms dialog 缩小并与 `::backdrop` 同步淡出（200ms 超时兜底）；`prefers-reduced-motion` 下关闭动画；工具条鼠标点击不抢焦点，图片模式空格不会重复触发刚点过的按钮，关闭后不留焦点；网页全屏与系统全屏瞬时切换；图片支持缩放、适应窗口、1:1、旋转、拖动、快捷键与双击切换；视频/音频用原生控件，打开预览默认暂停不自动播放，空格切换播放/暂停（媒体元素自身聚焦时交给原生处理，避免与全局处理器双切换；dialog/媒体不显示蓝色 focus 描边）；视频与音频卡片相对舞台绝对居中、宽度/高度按舞台百分比限制不溢出；520px 以下工具条换成文件名与操作两行并可换行；工具条提供「网页全屏」（铺满视口）与「全屏」（Fullscreen API）两种模式，视频/音频只留这两个与关闭；Esc/键盘取消关闭把焦点还给触发行，鼠标点关闭按钮/遮罩关闭则不留下焦点框；Ctrl/Cmd/中键与下载链接仍走原字节；无 JS 时链接照常打开原文件；媒体 URL 始终返回原字节；图片/音视频不受 `--max-preview` 限制，超限仍可进预览岛与直接内联，`?download=1` 强制下载 | 服务端单测、浏览器探针；[复测文档](../../tests/fixtures/media-preview/README.md) | ✅ 自动 |
 | F-57 | 打印样式 | 打印时隐藏顶栏/页头/导航/TOC/浮层/操作按钮；强制浅色、A4 页边距、代码块/表格/图片不跨页 | 浏览器探针打印媒体断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
 
@@ -126,9 +128,9 @@
 
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
-| F-64 | Web 构建 | `build.rs` 调 esbuild；`MDVIEW_WEB_PREBUILT` 支持 musl 交叉构建 | CI 配置、构建日志 | ◐ 部分 |
+| F-64 | Web 构建 | `build.rs` 调 esbuild；`MIRADOR_WEB_PREBUILT` 支持 musl 交叉构建 | CI 配置、构建日志 | ◐ 部分 |
 | F-65 | CI 矩阵 | macOS/Linux/Windows 测试；4 目标构建；npm typecheck | GitHub Actions | ◐ 部分 |
-| F-66 | Release 工作流 | tag `v*` 构建四平台包、SHA256SUMS、GitHub Release；v3.0.0 已实跑 | GitHub Actions Release run、[v3.0.0 Release](https://github.com/hpyperry/mdview/releases/tag/v3.0.0) | ✅ 自动 |
+| F-66 | Release 工作流 | tag `v*` 构建四平台包、SHA256SUMS、GitHub Release；v3.0.0 已实跑 | GitHub Actions Release run、[v3.0.0 Release](https://github.com/hpyperry/mirador/releases/tag/v3.0.0) | ✅ 自动 |
 | F-67 | Artifact 冒烟 | 发布二进制目录/渲染/资产/下载/CSP | `smoke-artifact.sh` | ✅ 自动 |
 | F-68 | 文档链接/状态检查 | 内部链接可解析；测试计数/分支状态一致 | `tests/check-doc-links.mjs` | ✅ 自动 |
 | F-69 | 性能预算 | 100KB/1MB/10MB/1MB Rust 源码页在预算内 | `perf-source.mjs` | ✅ 自动 |
@@ -150,7 +152,7 @@
 |---|---|---|---|---|
 | F-75 | HTML 文件 Trust 门控 | trusted 根：原文顶层 `text/html`，无外壳/沙箱，脚本/localStorage/同源 fetch/下载正常；untrusted 根：302 到 HTML 第二 origin；`?raw=1` 主 origin 源码；`--safe` 只给源码 | 服务端单测、黑盒、浏览器探针；[复测文档](../../tests/fixtures/html-second-origin/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-06-html-second-origin.md) | ✅ 自动 |
 | F-76 | HTML 子资源 MIME | 相对 CSS/JS/JSON 按 `Sec-Fetch-Dest`/`Accept` 返回真实 MIME；无 `Sec-Fetch-*` 的旧客户端用 `Accept: */*` + 子资源扩展名兜底；非 HTML 文本 charset 用检测值，HTML 保持无 charset；直接导航仍是源码页；第二 origin 按扩展名返回真实 MIME | 服务端单测、黑盒、浏览器探针；[复测文档](../../tests/fixtures/legacy-subresource-mime/README.md) | ✅ 自动 |
-| F-77 | HTML 第二 origin 隔离 | 仅 untrusted 根且非 `--safe`；不同端口是不同 origin；module/sessionStorage/Service Worker/同源 fetch 正常；不暴露 mdview 导航/搜索/资产；目录 404；SVG 仍 sandbox | 浏览器探针、黑盒；[复测文档](../../tests/fixtures/html-second-origin/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-06-html-second-origin.md) | ✅ 自动 |
+| F-77 | HTML 第二 origin 隔离 | 仅 untrusted 根且非 `--safe`；不同端口是不同 origin；module/sessionStorage/Service Worker/同源 fetch 正常；不暴露 mirador 导航/搜索/资产；目录 404；SVG 仍 sandbox | 浏览器探针、黑盒；[复测文档](../../tests/fixtures/html-second-origin/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-06-html-second-origin.md) | ✅ 自动 |
 | F-78 | SVG 直开 sandbox | `CSP: sandbox`；`<script>` 不执行；`<img>` 内嵌不受影响 | 服务端单测、黑盒、浏览器探针 | ✅ 自动 |
 | F-79 | HTML 搜索/目录入口 | 搜索正文行到 `?raw=1#L<n>`；目录行有源码入口 | 服务端单测、黑盒 | ✅ 自动 |
 | F-80 | 触屏下载可见性 | `@media (hover: none)` 下目录行动作常显 | CSS/视觉 | ◐ 部分 |
@@ -166,7 +168,7 @@
 
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
-| F-87 | 内部 URL 查询消歧 | `/search?__mdview=search`、`/_nav?__mdview=nav`、`/_assets/<name>?__mdview=asset` 才是内部请求；无标记同路径是普通文件路径，同名文件/目录优先，缺失 404；旧无标记 URL 失效 | 服务端单测、黑盒碰撞用例 | ✅ 自动 |
+| F-87 | 内部 URL 查询消歧 | `/search?__mirador=search`、`/_nav?__mirador=nav`、`/_assets/<name>?__mirador=asset` 才是内部请求；无标记同路径是普通文件路径，同名文件/目录优先，缺失 404；旧无标记 URL 失效 | 服务端单测、黑盒碰撞用例 | ✅ 自动 |
 | F-88 | Markdown 扩展名口径 | `.md`/`.markdown` 渲染并进 Doc 搜索；`.mdx` 源码/MDX；导航、语言标签与搜索分组一致 | 服务端单测、黑盒 | ✅ 自动 |
 
 ## L. 文件编码
@@ -199,24 +201,24 @@
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
 | F-94 | 引用块留白 | 底色引用块上下内边距对称（8px）；块内首/末子元素的外边距收口，列表末项也不残留空带；块后间距 16px、多段引用段间距 16px；嵌套引用同样对称 | 浏览器探针；[复测文档](../../tests/fixtures/blockquote-spacing/README.md) | ✅ 自动 |
-| F-100 | 干净顶栏与页头岛 | 顶栏最左是 Material Symbols home 首页按钮与导航、右侧搜索/主题；home 图标链接 `/`；不提供自定义品牌标与 favicon（`link rel="icon"` 为 `data:,` 占位，避免 404）；页面身份与操作回到内容区 sticky 页头岛；长面包屑在页头内换行；顶栏/主岛/TOC 间距 24px；源码/目录/搜索页头结构一致；顶栏按钮提示浮层贴按钮右侧，窄屏不伸出视口、不撑宽页面 | 服务端单测、浏览器探针；[视觉验收](../testing/reports/browser-report-2026-11-11-logo-favicon.md) · [窄屏提示复测](../../tests/fixtures/mobile-topbar-tooltip/README.md) · [本轮报告](../testing/reports/browser-report-2026-12-08-audit-mobile-and-doc-width.md) | ✅ 自动 |
+| F-100 | 干净顶栏与页面身份布局 | 顶栏最左是 Material Symbols home 首页按钮与导航、右侧搜索/外观；home 图标链接 `/`；不提供自定义品牌标与 favicon（`link rel="icon"` 为 `data:,` 占位，避免 404）；文档/源码文件名居中在顶栏，面包屑在顶栏与主岛之间缝隙，元信息与操作在主岛顶部 sticky 功能区；搜索页使用内容区 `PageHead`；长面包屑在缝隙内换行；顶栏/主岛/TOC 间距 24px；顶栏按钮提示浮层贴按钮右侧，窄屏不伸出视口、不撑宽页面 | 服务端单测、浏览器探针；[视觉验收](../testing/reports/browser-report-2026-11-11-logo-favicon.md) · [窄屏提示复测](../../tests/fixtures/mobile-topbar-tooltip/README.md) · [本轮报告](../testing/reports/browser-report-2026-12-08-audit-mobile-and-doc-width.md) | ✅ 自动 |
 | F-98 | 固定主岛与岛内滚动 | ≥901px 桌面端顶栏、主岛与 TOC 岛固定；`.content-card` 是唯一滚动容器，body 不滚动；纵向关闭弹性回弹（`overscroll-behavior-y: none`），横向保持 `auto` 以放行浏览器后退/前进手势；正文、目录、源码与搜索结果在岛内滚动；≤900px 保留普通文档滚动；回顶、TOC 跳转与 scroll-spy、大源码懒加载都感知滚动容器 | 浏览器探针；[复测文档](../../tests/fixtures/overscroll/README.md) · [视觉验收](../testing/reports/browser-report-2026-11-11-overscroll.md) | ✅ 自动 |
 | F-95 | 导出图片 / PDF | 文档页导出 PNG 长图（白底、2x、超长自动降级并提示）；PDF 走浏览器打印，打印样式隐藏顶栏、岛页头、面包屑、TOC、代码条与卡片外框，只留正文；导出前等待图片 load/error（3 秒上限），失败兜底绝对 URL；导出图片时底部显示进度条（阶段 + 百分比），完成后收起；下载/导出完成后图标变绿色对勾并禁用约 500ms，随后恢复；导出过程与成功都不显示状态文案；无 JS 隐藏按钮 | 浏览器探针、Rust 服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md) | ✅ 自动 |
-| F-104 | 单文件 HTML 导出 | 导出正文、样式、已高亮代码与图片（原字节 data URI，同源必嵌、外链 CORS 尽力、失败/超限兜底绝对 URL）为单个自包含 `.html`；不依赖服务器与网络；主题跟随当前 Material 3 明暗；内嵌 Roboto 正体/斜体与 Roboto Mono 拉丁子集（data URI），不嵌入界面图标字体；只含正文，不含文件名、路径、TOC、文件信息与操作按钮；导出 CSS 按正文 DOM 匹配裁剪，只保留命中选择器、当前主题色板与命中的 `@media` 规则，剥掉外壳/目录/搜索/源码等未用规则；导出保留原始 HTML 可执行内容（`script`/事件属性/iframe/form/协议按原行为，见 F-113），但 mdview 预览页仍受 Trust/CSP 保护；文件内相对链接改写为绝对 URL；覆盖整站 `height:100%; overflow:hidden`，打开后可直接滚动 | 浏览器探针、服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md)、[CSS 裁剪复测](../../tests/fixtures/export-html-css-prune/README.md)、[图片内嵌复测](../../tests/fixtures/export-html-image-inline/README.md)、[原始行为/复制复测](../../tests/fixtures/export-html-raw-behavior/README.md)、[链接内嵌复测](../../tests/fixtures/export-html-linked-docs/README.md) · [报告](../testing/reports/browser-report-2026-12-15-export-html-css-prune.md)、[图片报告](../testing/reports/browser-report-2026-12-15-export-html-image-inline.md)、[复制报告](../testing/reports/browser-report-2026-12-15-export-html-raw-copy.md)、[链接报告](../testing/reports/browser-report-2026-12-15-export-html-linked-docs.md) | ✅ 自动 |
+| F-104 | 单文件 HTML 导出 | 导出正文、样式、已高亮代码与图片（原字节 data URI，同源必嵌、外链 CORS 尽力、失败/超限兜底绝对 URL）为单个自包含 `.html`；不依赖服务器与网络；主题跟随当前 Material 3 明暗；内嵌 Roboto 正体/斜体与 Roboto Mono 拉丁子集（data URI），不嵌入界面图标字体；只含正文，不含文件名、路径、TOC、文件信息与操作按钮；导出 CSS 按正文 DOM 匹配裁剪，只保留命中选择器、当前主题色板与命中的 `@media` 规则，剥掉外壳/目录/搜索/源码等未用规则；导出保留原始 HTML 可执行内容（`script`/事件属性/iframe/form/协议按原行为，见 F-113），但 mirador 预览页仍受 Trust/CSP 保护；文件内相对链接改写为绝对 URL；覆盖整站 `height:100%; overflow:hidden`，打开后可直接滚动 | 浏览器探针、服务端断言；[复测文档](../../tests/fixtures/export-artifact/README.md)、[CSS 裁剪复测](../../tests/fixtures/export-html-css-prune/README.md)、[图片内嵌复测](../../tests/fixtures/export-html-image-inline/README.md)、[原始行为/复制复测](../../tests/fixtures/export-html-raw-behavior/README.md)、[链接内嵌复测](../../tests/fixtures/export-html-linked-docs/README.md) · [报告](../testing/reports/browser-report-2026-12-15-export-html-css-prune.md)、[图片报告](../testing/reports/browser-report-2026-12-15-export-html-image-inline.md)、[复制报告](../testing/reports/browser-report-2026-12-15-export-html-raw-copy.md)、[链接报告](../testing/reports/browser-report-2026-12-15-export-html-linked-docs.md) | ✅ 自动 |
 | F-112 | 导出 HTML 图片离线内嵌 | 同源图片（Markdown 图片、裸 HTML `<img>`、`srcset`、`picture/source`）fetch 原始字节按原 MIME 生成 data URI，保留 PNG/JPEG/GIF 动画/SVG 矢量/WebP 字节与尺寸；外链尽力 fetch、失败/404/超时/超预算保留绝对 URL；data URI 原样保留；内嵌总量受 `--export-max-bytes`（默认 `50M`，0 不限制）约束，导出按钮通过 `data-export-max-bytes`/`data-export-max-pages` 传递单 HTML 导出限制；PNG/PDF 导出不走此预算与路径 | 浏览器探针、Rust 单测、黑盒 HTTP；[复测文档](../../tests/fixtures/export-html-image-inline/README.md) · [报告](../testing/reports/browser-report-2026-12-15-export-html-image-inline.md) | ✅ 自动 |
-| F-113 | 导出 HTML 原始行为与代码复制 | 导出阶段不再剥离 Markdown 裸 HTML 的 `script`/事件属性/iframe/form/链接协议，导出后脱离 mdview Trust/CSP 按原始 HTML 行为执行（mdview 预览页保护不变）；导出器追加唯一白名单内联脚本，为 Markdown 代码块重建 `.code-bar`/`.copy-btn` 并复制 `<code>` 原文（clipboard + textarea/execCommand 回退，已复制/复制失败 1.2 秒恢复）；无 JS 时根正文可读且复制按钮隐藏；打印隐藏代码栏与复制按钮；独立 HTML 页不注入复制 UI（F-114 沿用） | 浏览器探针（file:// 脚本执行/复制/回退/无 JS/打印）、服务端断言；[复测文档](../../tests/fixtures/export-html-raw-behavior/README.md) · [报告](../testing/reports/browser-report-2026-12-15-export-html-raw-copy.md) | ✅ 自动 |
+| F-113 | 导出 HTML 原始行为与代码复制 | 导出阶段不再剥离 Markdown 裸 HTML 的 `script`/事件属性/iframe/form/链接协议，导出后脱离 mirador Trust/CSP 按原始 HTML 行为执行（mirador 预览页保护不变）；导出器追加唯一白名单内联脚本，为 Markdown 代码块重建 `.code-bar`/`.copy-btn` 并复制 `<code>` 原文（clipboard + textarea/execCommand 回退，已复制/复制失败 1.2 秒恢复）；无 JS 时根正文可读且复制按钮隐藏；打印隐藏代码栏与复制按钮；独立 HTML 页不注入复制 UI（F-114 沿用） | 浏览器探针（file:// 脚本执行/复制/回退/无 JS/打印）、服务端断言；[复测文档](../../tests/fixtures/export-html-raw-behavior/README.md) · [报告](../testing/reports/browser-report-2026-12-15-export-html-raw-copy.md) | ✅ 自动 |
 | F-117 | HTTPS 同端口明文 HTTP 308 重定向 | 开启 TLS 后主端口与 HTML 第二 origin 在同一端口嗅探首字节：`0x16` TLS 握手走 HTTPS；明文 HTTP 请求在监听层返回 `308 Permanent Redirect`，`Location: https://<原 Host/端口><原路径与查询>`，保留方法/路径/查询，不进入 axum 业务路由；Host 缺失回退本地地址与端口，非法 Host/畸形请求关闭；未开启 TLS 行为不变；不新增端口参数 | Rust 单测、手工 curl 验证；[复测文档](../../tests/fixtures/https-tls/README.md) · [报告](../testing/reports/test-report-2026-12-15-https-tls.md) | ✅ 自动 |
 | F-116 | HTTPS / TLS 服务 | `--tls-cert <cert.pem>` 与 `--tls-key <key.pem>` 分别指定 PEM 证书链和私钥（未加密 PEM）；两者必须同时提供，只给一个报错拒绝启动；启用后主端口只监听 HTTPS，未信任根 HTML 第二 origin 使用同证书 HTTPS 监听且 302 Location 为 `https://`；不传参数保持纯 HTTP；证书/私钥解析失败或证书与私钥不匹配拒绝启动；使用纯 Rust rustls（ring provider） | 单元测试、黑盒 HTTPS/第二 origin 断言；[复测文档](../../tests/fixtures/https-tls/README.md) · [报告](../testing/reports/test-report-2026-12-15-https-tls.md) | ✅ 自动 |
-| F-115 | 完整离线包导出 | 文档页「导出 HTML」菜单的「离线包」选项由服务端生成当前文档可达集合的 zip（仍为原始资源文件，不转 data URI）：Markdown 生成离线 HTML（共享 `_mdview/offline.css` 与 `highlight.min.js`，重建复制按钮并高亮），HTML 按原字节复制并改写相对/根相对链接与 CSS `url()`/`@import`，静态资源按原路径字节复制；未信任根只打包当前文档及直接静态资源（一次性 open 令牌）、`--safe` 拒绝；`prepare=1` 返回 token/name/size/files，>1 GiB 前端确认，token 一次性流式下载并清理临时 zip；不设硬上限 | Rust 单测、浏览器探针；[复测文档](../../tests/fixtures/export-offline-package/README.md) · [报告](../testing/reports/browser-report-2026-12-15-export-offline-package.md)、[菜单/中文修复](../testing/reports/browser-report-2026-12-16-export-html-menu.md) | ✅ 自动 |
+| F-115 | 完整离线包导出 | 文档页「导出 HTML」菜单的「离线包」选项由服务端生成当前文档可达集合的 zip（仍为原始资源文件，不转 data URI）：Markdown 生成离线 HTML（共享 `_mirador/offline.css` 与 `highlight.min.js`，重建复制按钮并高亮），HTML 按原字节复制并改写相对/根相对链接与 CSS `url()`/`@import`，静态资源按原路径字节复制；未信任根只打包当前文档及直接静态资源（一次性 open 令牌）、`--safe` 拒绝；`prepare=1` 返回 token/name/size/files，>1 GiB 前端确认，token 一次性流式下载并清理临时 zip；不设硬上限 | Rust 单测、浏览器探针；[复测文档](../../tests/fixtures/export-offline-package/README.md) · [报告](../testing/reports/browser-report-2026-12-15-export-offline-package.md)、[菜单/中文修复](../testing/reports/browser-report-2026-12-16-export-html-menu.md) | ✅ 自动 |
 | F-119 | 导出 HTML 选择菜单与离线包多字节修复 | 文档页不再单独显示「导出离线包」；点击「导出 HTML」弹出选项菜单（单文件 HTML / 离线包），支持 Esc/点击外部关闭、焦点归还、方向键切换与视口内定位；两个选项分别沿用既有单文件 HTML 与离线包流程；安全模式下离线包选项禁用并说明当前模式下不可用；离线包链接提取按字符边界扫描，中文链接/代码示例不再触发 UTF-8 切片 panic，离线包可包含并改写中文目标页 | Rust 单测、服务端断言、浏览器探针；[复测文档](../../tests/fixtures/export-html-menu/README.md) · [报告](../testing/reports/browser-report-2026-12-16-export-html-menu.md) | ✅ 自动 |
 | F-120 | 目录文件类型图标 | 目录列表按后缀/文件名显示 40 个内联单色 Material Design Icons（Pictogrammers，`@mdi/js` 7.4.47，Apache-2.0）SVG：覆盖 Rust/Python/TypeScript/Go/Java/C++ 等编程语言与配置、Docker/Makefile、归档、办公、图片/SVG/音视频/字体/数据库/文本，扩展名大小写不敏感；`fill="currentColor"` 继承统一前景色并放在 40px 中性 `surface-container-highest` 圆角底块内，不按文件类别区分底色；未知/无后缀回落 Material Symbols `draft`，文件夹使用 Material Symbols `folder` 且共用同一底块；独立 `file-type-icon` class 不受 `.icon` fill/stroke 影响，22px 居中；保留 HTML 源码入口、媒体 `data-media-*`、下载/更多菜单与 `data-file`；无外部图标请求，许可记录在 `THIRD-PARTY-NOTICES.md` 与 `assets/file-icons/LICENSE-material-design-icons.txt` | Rust 单测、黑盒目录断言、浏览器探针、视觉；[复测文档](../../tests/fixtures/material-design/README.md) · [本轮报告](../testing/reports/browser-report-2026-12-18-material-unified-production.md) | ✅ 自动 |
-| F-114 | 单文件 HTML 链接文档递归内嵌与文件内导航 | 仍为单个自包含 `.html`；已信任根递归内嵌同源 `.md`/`.markdown`/`.html`/`.htm`（最多 `--export-max-pages` 篇、最大 `--export-max-depth` 层、内嵌总量 `--export-max-bytes`，默认 200/16/50 MB，0 不限制），按规范化路径去重并忽略 fragment，循环指向已内嵌页；未信任根 `data-export-follow-links="0"` 只导出当前页，`?__mdview=export` 仅可信非 safe 根返回渲染页；Markdown 复用服务端 comrak 渲染、worker 高亮与复制按钮，HTML 完整文档保留 head/body 脚本并按原行为在当前 Document 切换；静态子资源离线内嵌（CSS/`@import`/`url()`、经典/内联脚本、图片/srcset/picture），音视频保留绝对 URL；外链/缺失/超限降级绝对 URL 并提示“内容较大，建议改用导出离线包”；不透明 `#pN`/`#pN-anchor` hash 导航、后退与深链；无 JS 根正文可读 | 浏览器探针、Rust 单测、黑盒 HTTP；[复测文档](../../tests/fixtures/export-html-linked-docs/README.md) · [报告](../testing/reports/browser-report-2026-12-15-export-html-linked-docs.md) | ✅ 自动 |
+| F-114 | 单文件 HTML 链接文档递归内嵌与文件内导航 | 仍为单个自包含 `.html`；已信任根递归内嵌同源 `.md`/`.markdown`/`.html`/`.htm`（最多 `--export-max-pages` 篇、最大 `--export-max-depth` 层、内嵌总量 `--export-max-bytes`，默认 200/16/50 MB，0 不限制），按规范化路径去重并忽略 fragment，循环指向已内嵌页；未信任根 `data-export-follow-links="0"` 只导出当前页，`?__mirador=export` 仅可信非 safe 根返回渲染页；Markdown 复用服务端 comrak 渲染、worker 高亮与复制按钮，HTML 完整文档保留 head/body 脚本并按原行为在当前 Document 切换；静态子资源离线内嵌（CSS/`@import`/`url()`、经典/内联脚本、图片/srcset/picture），音视频保留绝对 URL；外链/缺失/超限降级绝对 URL 并提示“内容较大，建议改用导出离线包”；不透明 `#pN`/`#pN-anchor` hash 导航、后退与深链；无 JS 根正文可读 | 浏览器探针、Rust 单测、黑盒 HTTP；[复测文档](../../tests/fixtures/export-html-linked-docs/README.md) · [报告](../testing/reports/browser-report-2026-12-15-export-html-linked-docs.md) | ✅ 自动 |
 
 ## Q. 视觉系统
 
 | ID | 功能 | 验收要点 | 测试映射 | 状态 |
 |---|---|---|---|---|
-| F-121 | Material 3 视觉系统与统一设计原型 | 全站统一 Material 3 与低饱和雾蓝灰单一种子色 `#5E6E82`：浅色 primary `#4F5F73`/primary-container `#DDE5F0`/background `#F8F9FB`/surface-container-lowest `#FFFFFF`，深色 primary `#B9C8DD`/primary-container `#37475A`/background `#121417`/surface-container-lowest `#0D0F12`，中性色为蓝灰冷灰，链接用深一档 primary 并保留下划线，系统深色与手动深色逐项一致；错误保留语义红；不使用自定义品牌标与 favicon，首页入口使用 home 图标（ADR 0043）；手写 CSS + M3 token，跟随 Chromium 111 基线并保留现有外壳/TOC/滚动/操作顺序；顶栏与主岛 28px 圆角、40px 圆形图标按钮、tonal meta chips、按后缀/文件名区分的 40 个内嵌单色 Material Design Icons 文件类型图标 + 统一中性 `surface-container-highest` 圆角底块（`currentColor`，不按类型区分底色；未知回退 Material Symbols，文件夹用 folder 且共用底块）；统一按钮/菜单/搜索条/弹层/状态层与 ripple，正文标题 500 字重、表格横向分隔线与圆角容器；单一 Material 风格与系统/浅色/深色三态；全站内嵌 Roboto（正体/斜体）与 Roboto Mono（中文系统回退），单文件 HTML 导出与离线包也内嵌两套字体（data URI）；全量 3,949 个 Material Symbols Rounded 可变字体离线内嵌，产品内不新增图标路由；支持 prefers-reduced-motion。可交互原型画廊与图标目录在 `docs/prototypes/material-unified/` 与 `docs/prototypes/material/` | 单元/渲染/黑盒/浏览器探针、CSS 基线、导出字体断言、视觉截图；[复测文档](../../tests/fixtures/material-design/README.md) · [生产测试报告](../testing/reports/browser-report-2026-12-18-material-unified-production.md) · [原型报告](../testing/reports/browser-report-2026-12-18-material-unified.md) | ✅ 自动 |
+| F-121 | Material 3 视觉系统与统一设计原型 | 全站统一 Material 3 与低饱和雾蓝灰单一种子色 `#5E6E82`：浅色 primary `#4F5F73`/primary-container `#DDE5F0`/background `#F8F9FB`/surface-container-lowest `#FFFFFF`，深色 primary `#B9C8DD`/primary-container `#37475A`/background `#121417`/surface-container-lowest `#0D0F12`，中性色为蓝灰冷灰，链接用深一档 primary 并保留下划线，系统深色与手动深色逐项一致；错误保留语义红；不使用自定义品牌标与 favicon，首页入口使用 home 图标（ADR 0043）；手写 CSS + M3 token，跟随 Chromium 111 基线并保留现有外壳/TOC/滚动/操作顺序；顶栏与主岛 28px 圆角、40px 圆形图标按钮、tonal meta chips、按后缀/文件名区分的 40 个内嵌单色 Material Design Icons 文件类型图标 + 统一中性 `surface-container-highest` 圆角底块（`currentColor`，不按类型区分底色；未知回退 Material Symbols，文件夹用 folder 且共用底块）；统一按钮/菜单/搜索条/弹层/状态层与 ripple，正文标题 500 字重、表格横向分隔线与圆角容器；单一 Material 风格与系统/浅色/深色三态；全站内嵌 Roboto（正体/斜体）与 Roboto Mono（中文系统回退），单文件 HTML 导出与离线包也内嵌两套字体（data URI）；全量 3,949 个 Material Symbols Rounded 可变字体离线内嵌，产品内不新增图标路由；支持 prefers-reduced-motion。设计评审原型已删除，现行视觉以生产实现与 ADR 0045 为准 | 单元/渲染/黑盒/浏览器探针、CSS 基线、导出字体断言、视觉截图；[复测文档](../../tests/fixtures/material-design/README.md) · [生产测试报告](../testing/reports/browser-report-2026-12-18-material-unified-production.md) | ✅ 自动 |
 
 | F-122 | 超大文件轻量源码 | 超过 `--max-preview`（默认 20 MiB，0 不限）的 Markdown 点击直接输出源码页不渲染 Markdown；HTML 直接访问仍正常渲染（可信原文/未信任第二 origin），`?raw=1`/回退源码页轻量；图片/音视频保持原字节内联与媒体预览；所有源码/文本超限进入轻量模式：输出完整文本、保留 500 行分块与 `content-visibility`、复制和下载，关闭语法高亮（不加载 highlight.js/css、无语言 class、无 source 岛）、minimap（改用 scrollbar 岛）、页内查找与 `#L` 行锚点；页面含 `data-source-lite="1"` 与轻量模式提示；仅显式 `?download=1` 强制附件；压缩包条目同规则；搜索仍跳过超限正文 | 服务端单测、黑盒 HTTP；[复测文档](../../tests/fixtures/large-file-lite/README.md) · [报告](../testing/reports/test-report-2026-12-17-large-file-lite.md) | ✅ 自动 |
 

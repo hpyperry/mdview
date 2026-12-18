@@ -1,6 +1,6 @@
 # 导出 HTML 裁剪未使用 CSS 测试报告（2026-12-15）
 
-- 关联：Issue [#106](https://github.com/hpyperry/mdview/issues/106) / F-104
+- 关联：Issue [#106](https://github.com/hpyperry/mirador/issues/106) / F-104
 - 夹具：[`tests/fixtures/export-html-css-prune/README.md`](../../../tests/fixtures/export-html-css-prune/README.md)（复用 `tests/fixtures/export-artifact/` 根，入口 `/doc.md`）
 - 类型：browser（含浏览器探针与导出前后计算样式检查）
 

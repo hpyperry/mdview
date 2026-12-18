@@ -1,13 +1,13 @@
 # 单文件 HTML 链接文档递归内嵌复测文档
 
-- 关联：Issue [#110](https://github.com/hpyperry/mdview/issues/110) / F-114 / F-104
+- 关联：Issue [#110](https://github.com/hpyperry/mirador/issues/110) / F-114 / F-104
 - 关联测试报告：[`docs/testing/reports/browser-report-2026-12-15-export-html-linked-docs.md`](../../../docs/testing/reports/browser-report-2026-12-15-export-html-linked-docs.md)
 - 夹具根：`tests/fixtures/export-html-linked-docs/`（可直接作为 `--root`）
 - 启动（已信任根）：
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/export-html-linked-docs --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/export-html-linked-docs --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/doc.md`

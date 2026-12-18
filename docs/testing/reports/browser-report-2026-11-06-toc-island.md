@@ -1,6 +1,6 @@
 # 右侧 TOC 目录岛浏览器验收报告（2026-11-06）
 
-关联：[Issue #63](https://github.com/hpyperry/mdview/issues/63) ·
+关联：[Issue #63](https://github.com/hpyperry/mirador/issues/63) ·
 PR #64（待建） · [ADR 0026](../../architecture/adr/0026-toc-island-layout.md)。
 功能：F-50 / F-51 / F-52；附 F-95 工具栏完成反馈。
 
@@ -34,7 +34,7 @@ PR #64（待建） · [ADR 0026](../../architecture/adr/0026-toc-island-layout.m
 | 浏览器探针 | `node tests/browser-probe.mjs` | **PASS=299 FAIL=0** |
 | TTY 信任 | `bash tests/trust-tty.sh` | **PASS=9 FAIL=0** |
 | 源码页性能 | `node tests/perf-source.mjs` | **4 项预算通过** |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | **PASS=7 FAIL=0** |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | **PASS=7 FAIL=0** |
 | 全量本地验收 | `bash tests/run-all.sh` | **ALL LOCAL CHECKS PASSED** |
 
 关键探针断言（1440px 细轨模式）：

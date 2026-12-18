@@ -9,7 +9,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/<slug> --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/<slug> --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/`

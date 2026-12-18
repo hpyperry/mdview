@@ -1,6 +1,6 @@
-四类页面共用服务端 PageHead 构建器
+# 四类页面共用服务端 PageHead 构建器
 
-- Status: accepted
+- Status: accepted；PageHead 构建器仍统一生成四类页面的元信息与操作，但页面布局已由 [ADR 0034](0034-topbar-title-gap-crumb-island-head.md) 调整：文档/源码页文件名居中在顶栏、面包屑在缝隙、元信息与操作在主岛顶部 sticky 功能区，搜索页保留内容区页头，目录页使用缝隙面包屑与主岛列表；错误/信任页仍是专用面板。
 - Date: 2026-11-06
 
 ## 背景

@@ -24,9 +24,9 @@
 3. 操作：确认行号表还在
    ```bash
    # macOS
-   otool -l target/debug/deps/mdview-*.o | grep -c __debug_line
+   otool -l target/debug/deps/mirador-*.o | grep -c __debug_line
    # Linux
-   readelf -S target/debug/deps/mdview-*.o | grep -c .debug_line
+   readelf -S target/debug/deps/mirador-*.o | grep -c .debug_line
    ```
    预期：输出 ≥ 1。若把 `debug` 改成 `0` 再构建同样命令，应为 0——这说明检查本身
    有区分力，不是恒真。
@@ -54,5 +54,5 @@
 ## 清理
 
 - `cargo clean` 或 `rm -rf target/debug`；两者都不影响
-  `target/release/mdview`（后者只删 debug）。
+  `target/release/mirador`（后者只删 debug）。
 - 若复测时用了独立的 `CARGO_TARGET_DIR`，用完删除该目录。

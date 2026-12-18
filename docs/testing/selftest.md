@@ -10,10 +10,10 @@
 | 项 | 值 |
 |---|---|
 | 日期 | 2026-12-19 |
-| 分支 | `feat/browser-baseline-111` |
+| 分支 | `docs/reposition-and-rename`（基于 `main`；包含 Chromium 111 基线，功能基线 3.3.0） |
 | 平台 | macOS 27.2.1 arm64 |
 | Rust | 1.96（edition 2024，`rust-version = 1.93`） |
-| 产物 | `target/release/mdview`，约 **14 MB**（LTO + strip，内嵌 highlight.js、岛屿前端、Material Symbols Rounded 5.2 MB、Roboto/Roboto Mono 与压缩包解码器） |
+| 产物 | `target/release/mirador`，约 **14 MB**（LTO + strip，内嵌 highlight.js、岛屿前端、Material Symbols Rounded 5.2 MB、Roboto/Roboto Mono 与压缩包解码器） |
 
 ## 自动化结果
 
@@ -33,7 +33,7 @@
 | 视觉巡览 | `node tests/visual-walkthrough.mjs` | **34 状态 / 34 通过**（截图画廊在 `evidence/2026-12-19/walkthrough/index.html`） |
 | 源码页性能 | `node tests/perf-source.mjs` | **4 项预算通过** |
 | TTY 信任 | `bash tests/trust-tty.sh` | **PASS=10 FAIL=0** |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | **PASS=7 FAIL=0** |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | **PASS=7 FAIL=0** |
 | 依赖漏洞 | `cargo audit` | **无已知漏洞** |
 | 许可证/来源 | `cargo deny check advisories licenses bans sources` | **全部 ok** |
 
@@ -51,15 +51,15 @@
 
 - 目录索引：无分组的统一列表（目录在前）、大小、下载按钮只给文件、面包屑、空目录、301 编码；
 - 静态兼容：文件带尾斜杠（含 `%2f`）404；目录始终列目录、不自动 index；`.markdown`
-  渲染并进 Doc 搜索，`.mdx` 是源码页；内部 URL 带 `__mdview` 标记，同名 `search`、
+  渲染并进 Doc 搜索，`.mdx` 是源码页；内部 URL 带 `__mirador` 标记，同名 `search`、
   `_nav`、`_assets/app.css` 文件优先，无标记缺失即 404；
 - 文件编码：GBK Markdown/文本正确预览并显示编码；GBK 正文可搜；UTF-16LE BOM
   可预览；UTF-32 BOM 按二进制下载；非 HTML 文本下载/raw 的 charset 为检测值，
   HTML 下载不带 charset；
 - HTML：trusted 根原文；untrusted 302 到 HTML 第二 origin；第二 origin 原文、
-  真实 MIME、无 mdview 内部路由；源码页“预览”指向第二 origin；包内 HTML 同样
+  真实 MIME、无 mirador 内部路由；源码页“预览”指向第二 origin；包内 HTML 同样
   302 并在第二 origin 原文运行；端口冲突回退源码页；
-- Markdown：标题/粗体/删除线/任务列表只读 checkbox/裸 HTML/表格 `style` 与四边描边/标题无 id；
+- Markdown：标题/粗体/删除线/任务列表只读 checkbox/裸 HTML/表格 `style` 与四边描边/标题带 id 与锚点；
 - 源码页：文件名为标题、类型/大小/行数/修改时间标签、行锚点、第 5 行内容、`预览`、无下载入口（轻量源码按 F-122 保留复制与下载）；大于 256 KB 的文件
   全文输出为 24 个分块、服务端保留末行、无 `?text=1` 文本通道；
 - 轻量源码：超过 `--max-preview` 不再强制下载；Markdown 直接显示轻量源码，HTML 正常渲染而源码页轻量，源码页关闭语法高亮、minimap、页内查找和行锚点；显式 `?download=1` 仍为附件；
@@ -93,16 +93,16 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
 
 ## 浏览器验证
 
-`tests/browser-probe.mjs` 在真实 headless Chrome 里跑 **627 项**断言：
+`tests/browser-probe.mjs` 在真实 headless Chrome 里跑 **631 项**断言：
 
 - 岛屿：文档页按需水合 toc/linetarget/code/media，目录页挂 media 给媒体行弹层；
 - HTML 文件：trusted 根原文顶层、脚本/localStorage/同源 fetch 正常；untrusted 根 302 到第二 origin，module/sessionStorage/Service Worker/同源 fetch/相对 CSS 全部正常，主 origin 无 iframe 外壳；源码页切换、SVG 直开脚本不执行、目录大小/时间列对齐；
 - 压缩包：包根页、包内 Markdown/HTML/源码、相对图片、嵌套 zip/tar 不递归、整包/条目下载；
   tar.bz2/tar.xz、JAR/EPUB/CBZ 容器、`.xhtml` 源码页；
-- 文档站外壳：全宽内容面、干净顶栏（导航/搜索/主题）、内容区页头岛（面包屑/文件名/元信息/操作）、
-  默认收起的全站导航浮岛、完整面包屑、
-  代码语言条、移动端抽屉与遮罩；
-- 布局：内容岛铺满并与顶栏对齐；≥901 桌面端主岛固定、正文在岛内滚动，顶栏只保留导航/搜索/主题，页面身份与操作在内容区页头岛；≥1280 的正文 + TOC 岛分栏动效、1100–1279 的 24px 细轨、TOC 悬停文字大纲/固定/scroll-spy；
+- 文档站外壳：全宽内容面、干净顶栏（home/导航、顶栏居中文件名、搜索/外观）、
+  缝隙面包屑、主岛顶部 sticky 功能区（元信息/操作）、搜索页内容区 PageHead、
+  默认收起的全站导航浮岛、完整面包屑、代码语言条、移动端抽屉与遮罩；
+- 布局：内容岛铺满并与顶栏对齐；≥901 桌面端主岛固定、正文在岛内滚动，顶栏只保留导航/居中文件名/搜索/外观；≥1280 的两列轨道 + TOC 岛（挂载淡入）、1100–1279 的 24px 细轨、TOC 悬停文字大纲/固定/scroll-spy；
   TOC 覆盖 h1–h6 全层级、逐级缩进、长文档细轨独立滚动且当前刻度自动可见；
 - 引用块：底色内上下留白对称（单段、多段、嵌套、含列表），块内末元素不留多余下边距，
   块后与后续段落间距仍为 16px、多段引用段间距仍为 16px；
@@ -143,16 +143,16 @@ P0 差分报告：1035 条计分语料 **1015 条精确匹配（98.07%）**，0 
 
 - 最近一次远程完整绿色：`CI · 41444350375`（2026-11-02，PR #35），8/8 job
   成功；macOS/Ubuntu/Windows 测试、Node 类型检查、4 目标构建全绿。
-- 本地 `run-all.sh` 当前为 362/627。
+- 本地 `run-all.sh` 当前为 362/631。
 - Release 由 annotated tag `v*` 触发 `release.yml`；发布结果以对应 GitHub Release
   为准。
 - 岛屿架构首跑 `39421064321` 暴露两个 CI 问题：Linux Chrome 因新增的
   headless 启动参数没有在 15s 内暴露 DevTools；musl 的 cross 容器默认不传递
-  `MDVIEW_WEB_PREBUILT`，导致 build.rs 在容器内找 npm。修复为移除多余启动
+  `MIRADOR_WEB_PREBUILT`，导致 build.rs 在容器内找 npm。修复为移除多余启动
   参数、DevTools 超时 30s，并加 `Cross.toml` 透传预构建路径。
 - 更早的 `39285530389` 曾受 GitHub Actions `degraded_performance` 影响，
   8 个 job 长时间 queued；那是平台事件，不是代码失败。
-- 测试矩阵覆盖：`cargo test`、黑盒 362、TTY 10、浏览器 627、视觉巡览 34、源码页性能 4；
+- 测试矩阵覆盖：`cargo test`、黑盒 362、TTY 10、浏览器 631、视觉巡览 34、源码页性能 4；
   Windows 跳过 pty/浏览器/性能，其余全跑。
 - artifact 冒烟：macOS arm64、Linux x86_64 musl、Windows x86_64 通过；
   Linux arm64 musl 只构建（x86 runner 无法执行 arm64）。
@@ -175,7 +175,7 @@ cargo fmt --all --check
 bash tests/selftest-rust.sh
 bash tests/trust-tty.sh
 node tests/browser-probe.mjs
-bash tests/smoke-artifact.sh target/release/mdview
+bash tests/smoke-artifact.sh target/release/mirador
 ```
 
-黑盒脚本可用 `MDVIEW_BIN=` 指向已有二进制、`PORT=` 换端口组。
+黑盒脚本可用 `MIRADOR_BIN=` 指向已有二进制、`PORT=` 换端口组。

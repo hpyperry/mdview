@@ -1,6 +1,6 @@
 # 渐进搜索复测文档
 
-- 关联：Issue [#66](https://github.com/hpyperry/mdview/issues/66) / PR（待建）/ F-99
+- 关联：Issue [#66](https://github.com/hpyperry/mirador/issues/66) / PR（待建）/ F-99
 - 关联测试报告：`docs/testing/reports/browser-report-2026-11-07-search-progressive.md`
 - 证据：`docs/testing/evidence/2026-11-07/`
 - 夹具根：`tests/fixtures/search-progressive/root/`
@@ -8,10 +8,10 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/search-progressive/root --trust --port 8006 --port-tries 0
+./target/release/mirador --root tests/fixtures/search-progressive/root --trust --port 8006 --port-tries 0
 ```
 
-- 入口：`/search?__mdview=search&q=batchneedle`
+- 入口：`/search?__mirador=search&q=batchneedle`
 - 自动化覆盖：`src/server.rs` 的 `search_resumes_in_batches_from_cursor`；`tests/browser-probe.mjs` 的首批 40 / 继续搜索 / 追加 45 / 计数更新 / 按钮移除。
 
 ## 复测步骤

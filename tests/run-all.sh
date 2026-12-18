@@ -41,6 +41,6 @@ section "source performance"
 node tests/perf-source.mjs
 
 section "artifact smoke"
-bash tests/smoke-artifact.sh target/release/mdview
+bash tests/smoke-artifact.sh target/release/mirador
 
 printf '\nALL LOCAL CHECKS PASSED\n'

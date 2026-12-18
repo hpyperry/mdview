@@ -21,5 +21,5 @@
 
 ## 已知限制
 
-- 跨进程 `cleanup_stale` 仍可能删除另一个存活 mdview 的临时根，未在本次修复范围。
+- 跨进程 `cleanup_stale` 仍可能删除另一个存活 mirador 的临时根，未在本次修复范围。
 - mtime + size 相同但内容变化的旧缓存仍可能命中；是否加 ctime/ino 需要单独取舍。

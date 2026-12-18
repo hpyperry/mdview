@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Black-box HTTP tests for the Rust mdview binary.
+# Black-box HTTP tests for the Rust mirador binary.
 #
 # Usage:
 #   bash tests/selftest-rust.sh
-#   MDVIEW_BIN=target/release/mdview PORT=9400 bash tests/selftest-rust.sh
+#   MIRADOR_BIN=target/release/mirador PORT=9400 bash tests/selftest-rust.sh
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BIN="${MDVIEW_BIN:-}"
+BIN="${MIRADOR_BIN:-}"
 BASE_PORT="${PORT:-$((20000 + RANDOM % 10000))}"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/mdview-rust-selftest.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/mirador-rust-selftest.XXXXXX")"
 ROOT="$TMP/root"
 PIDS=()
 PASS=0
@@ -154,7 +154,7 @@ MD
 echo "== build =="
 cargo build --release --quiet --manifest-path "$REPO_ROOT/Cargo.toml"
 if [ -z "$BIN" ]; then
-  BIN="$REPO_ROOT/target/release/mdview"
+  BIN="$REPO_ROOT/target/release/mirador"
   [ -x "$BIN" ] || BIN="$BIN.exe"
 fi
 [ -x "$BIN" ] || { echo "missing binary: $BIN"; exit 2; }
@@ -286,9 +286,9 @@ chk "下载 Markdown 类型" "$DL" "text/markdown"
 chk "下载原始字节" "$(cat "$TMP/dl.md")" "# Hello"
 chk "文本下载" "$(curl -s "$BASE/b.txt?download=1")" "hello"
 
-SEARCH="$(curl -s --get --data-urlencode 'q=needle' "$BASE/search?__mdview=search")"
+SEARCH="$(curl -s --get --data-urlencode 'q=needle' "$BASE/search?__mirador=search")"
 chk "搜索页岛清单" "$SEARCH" 'data-islands="appearance nav search totop scrollbar"'
-NAVJSON="$(curl -s "$BASE/_nav?__mdview=nav")"
+NAVJSON="$(curl -s "$BASE/_nav?__mirador=nav")"
 chk "导航 JSON" "$NAVJSON" '"type":"dir"'
 chk "导航含文件" "$NAVJSON" '"name":"a.md"'
 nchk "导航跳过隐藏目录" "$NAVJSON" '".hidden"'
@@ -313,7 +313,7 @@ chk "旧客户端 JS 子资源原文" "$(curl -s -H 'Accept: */*' "$BASE/docs.js
 chk "旧客户端 JSON 子资源 MIME" "$(curl -s -o /dev/null -w '%{content_type}' -H 'Accept: */*' "$BASE/legacy.json")" "application/json; charset=utf-8"
 chk "旧客户端直接导航仍是源码页" "$(curl -s -H 'Accept: text/html,application/xhtml+xml' "$BASE/docs.js")" '<h1>docs.js</h1>'
 chk "SVG 直开 CSP sandbox" "$(header "$BASE/evil.svg" content-security-policy)" "sandbox allow-top-navigation-by-user-activation"
-chk "HTML 搜索行跳源码" "$(curl -s "$BASE/search?__mdview=search&q=htmlneedle")" 'href="/page.html?raw=1#L1"'
+chk "HTML 搜索行跳源码" "$(curl -s "$BASE/search?__mirador=search&q=htmlneedle")" 'href="/page.html?raw=1#L1"'
 chk "HTML 目录行有源码入口" "$HOME_HTML" 'href="/page.html?raw=1"'
 chk "目录下载图标 aria 文案" "$HOME_HTML" 'aria-label="下载 page.html"'
 chk "目录下载图标 hover 文案" "$HOME_HTML" 'data-tip="下载"'
@@ -363,59 +363,59 @@ nchk "搜索无命中字样" "$SEARCH" '命中'
 nchk "搜索无扫描耗时" "$SEARCH" '实时扫描'
 chk "搜索结果条目可点击" "$SEARCH" 'class="hit" href='
 chk "Markdown 命中跳渲染行" "$SEARCH" 'href="/search.md#L1"'
-chk "搜索文本命中跳行" "$(curl -s "$BASE/search?__mdview=search&q=hello")" 'href="/b.txt#L1"'
+chk "搜索文本命中跳行" "$(curl -s "$BASE/search?__mirador=search&q=hello")" 'href="/b.txt#L1"'
 nchk "搜索不再出现源码 Ln" "$SEARCH" "源码 Ln"
 nchk "搜索不再出现打开文档" "$SEARCH" '打开文档'
 chk "搜索文件名命中" "$SEARCH" "search.md"
-chk "搜索大小写不敏感" "$(curl -s "$BASE/search?__mdview=search&q=CASENEEDLE")" "CaseNeedle.md"
-chk "搜索文件标题可点击" "$(curl -s "$BASE/search?__mdview=search&q=CaseNeedle")" 'class="result-head" href="/CaseNeedle.md"'
-chk "搜索中文查询" "$(curl -s "$BASE/search?__mdview=search&q=%E5%85%B3%E9%94%AE%E8%AF%8D")" "关键词.md"
-HIDDEN_SEARCH="$(curl -s "$BASE/search?__mdview=search&q=HIDDENNEEDLE")"
+chk "搜索大小写不敏感" "$(curl -s "$BASE/search?__mirador=search&q=CASENEEDLE")" "CaseNeedle.md"
+chk "搜索文件标题可点击" "$(curl -s "$BASE/search?__mirador=search&q=CaseNeedle")" 'class="result-head" href="/CaseNeedle.md"'
+chk "搜索中文查询" "$(curl -s "$BASE/search?__mirador=search&q=%E5%85%B3%E9%94%AE%E8%AF%8D")" "关键词.md"
+HIDDEN_SEARCH="$(curl -s "$BASE/search?__mirador=search&q=HIDDENNEEDLE")"
 nchk "搜索跳过隐藏目录" "$HIDDEN_SEARCH" ".hidden/h.md"
 nchk "搜索跳过 node_modules" "$HIDDEN_SEARCH" "node_modules/n.md"
 
 # Internal URLs are marked; unmarked paths belong to the file system.
 chk "search 同名文件优先" "$(curl -s "$BASE/search")" "a real search file"
-chk "search 内部页面需标记" "$(curl -s "$BASE/search?__mdview=search&q=hello")" 'class="search-page-form"'
-nchk "search 内部页面不返回同名文件" "$(curl -s "$BASE/search?__mdview=search&q=hello")" "a real search file"
+chk "search 内部页面需标记" "$(curl -s "$BASE/search?__mirador=search&q=hello")" 'class="search-page-form"'
+nchk "search 内部页面不返回同名文件" "$(curl -s "$BASE/search?__mirador=search&q=hello")" "a real search file"
 chk "_nav 同名文件优先" "$(curl -s "$BASE/_nav")" "a real nav file"
-chk "_nav 内部 JSON 需标记" "$(curl -s "$BASE/_nav?__mdview=nav")" '"tree"'
-nchk "_nav 内部 JSON 不返回同名文件" "$(curl -s "$BASE/_nav?__mdview=nav")" "a real nav file"
+chk "_nav 内部 JSON 需标记" "$(curl -s "$BASE/_nav?__mirador=nav")" '"tree"'
+nchk "_nav 内部 JSON 不返回同名文件" "$(curl -s "$BASE/_nav?__mirador=nav")" "a real nav file"
 
 # Layered navigation: three preload levels, one level per dir request,
 # current-path spine, and strict dir path validation.
-NAV_DIR="$(curl -s "$BASE/_nav?__mdview=nav&dir=level1/level2/level3")"
+NAV_DIR="$(curl -s "$BASE/_nav?__mirador=nav&dir=level1/level2/level3")"
 chk "懒加载返回第四层目录" "$NAV_DIR" '"name":"level4"'
 chk "懒加载含同级文件" "$NAV_DIR" '"name":"sibling.md"'
 nchk "懒加载不含第四层文件" "$NAV_DIR" "deep.md"
 nchk "懒加载不含第五层" "$NAV_DIR" "deeper.md"
-chk "懒加载 no-store" "$(header "$BASE/_nav?__mdview=nav&dir=level1" cache-control)" "no-store"
-chk "深层懒加载" "$(curl -s "$BASE/_nav?__mdview=nav&dir=level1/level2/level3/level4")" '"name":"deep.md"'
-NAV_ACTIVE="$(curl -s "$BASE/_nav?__mdview=nav&active=level1/level2/level3/level4/deep.md")"
+chk "懒加载 no-store" "$(header "$BASE/_nav?__mirador=nav&dir=level1" cache-control)" "no-store"
+chk "深层懒加载" "$(curl -s "$BASE/_nav?__mirador=nav&dir=level1/level2/level3/level4")" '"name":"deep.md"'
+NAV_ACTIVE="$(curl -s "$BASE/_nav?__mirador=nav&active=level1/level2/level3/level4/deep.md")"
 chk "active 脊柱含当前文件" "$NAV_ACTIVE" "deep.md"
 nchk "active 不预载同级 other.md" "$NAV_ACTIVE" "other.md"
 nchk "active 不预载第五层 deeper.md" "$NAV_ACTIVE" "deeper.md"
-nchk "active 无效路径不泄漏" "$(curl -s "$BASE/_nav?__mdview=nav&active=../../outside.md")" "outside.md"
-chk "懒加载拒绝 .." "$(code "$BASE/_nav?__mdview=nav&dir=../")" "404"
-chk "懒加载拒绝绝对路径" "$(code "$BASE/_nav?__mdview=nav&dir=/etc")" "404"
-chk "懒加载拒绝文件" "$(code "$BASE/_nav?__mdview=nav&dir=a.md")" "404"
-chk "懒加载拒绝隐藏目录" "$(code "$BASE/_nav?__mdview=nav&dir=.hidden")" "404"
-chk "懒加载拒绝 node_modules" "$(code "$BASE/_nav?__mdview=nav&dir=node_modules")" "404"
-chk "懒加载目录名解码" "$(curl -s "$BASE/_nav?__mdview=nav&dir=my%20dir")" '"name":"a.md"'
+nchk "active 无效路径不泄漏" "$(curl -s "$BASE/_nav?__mirador=nav&active=../../outside.md")" "outside.md"
+chk "懒加载拒绝 .." "$(code "$BASE/_nav?__mirador=nav&dir=../")" "404"
+chk "懒加载拒绝绝对路径" "$(code "$BASE/_nav?__mirador=nav&dir=/etc")" "404"
+chk "懒加载拒绝文件" "$(code "$BASE/_nav?__mirador=nav&dir=a.md")" "404"
+chk "懒加载拒绝隐藏目录" "$(code "$BASE/_nav?__mirador=nav&dir=.hidden")" "404"
+chk "懒加载拒绝 node_modules" "$(code "$BASE/_nav?__mirador=nav&dir=node_modules")" "404"
+chk "懒加载目录名解码" "$(curl -s "$BASE/_nav?__mirador=nav&dir=my%20dir")" '"name":"a.md"'
 
 # Markdown extension scope: .md/.markdown render; .mdx stays source.
 chk ".markdown 渲染" "$(curl -s "$BASE/a.markdown")" 'class="markdown-body"'
 chk ".markdown 内容" "$(curl -s "$BASE/a.markdown")" '<h1 id="markdown-ext"'
 chk ".mdx 源码页" "$(curl -s "$BASE/a.mdx")" 'class="source-wrap"'
 chk ".mdx 标签" "$(curl -s "$BASE/a.mdx")" ">MDX<"
-chk ".markdown 搜索内容" "$(curl -s "$BASE/search?__mdview=search&q=markdownneedle")" 'href="/a.markdown#L3"'
+chk ".markdown 搜索内容" "$(curl -s "$BASE/search?__mirador=search&q=markdownneedle")" 'href="/a.markdown#L3"'
 
 # Legacy encodings: decode before preview/search, label the detected encoding,
 # and keep original bytes for downloads/raw.
 chk "GBK Markdown 预览" "$(curl -s "$BASE/gbk.md")" "中文标题"
 chk "GBK Markdown 编码标签" "$(curl -s "$BASE/gbk.md")" "GBK"
 chk "GBK 源码编码标签" "$(curl -s "$BASE/gbk.txt")" 'title="检测编码：GBK">GBK</span>' 
-chk "GBK 搜索正文" "$(curl -s "$BASE/search?__mdview=search&q=%E4%B8%AD%E6%96%87")" 'href="/gbk.md#L1"'
+chk "GBK 搜索正文" "$(curl -s "$BASE/search?__mirador=search&q=%E4%B8%AD%E6%96%87")" 'href="/gbk.md#L1"'
 chk "GBK 下载 charset" "$(header "$BASE/gbk.txt?download=1" content-type)" "charset=gbk"
 chk "GBK CSS raw charset" "$(curl -s -o /dev/null -w '%{content_type}' -H 'Sec-Fetch-Dest: style' "$BASE/gbk.css")" "text/css; charset=gbk"
 chk_num "GBK CSS 原始字节" "$(curl -s -H 'Sec-Fetch-Dest: style' "$BASE/gbk.css" | wc -c | tr -d ' ')" "$(wc -c <"$ROOT/gbk.css" | tr -d ' ')"
@@ -464,39 +464,39 @@ chk "404 返回首页" "$ERR" "返回首页"
 TRAVERSAL_CODE="$(code "$BASE/..%2F..%2Fetc%2Fpasswd")"
 if [ "$TRAVERSAL_CODE" = "403" ] || [ "$TRAVERSAL_CODE" = "404" ]; then ok "路径穿越拒绝"; else bad "路径穿越拒绝 ($TRAVERSAL_CODE)"; fi
 
-chk "资产 highlight.js" "$(code "$BASE/_assets/highlight.js?__mdview=asset")" "200"
-chk "资产 highlight.css" "$(code "$BASE/_assets/highlight.css?__mdview=asset")" "200"
-chk "资产 markdown.css" "$(code "$BASE/_assets/markdown.css?__mdview=asset")" "200"
-chk "资产 app.css" "$(code "$BASE/_assets/app.css?__mdview=asset")" "200"
-chk "资产 app.js" "$(code "$BASE/_assets/app.js?__mdview=asset")" "200"
-chk "资产 hlworker.js" "$(code "$BASE/_assets/hlworker.js?__mdview=asset")" "200"
-chk "hlworker.js MIME" "$(ctype "$BASE/_assets/hlworker.js?__mdview=asset")" "text/javascript; charset=utf-8"
-chk "资产 app.css 是内嵌 CSS" "$(ctype "$BASE/_assets/app.css?__mdview=asset")" "text/css; charset=utf-8"
+chk "资产 highlight.js" "$(code "$BASE/_assets/highlight.js?__mirador=asset")" "200"
+chk "资产 highlight.css" "$(code "$BASE/_assets/highlight.css?__mirador=asset")" "200"
+chk "资产 markdown.css" "$(code "$BASE/_assets/markdown.css?__mirador=asset")" "200"
+chk "资产 app.css" "$(code "$BASE/_assets/app.css?__mirador=asset")" "200"
+chk "资产 app.js" "$(code "$BASE/_assets/app.js?__mirador=asset")" "200"
+chk "资产 hlworker.js" "$(code "$BASE/_assets/hlworker.js?__mirador=asset")" "200"
+chk "hlworker.js MIME" "$(ctype "$BASE/_assets/hlworker.js?__mirador=asset")" "text/javascript; charset=utf-8"
+chk "资产 app.css 是内嵌 CSS" "$(ctype "$BASE/_assets/app.css?__mirador=asset")" "text/css; charset=utf-8"
 chk "同名 _assets/app.css 文件优先" "$(curl -s -o /dev/null -w '%{content_type}' -H 'Accept: text/html' "$BASE/_assets/app.css")" "text/html; charset=utf-8"
 chk "同名 _assets/app.css 内容" "$(curl -s -H 'Accept: text/html' "$BASE/_assets/app.css")" "a real app css"
 chk "无同名文件的内部路径 404" "$(code "$BASE/_assets/highlight.js")" "404"
-chk "字体资产 Roboto" "$(code "$BASE/_assets/roboto-latin-wght-normal.woff2?__mdview=asset")" "200"
-chk "字体资产 Roboto 斜体" "$(code "$BASE/_assets/roboto-latin-wght-italic.woff2?__mdview=asset")" "200"
-chk "字体资产 Roboto Mono" "$(code "$BASE/_assets/roboto-mono-latin-wght-normal.woff2?__mdview=asset")" "200"
-chk "全量 Material Symbols 字体" "$(code "$BASE/_assets/material-symbols-rounded.woff2?__mdview=asset")" "200"
-chk "字体 MIME" "$(ctype "$BASE/_assets/material-symbols-rounded.woff2?__mdview=asset")" "font/woff2"
+chk "字体资产 Roboto" "$(code "$BASE/_assets/roboto-latin-wght-normal.woff2?__mirador=asset")" "200"
+chk "字体资产 Roboto 斜体" "$(code "$BASE/_assets/roboto-latin-wght-italic.woff2?__mirador=asset")" "200"
+chk "字体资产 Roboto Mono" "$(code "$BASE/_assets/roboto-mono-latin-wght-normal.woff2?__mirador=asset")" "200"
+chk "全量 Material Symbols 字体" "$(code "$BASE/_assets/material-symbols-rounded.woff2?__mirador=asset")" "200"
+chk "字体 MIME" "$(ctype "$BASE/_assets/material-symbols-rounded.woff2?__mirador=asset")" "font/woff2"
 chk "字体无标记 404" "$(code "$BASE/_assets/material-symbols-rounded.woff2")" "404"
-APP_CSS_LIVE="$(curl -s "$BASE/_assets/app.css?__mdview=asset")"
-chk "app.css 字体 URL 带版本" "$APP_CSS_LIVE" "/_assets/material-symbols-rounded.woff2?__mdview=asset&v="
-nchk "app.css 无占位符" "$APP_CSS_LIVE" "__MDVIEW_ASSET_VERSION__"
+APP_CSS_LIVE="$(curl -s "$BASE/_assets/app.css?__mirador=asset")"
+chk "app.css 字体 URL 带版本" "$APP_CSS_LIVE" "/_assets/material-symbols-rounded.woff2?__mirador=asset&v="
+nchk "app.css 无占位符" "$APP_CSS_LIVE" "__MIRADOR_ASSET_VERSION__"
 ASSET_HTML="$(curl -s "$BASE/a.md")"
 chk "页面使用 Material 3 外观" "$ASSET_HTML" 'aria-label="外观：Material 3，跟随系统"'
 nchk "页面不再输出旧风格预设" "$ASSET_HTML" "data-style"
 nchk "无代码文档不加载 highlight.js" "$ASSET_HTML" "/_assets/highlight.js?"
 nchk "无代码文档不加载 highlight.css" "$ASSET_HTML" "/_assets/highlight.css?"
-chk "源码页引用 highlight.js" "$RAW" "/_assets/highlight.js?__mdview=asset"
-chk "页面引用 app.css" "$ASSET_HTML" "/_assets/app.css?__mdview=asset"
-chk "页面引用 app.js" "$ASSET_HTML" "/_assets/app.js?__mdview=asset"
+chk "源码页引用 highlight.js" "$RAW" "/_assets/highlight.js?__mirador=asset"
+chk "页面引用 app.css" "$ASSET_HTML" "/_assets/app.css?__mirador=asset"
+chk "页面引用 app.js" "$ASSET_HTML" "/_assets/app.js?__mirador=asset"
 
 GZ_HEADERS="$(curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip' "$BASE/a.md" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
 chk "HTML gzip 压缩" "$GZ_HEADERS" "content-encoding: gzip"
 chk "HTML 响应 Vary" "$GZ_HEADERS" "vary: accept-encoding"
-BR_HEADERS="$(curl -s -D - -o /dev/null -H 'Accept-Encoding: br' "$BASE/_assets/app.css?__mdview=asset" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+BR_HEADERS="$(curl -s -D - -o /dev/null -H 'Accept-Encoding: br' "$BASE/_assets/app.css?__mirador=asset" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
 chk "CSS brotli 压缩" "$BR_HEADERS" "content-encoding: br"
 PNG_HEADERS="$(curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip' "$BASE/img.png" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
 nchk "PNG 不压缩" "$PNG_HEADERS" "content-encoding:"
@@ -521,7 +521,7 @@ chk "--safe 放行 HTML 源码" "$(code "$SAFE/page.html")" "200"
 nchk "--safe HTML 无 iframe" "$(curl -s "$SAFE/page.html")" '<iframe'
 nchk "--safe view 不渲染" "$(curl -s "$SAFE/page.html?view=1")" '<iframe'
 chk "--safe CSS 拦截" "$(code "$SAFE/style.css")" "404"
-SAFE_SEARCH="$(curl -s "$SAFE/search?__mdview=search&q=hello")"
+SAFE_SEARCH="$(curl -s "$SAFE/search?__mirador=search&q=hello")"
 chk "--safe 搜索扫 Markdown" "$SAFE_SEARCH" "a.md"
 nchk "--safe 搜索不扫文本" "$SAFE_SEARCH" "b.txt"
 
@@ -530,7 +530,7 @@ NOS_PORT="$((BASE_PORT + 2))"
 start_server "$NOS_PORT" --trust --no-search --port-tries 0
 wait_http "$NOS_PORT" || { echo "no-search server failed"; exit 2; }
 NOS="http://127.0.0.1:$NOS_PORT"
-chk "--no-search 关闭路由" "$(code "$NOS/search?__mdview=search&q=x")" "404"
+chk "--no-search 关闭路由" "$(code "$NOS/search?__mirador=search&q=x")" "404"
 chk "--no-search 同名文件仍可取" "$(code "$NOS/search")" "200"
 NOS_HTML="$(curl -s "$NOS/")"
 nchk "--no-search 无搜索入口" "$NOS_HTML" 'id="search-open"'
@@ -572,7 +572,7 @@ nchk "轻量源码页不加载高亮" "$HUGE_RS" '/_assets/highlight.js'
 nchk "轻量源码页无 minimap" "$HUGE_RS" 'minimap'
 nchk "轻量源码页无页内检索" "$HUGE_RS" 'id="find-open"'
 chk "超限 HTML 正常渲染" "$(curl -s "$MPB/huge.html")" 'html big marker'
-nchk "超限 HTML 正常渲染无 mdview 外壳" "$(curl -s "$MPB/huge.html")" 'data-page="source"'
+nchk "超限 HTML 正常渲染无 mirador 外壳" "$(curl -s "$MPB/huge.html")" 'data-page="source"'
 HUGE_HTML_SRC="$(curl -s "$MPB/huge.html?raw=1")"
 chk "超限 HTML 源码轻量模式" "$HUGE_HTML_SRC" 'data-source-lite="1"'
 chk "超限 HTML 源码保留预览入口" "$HUGE_HTML_SRC" 'data-tip="预览"'
@@ -581,7 +581,7 @@ chk "超限媒体目录行仍可预览" "$(curl -s "$MPB/")" 'data-media="image"
 nchk "超限媒体直接打开不强制下载" "$(header "$MPB/big.png" content-disposition)" "attachment"
 chk "超限媒体直接打开仍内联" "$(ctype "$MPB/big.png")" "image/png"
 chk "超限媒体下载仍强制附件" "$(header "$MPB/big.png?download=1" content-disposition)" "attachment"
-MP_SEARCH="$(curl -s "$MPB/search?__mdview=search&q=big" | sed 's#.*<main class="main">##' | sed 's#</main>.*##')"
+MP_SEARCH="$(curl -s "$MPB/search?__mirador=search&q=big" | sed 's#.*<main class="main">##' | sed 's#</main>.*##')"
 chk "搜索仍命中上限内文件" "$MP_SEARCH" "small.md"
 nchk "搜索跳过超限文件" "$MP_SEARCH" "huge.md"
 
@@ -633,8 +633,8 @@ nchk "第二 origin HTML 无 CSP" "$(header "$HTML_ORIGIN/page.html" content-sec
 chk "第二 origin CSS MIME" "$(ctype "$HTML_ORIGIN/style.css")" "text/css; charset=utf-8"
 chk "第二 origin JS MIME" "$(ctype "$HTML_ORIGIN/docs.js")" "text/javascript; charset=utf-8"
 chk "第二 origin 目录 404" "$(code "$HTML_ORIGIN/")" "404"
-nchk "第二 origin 无 mdview 导航 JSON" "$(curl -s "$HTML_ORIGIN/_nav?__mdview=nav")" '"tree"'
-chk "第二 origin 同名 _nav 文件优先" "$(curl -s "$HTML_ORIGIN/_nav?__mdview=nav")" "a real nav file"
+nchk "第二 origin 无 mirador 导航 JSON" "$(curl -s "$HTML_ORIGIN/_nav?__mirador=nav")" '"tree"'
+chk "第二 origin 同名 _nav 文件优先" "$(curl -s "$HTML_ORIGIN/_nav?__mirador=nav")" "a real nav file"
 chk "第二 origin 缺失路径 404" "$(code "$HTML_ORIGIN/__missing__")" "404"
 chk "第二 origin 资产 404" "$(code "$HTML_ORIGIN/_assets/app.js")" "404"
 chk "第二 origin 包内 HTML" "$(curl -s "$HTML_ORIGIN/sample.zip/docs/page.html")" '<h1>Archive HTML</h1>'

@@ -1,13 +1,13 @@
 # Chromium 88 基线 CSS 回退 复测文档（3.3 历史基线）
 
-- 关联：Issue [#26](https://github.com/hpyperry/mdview/issues/26) /
-  PR [#27](https://github.com/hpyperry/mdview/pull/27) / F-93
+- 关联：Issue [#26](https://github.com/hpyperry/mirador/issues/26) /
+  PR [#27](https://github.com/hpyperry/mirador/pull/27) / F-93
 - 夹具根：`tests/fixtures/chromium-baseline/`（README-only + `probe.html`，不新增内容夹具）
 - 启动（用仓库根作为 root，页面入口都在仓库内）：
 
 ```bash
 cargo build --release
-./target/release/mdview --root . --trust --port 8003 --port-tries 0
+./target/release/mirador --root . --trust --port 8003 --port-tries 0
 ```
 
 - 入口：
@@ -69,7 +69,7 @@ Chrome 对照：同一批 URL 在 Chrome 上改动前后观感应一致；`topba
   Docker + Ubuntu amd64/qemu，真机仍需 UOS + 360 或同类环境。
 - 360 信创版不同版本内核可能是 Chromium 78 / 86 / 95；本基线只承诺 **88+**，
   86/87 不再承诺，78 更早版本不支持。
-- `probe.html` 验证的是“静态声明是否生效”，不覆盖 mdview 页面的完整交互；交互仍看
+- `probe.html` 验证的是“静态声明是否生效”，不覆盖 mirador 页面的完整交互；交互仍看
   Chrome 探针。
 - 两份深色色板是手写副本，lint 只能保证逐项一致，不能保证语义正确。
 

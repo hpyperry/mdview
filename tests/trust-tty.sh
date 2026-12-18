@@ -10,18 +10,18 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if [ -n "${MDVIEW_BIN:-}" ]; then
-  BIN="$MDVIEW_BIN"
-elif [ -x "$REPO_ROOT/target/debug/mdview" ]; then
-  BIN="$REPO_ROOT/target/debug/mdview"
-elif [ -x "$REPO_ROOT/target/release/mdview" ]; then
-  BIN="$REPO_ROOT/target/release/mdview"
+if [ -n "${MIRADOR_BIN:-}" ]; then
+  BIN="$MIRADOR_BIN"
+elif [ -x "$REPO_ROOT/target/debug/mirador" ]; then
+  BIN="$REPO_ROOT/target/debug/mirador"
+elif [ -x "$REPO_ROOT/target/release/mirador" ]; then
+  BIN="$REPO_ROOT/target/release/mirador"
 else
   (cd "$REPO_ROOT" && cargo build --quiet)
-  BIN="$REPO_ROOT/target/debug/mdview"
+  BIN="$REPO_ROOT/target/debug/mirador"
 fi
 
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/mdview-trust-tty.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/mirador-trust-tty.XXXXXX")"
 PIDS=()
 PASS=0
 FAIL=0

@@ -7,7 +7,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root . --trust --port 8004 --port-tries 0
+./target/release/mirador --root . --trust --port 8004 --port-tries 0
 ```
 
 ## 复测步骤
@@ -19,7 +19,7 @@ cargo build --release
 3. 把鼠标移到主岛最右侧 10px 区域。预期：滚动条出现，可按住上下拖动；
    在滚动条上滚轮也能滚正文。
 4. 打开 `http://127.0.0.1:8004/tests/fixtures/` 和
-   `http://127.0.0.1:8004/search?__mdview=search&q=minimap`。
+   `http://127.0.0.1:8004/search?__mirador=search&q=minimap`。
    预期：目录页、搜索页同样使用右侧自定义滚动条，默认隐藏；这两页的页头
    会随内容滚走，轨道从主岛顶部开始。
 5. 打开 `http://127.0.0.1:8004/AGENTS.md?raw=1`。

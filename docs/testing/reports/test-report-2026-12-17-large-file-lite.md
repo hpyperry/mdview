@@ -1,6 +1,6 @@
 # 超大文件轻量源码测试报告（2026-12-17）
 
-- 关联：PR [#133](https://github.com/hpyperry/mdview/pull/133) / F-05 / F-122 / [ADR 0044](../../architecture/adr/0044-oversized-preview-lite-source.md)
+- 关联：PR [#133](https://github.com/hpyperry/mirador/pull/133) / F-05 / F-122 / [ADR 0044](../../architecture/adr/0044-oversized-preview-lite-source.md)
 - 夹具：`tests/fixtures/large-file-lite/README.md`（可直接作为 `--root`，`--max-preview 1M`）
 - 类型：test（后端/HTTP + 浏览器 DOM 验证）
 
@@ -13,7 +13,7 @@
 | 平台 | macOS 27.2.1 arm64 |
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 159.0.8154.60 headless |
-| 被测根 | `tests/fixtures/large-file-lite/`（`target/release/mdview --root ... --trust --max-preview 1M --port 18420`） |
+| 被测根 | `tests/fixtures/large-file-lite/`（`target/release/mirador --root ... --trust --max-preview 1M --port 18420`） |
 | 端口 | 18420 |
 
 ## 自动套件
@@ -36,7 +36,7 @@ node tests/browser-probe.mjs: PASS=603 FAIL=0
 lite-check big.rs (1.5 MiB fixture): chunks=35 islands="appearance nav search islandhead more totop scrollbar filetools"
   lite="1" anchors=0 hljs=0 minimap=false findOpen=false findPanel=false highlightReq=false
 lite-check big.md: page="source" markdownBody=false lite="1" notice=直接显示源码
-lite-check big.html: h1="fixture html marker"（正常渲染，无 mdview 外壳）
+lite-check big.html: h1="fixture html marker"（正常渲染，无 mirador 外壳）
 lite-check big.html?raw=1: lite="1" anchors=0 hljs=0 minimap=false findOpen=false
 ```
 

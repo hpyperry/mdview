@@ -6,9 +6,9 @@
 - 启动前生成本地自签证书：
 
 ```bash
-mkdir -p /tmp/mdview-tls
+mkdir -p /tmp/mirador-tls
 openssl req -x509 -newkey rsa:2048 -nodes \
-  -keyout /tmp/mdview-tls/key.pem -out /tmp/mdview-tls/cert.pem \
+  -keyout /tmp/mirador-tls/key.pem -out /tmp/mirador-tls/cert.pem \
   -days 1 -subj "/CN=localhost" \
   -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
 ```
@@ -17,9 +17,9 @@ openssl req -x509 -newkey rsa:2048 -nodes \
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/export-html-linked-docs --trust \
+./target/release/mirador --root tests/fixtures/export-html-linked-docs --trust \
   --host 127.0.0.1 --port 8443 --port-tries 0 \
-  --tls-cert /tmp/mdview-tls/cert.pem --tls-key /tmp/mdview-tls/key.pem
+  --tls-cert /tmp/mirador-tls/cert.pem --tls-key /tmp/mirador-tls/key.pem
 ```
 
 - 入口：`https://127.0.0.1:8443/doc.md`（自签证书用 `curl -k` 或浏览器信任本地证书）
@@ -47,4 +47,4 @@ cargo build --release
 
 ## 清理
 
-- 停止临时服务，释放端口（8443/8450/8451）；删除 `/tmp/mdview-tls`。
+- 停止临时服务，释放端口（8443/8450/8451）；删除 `/tmp/mirador-tls`。

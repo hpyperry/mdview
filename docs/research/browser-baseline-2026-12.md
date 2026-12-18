@@ -118,10 +118,10 @@
 
 结论：**Vite 8、Next.js、Tailwind v4 这三家当前主流默认共同线确实是 Chrome 111 / Safari 16.4**，可以视为“跟随成熟框架”的合理新基线；但并非所有框架都统一在 111：Angular v22 已到 Chrome 119，按今天日期滚动的 Baseline 是 Chrome 125。Vite 选择按大版本固定日期，所以 111 会保持到下一个大版本，这正是“可预测”的成熟做法。
 
-## 3. 对 mdview 的直接启示（待决策）
+## 3. 对 mirador 的直接启示（待决策）
 
 1. **“用新 API”在成熟生态里的实际含义**：不是“每个 API 都追最新”，而是选一个固定的现代基线（当前主流默认是 Baseline Widely Available，约 Chrome 111 / Safari 16.4），基线内的 API 直接用；高于基线的特性（如 `light-dark()` 123、Popover 114、`@starting-style` 117、CSS nesting 112/120、`text-wrap: balance` 114 等）要么等基线涨上来，要么显式特性检测/降级。
-2. **构建层**：mdview 用 esbuild IIFE，不依赖 ESM dynamic import，`@vitejs/plugin-legacy` 这类双构建对它收益不大。更贴合的做法是把 `web/build.mjs` 与 `tools/build-assets` 的 target 统一抬到新基线（例如 `chrome111`），而不是引入双 bundle/SystemJS。esbuild 只降语法，不 polyfill API；新基线外的 JS API 仍要运行时检测，或继续抬基线。
+2. **构建层**：mirador 用 esbuild IIFE，不依赖 ESM dynamic import，`@vitejs/plugin-legacy` 这类双构建对它收益不大。更贴合的做法是把 `web/build.mjs` 与 `tools/build-assets` 的 target 统一抬到新基线（例如 `chrome111`），而不是引入双 bundle/SystemJS。esbuild 只降语法，不 polyfill API；新基线外的 JS API 仍要运行时检测，或继续抬基线。
 3. **CSS 层**：CSS/HTML 特性无法被 core-js 类 polyfill 覆盖；主流方案是固定基线 + 对超基线特性和选择器做特性检测/`@supports`，或直接不使用。旧 `check-css-baseline.mjs` 的“88 禁止列表”应改成“新基线感知”的检查，而不是简单删掉。
 4. **市场决策数据**：公开桌面端 Chromium 88 已低于可见统计行（80–88 合计约 0.03%），但中国桌面端 105–110 仍有约 5.55%、89–104 约 2.29%，且 360/UOS 内核不可从外壳份额拆分。若新基线选 Chrome 111，会同时放弃这批 89–110 的旧客户端；这对内网部署是否可接受需要单独确认。
 5. **新基线建议**：采用 Vite 8 / Next.js / Tailwind v4 的共同线 **Chrome 111 / Edge 111 / Safari 16.4（Firefox 114）**，而不是内网观察到的 105，也不追当前滚动 Baseline 的 125。理由：这是当前三大主流工具明确固定的默认下限，比 88 放开一大截，又比 119/125 更稳。

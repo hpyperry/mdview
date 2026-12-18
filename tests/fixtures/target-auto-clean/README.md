@@ -21,7 +21,7 @@
    ```bash
    TMP="$(mktemp -d)" && cd "$TMP" && git init -q
    mkdir -p target/debug && dd if=/dev/zero of=target/debug/blob bs=1048576 count=3
-   MDVIEW_CLEAN_THRESHOLD_MB=2 bash /path/to/mdview/scripts/git-hooks/post-merge
+   MIRADOR_CLEAN_THRESHOLD_MB=2 bash /path/to/mirador/scripts/git-hooks/post-merge
    test ! -d target/debug && echo "cleaned"
    ```
    预期：打印 `target/debug 已到 3 MB（阈值 2 MB）…`，然后 `cleaned`。
@@ -30,15 +30,15 @@
    ```bash
    TMP="$(mktemp -d)" && cd "$TMP" && git init -q
    mkdir -p target/debug && dd if=/dev/zero of=target/debug/blob bs=1048576 count=1
-   MDVIEW_CLEAN_THRESHOLD_MB=2 bash /path/to/mdview/scripts/git-hooks/post-merge
+   MIRADOR_CLEAN_THRESHOLD_MB=2 bash /path/to/mirador/scripts/git-hooks/post-merge
    test -d target/debug && echo "kept"
    ```
    预期：无输出，`kept`。
 
 4. 操作：关闭开关
    ```bash
-   MDVIEW_NO_AUTO_CLEAN=1 MDVIEW_CLEAN_THRESHOLD_MB=0 \
-     bash /path/to/mdview/scripts/git-hooks/post-merge
+   MIRADOR_NO_AUTO_CLEAN=1 MIRADOR_CLEAN_THRESHOLD_MB=0 \
+     bash /path/to/mirador/scripts/git-hooks/post-merge
    test -d target/debug && echo "kept"
    ```
    预期：无输出，`kept`（阈值 0 本应触发，被开关挡下）。

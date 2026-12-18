@@ -25,7 +25,7 @@
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=453 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 | 全量本地验收 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |
 
 ## 测试范围
@@ -49,7 +49,7 @@
 | 1 | 390px 全站 | 顶栏按钮的 `::after` 提示浮层居中定位，外观按钮的“Xcode · 跟随系统”向右伸出视口，`documentElement.scrollWidth` 比视口多 14px | 顶栏提示改为右对齐（`left:auto; right:0`），窄屏不再撑宽页面 | 测量：修复前 404 / 视口 390；修复后 390。截图 `mobile-tooltip-after-390.png` |
 | 2 | ≤1279px 文档页 | 正文最大宽度按 `100vw - 92px` 计算且 `margin: 0`，在 390px 只占 298px 并贴左，右侧留下约 70px 空白；900–1279 同样左贴 | 单列时正文铺满主岛；≥1280 仍居中并限制 1200px | 修复前 `body 11..309`（card 10..380），修复后 `body 11..379`，截图 `doc-width-before-390.png` / `doc-width-after-390.png` |
 | 3 | 窄屏宽表格 | `.content-card` 的 `overflow: hidden` 把超出正文列的表格直接裁掉，右侧列无法阅读 | 表格改为 `display:block; overflow-x:auto`，在正文列内横向滚动 | 表格 `clientWidth 328 / scrollWidth 394`；截图 `doc-table-before-390.png` / `doc-table-after-scroll-390.png` |
-| 4 | 原始 HTML 夹具 | 第二 origin 的 favicon.ico 返回 404 | 不是缺陷：静态镜像是整体原字节返回，不注入 mdview favicon | 审计报告中的 `HTTP 404 /favicon.ico` 记录 |
+| 4 | 原始 HTML 夹具 | 第二 origin 的 favicon.ico 返回 404 | 不是缺陷：静态镜像是整体原字节返回，不注入 mirador favicon | 审计报告中的 `HTTP 404 /favicon.ico` 记录 |
 | 5 | 未信任根 | 未加 `--trust` 仍直接放行仓库根 | 不是缺陷：本机 `trust.toml` 已持久化该根；改用 `--untrusted` 后按预期出现信任页/302 | `curl` 与浏览器复测 |
 
 其余扫描项均通过：没有控制台异常、页面脚本错误、外链请求、重复 id、空主岛、

@@ -38,8 +38,8 @@
    `assets/file-icons/` 的 40 个彩色 Material 文件类型图标。产品内不新增图标目录路由，
    可搜索图标目录只作为原型评审页存在。
 7. **原型先行**：全部页面类型、桌面 / 390px 移动布局与主要浮层以可交互 HTML 原型
-   评审，原型直接复用目标 token 文件与接近生产的 DOM 结构，放在
-   `docs/prototypes/material/`，后续实现尽量直接搬运。
+   评审，原型直接复用目标 token 文件与接近生产的 DOM 结构（评审原型已完成使命，
+   随 2026-12-19 文档整理删除，生产实现以代码与现行文档为准）。
 8. **交付流程**：主 Issue + `feat/material-design` 分支；按项目梳理、原型、图标接入、
    页面迁移分阶段本地提交，阶段评审后再 push / 开 PR；同步更新受影响的 ADR、F-xx、
    夹具、浏览器探针与测试报告。
@@ -63,6 +63,6 @@
   更新 `tests/check-css-baseline.mjs` 的深色比对与大量浏览器探针断言。
 - 发布二进制预计增加约 5.5 MB 字体体积；导出 HTML 增加约 170 KB 内嵌字体。
 - 现有 40 个彩色文件类型图标与 Trust / CSP / 路径 / 搜索等非视觉硬约束保持不变。
-- 关联文档：[项目梳理](../../design/material-design-audit.md)、
-  [图标与字体接入方案](../../design/icon-integration.md)、
-  [原型画廊](../../prototypes/material/README.md)。
+- 现行视觉以 [ADR 0045](0045-unified-material-3-language.md) 与
+  [生产测试报告](../../testing/reports/browser-report-2026-12-18-material-unified-production.md)
+  为准；设计评审时期的项目梳理、接入方案与原型画廊已在 2026-12-19 文档整理中删除。

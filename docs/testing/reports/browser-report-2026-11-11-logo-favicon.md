@@ -22,7 +22,7 @@
 - 顶栏最左、导航按钮之前放 24×24 的标记，链接到 `/`，`aria-label="返回首页"`；
 - `<head>` 加 `image/svg+xml` 与 32×32 `image/png` 两条 favicon 链接；
 - 新增 `/_assets/favicon.svg`、`/_assets/favicon.png` 资产路由，带
-  `__mdview=asset` 标记时返回嵌入字节，版本 hash 包含两个文件；
+  `__mirador=asset` 标记时返回嵌入字节，版本 hash 包含两个文件；
 - 不预留 `/favicon.ico`，保持“内部 URL 必须带标记、真实文件优先”的规则。
 
 ## 自动套件
@@ -36,14 +36,14 @@
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=361 FAIL=0 |
 | TTY Trust | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | 性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
-| artifact | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 | CSS 基线 | `node tests/check-css-baseline.mjs` | ok |
 | 文档链接 | `node tests/check-doc-links.mjs` | ok |
 | 汇总 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |
 
 新增断言：
 
-- 顶栏 logo 在导航按钮左侧、链接到 `/`、`src` 带 `__mdview=asset`；
+- 顶栏 logo 在导航按钮左侧、链接到 `/`、`src` 带 `__mirador=asset`；
 - 页面有 SVG 与 PNG 两条 `rel="icon"`；
 - 两个 favicon 资产返回 200 且 MIME 分别为 `image/svg+xml` / `image/png`；
 - 无 JS 时 logo 仍在；
@@ -56,7 +56,7 @@
 | F-100 | 顶栏 logo | 1440×900 打开手册 | 最左 logo、导航次之、标题居中 | 通过 | [`../evidence/2026-11-11/logo-topbar-crop.png`](../evidence/2026-11-11/logo-topbar-crop.png) |
 | F-100 | 整页 | 同上 | 顶栏、主岛、TOC 布局不受影响 | 通过 | [`../evidence/2026-11-11/logo-topbar.png`](../evidence/2026-11-11/logo-topbar.png) |
 | 标记 | 256×256 预览 | 渲染 `assets/favicon.svg` | 蓝色圆角方块 + 白色 M | 通过 | [`../evidence/2026-11-11/logo-mark.png`](../evidence/2026-11-11/logo-mark.png) |
-| 接口 | curl 两条资产 URL | 带 `__mdview=asset` | 200 + 正确 MIME + immutable | 通过 | 报告内断言 |
+| 接口 | curl 两条资产 URL | 带 `__mirador=asset` | 200 + 正确 MIME + immutable | 通过 | 报告内断言 |
 | 无 JS | 禁用页面脚本 | 文档页 | logo 仍在，导航隐藏 | 通过 | 探针 |
 
 ## 发现

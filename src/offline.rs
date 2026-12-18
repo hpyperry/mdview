@@ -985,9 +985,9 @@ pub fn build_zip(
         HIGHLIGHT_CSS,
         OFFLINE_EXTRA_CSS
     );
-    page_entries.insert("_mdview/offline.css".to_string(), css.into_bytes());
+    page_entries.insert("_mirador/offline.css".to_string(), css.into_bytes());
     page_entries.insert(
-        "_mdview/highlight.min.js".to_string(),
+        "_mirador/highlight.min.js".to_string(),
         HIGHLIGHT_JS.to_vec(),
     );
 
@@ -1013,7 +1013,7 @@ pub fn build_zip(
                     .unwrap_or("document");
                 let title = escape_html_attr(title);
                 let page = format!(
-                    "<!doctype html><html lang=\"zh-CN\" class=\"no-export-js\" data-theme=\"{normalized_theme}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><link rel=\"stylesheet\" href=\"{prefix}_mdview/offline.css\"><script src=\"{prefix}_mdview/highlight.min.js\"></script></head><body><div class=\"doc-prose\" data-mdview-markdown=\"1\"><article class=\"markdown-body\">{rewritten}</article></div>{OFFLINE_PAGE_SCRIPT}</body></html>"
+                    "<!doctype html><html lang=\"zh-CN\" class=\"no-export-js\" data-theme=\"{normalized_theme}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><link rel=\"stylesheet\" href=\"{prefix}_mirador/offline.css\"><script src=\"{prefix}_mirador/highlight.min.js\"></script></head><body><div class=\"doc-prose\" data-mirador-markdown=\"1\"><article class=\"markdown-body\">{rewritten}</article></div>{OFFLINE_PAGE_SCRIPT}</body></html>"
                 );
                 page_entries.insert(pkg_path, page.into_bytes());
             }
@@ -1038,7 +1038,7 @@ pub fn build_zip(
                 let title = rel.rsplit('/').next().unwrap_or("目录");
                 let title = escape_html_attr(title);
                 let page = format!(
-                    "<!doctype html><html lang=\"zh-CN\" class=\"no-export-js\" data-theme=\"{normalized_theme}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><link rel=\"stylesheet\" href=\"{prefix}_mdview/offline.css\"><script src=\"{prefix}_mdview/highlight.min.js\"></script></head><body><div class=\"doc-prose\" data-mdview-markdown=\"1\"><article class=\"markdown-body\">{rewritten}</article></div>{OFFLINE_PAGE_SCRIPT}</body></html>"
+                    "<!doctype html><html lang=\"zh-CN\" class=\"no-export-js\" data-theme=\"{normalized_theme}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><link rel=\"stylesheet\" href=\"{prefix}_mirador/offline.css\"><script src=\"{prefix}_mirador/highlight.min.js\"></script></head><body><div class=\"doc-prose\" data-mirador-markdown=\"1\"><article class=\"markdown-body\">{rewritten}</article></div>{OFFLINE_PAGE_SCRIPT}</body></html>"
                 );
                 page_entries.insert(pkg_path, page.into_bytes());
             }
@@ -1059,7 +1059,7 @@ pub fn build_zip(
     }
 
     let mut temp = tempfile::Builder::new()
-        .prefix("mdview-offline-")
+        .prefix("mirador-offline-")
         .suffix(".zip")
         .tempfile()?;
     let files_count = page_entries.len() + assets.len();
@@ -1150,7 +1150,7 @@ mod tests {
         assert!(!index_html.contains("data-style="), "{index_html}");
         let mut offline_css = String::new();
         std::io::Read::read_to_string(
-            &mut archive.by_name("_mdview/offline.css").unwrap(),
+            &mut archive.by_name("_mirador/offline.css").unwrap(),
             &mut offline_css,
         )
         .unwrap();
@@ -1162,7 +1162,7 @@ mod tests {
             "offline css should embed normal + mono font faces for a doc with code"
         );
         assert_eq!(offline_css.matches("@font-face").count(), 2);
-        assert!(!offline_css.contains("mdview.invalid"), "stale font host");
+        assert!(!offline_css.contains("mirador.invalid"), "stale font host");
         assert!(
             !offline_css.contains("/_assets/roboto-latin-wght-normal.woff2"),
             "offline css should not reference server font URL"

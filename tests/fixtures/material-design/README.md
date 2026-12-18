@@ -1,16 +1,16 @@
 # Material 3 统一设计语言生产复测文档
 
-- 关联：Issue [#132](https://github.com/hpyperry/mdview/issues/132) / F-121
+- 关联：Issue [#132](https://github.com/hpyperry/mirador/issues/132) / F-121
 - 关联测试报告（仓库文档）：`docs/testing/reports/browser-report-2026-12-18-material-unified-production.md`
-- 原型（仓库文档）：`docs/prototypes/material-unified/README.md`
 - 证据：`docs/testing/evidence/2026-12-18/material-unified-production/`
+- 设计原型已随评审结束删除，现行视觉以代码与 ADR 0045 为准。
 - 文档内链：[guide.md](guide.md)、[子文档](sub/child.md)（用于验证导出 HTML/离线包把可达 Markdown 内嵌为 HTML）
 - 夹具根：`tests/fixtures/material-design/`（可直接作为 `--root`）
 - 启动：
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/material-design --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/material-design --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/`、`/guide.md`、`/demo.rs`、`/notes.txt`、`/sub/`、`/demo.rs?raw=1`
@@ -34,7 +34,7 @@ cargo build --release
    引用/提示块为 M3 tonal 容器，代码块圆角与复制按钮生效；点击操作按钮可见状态层与 ripple。
 4. 源码页：打开 `/demo.rs`，确认行号/源码对齐、Roboto Mono、minimap、回顶按钮与
    带图标元信息 chips；页内查找与复制仍工作。
-5. 搜索页：打开 `/search?__mdview=search&q=Material`，确认 M3 搜索条、结果分组
+5. 搜索页：打开 `/search?__mirador=search&q=Material`，确认 M3 搜索条、结果分组
    圆角容器、高亮 mark 与继续搜索按钮。
 6. 压缩包：在含 ZIP 的目录打开压缩包虚拟目录页，确认下载压缩包按钮与包内条目列表。
 7. 导出：在 README.md 导出单文件 HTML 与离线包，确认可达的 `guide.md`、`sub/child.md`
@@ -43,7 +43,7 @@ cargo build --release
    在单文件跳到 `#pN` 目录列表页、离线包生成 `sub/index.html`，列表中的
    `child.md` 指向 `sub/child.md.html`/`child.md.html`；按文档实际用到的字体内嵌
    `data:font/woff2;base64,`（README 含代码无斜体时为 2 套，含斜体与代码时为 3 套），
-   离线包 `_mdview/offline.css` 同样按需内嵌并采用 Deflate 压缩；深色导出保留
+   离线包 `_mirador/offline.css` 同样按需内嵌并采用 Deflate 压缩；深色导出保留
    `--md-sys-color-surface: #121417`。
 8. 窄屏：390px 宽度下目录、文档、源码页无横向溢出；顶栏按钮仍为 40×40；主岛元信息
    隐藏编码与时间可选 chips，操作收进更多菜单；TOC 行为符合 F-50/F-56/F-110。

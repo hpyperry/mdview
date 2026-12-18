@@ -4,13 +4,13 @@ Rust 实现的断言分多组：
 
 | 文件 | 作用 | 命令 |
 |------|------|------|
-| `tests/render_compat.rs` | 渲染器回归（134 项）：内联/块/URL 重写/目标编码/引用式/data URI/裸 URL/放大包裹/属性转义/协议安全/性能 | `cargo test --test render_compat` |
-| `tests/golden.rs` + `tests/golden/` | 27 条 curated golden 的逐字节输出（accepted deviation 带 `note`） | `cargo test --test golden` |
-| `src/` 的 `#[cfg(test)]` | 模块内单元测试（90 项：render 11 / server 52 / encoding 8 / trust 7 / cli 5 / assets 1 / archive 6） | `cargo test --lib` |
+| `tests/render_compat.rs` | 渲染器回归（138 项）：内联/块/URL 重写/目标编码/引用式/data URI/裸 URL/放大包裹/属性转义/协议安全/性能 | `cargo test --test render_compat` |
+| `tests/golden.rs` + `tests/golden/` | 32 条 curated golden 的逐字节输出（accepted deviation 带 `note`） | `cargo test --test golden` |
+| `src/` 的 `#[cfg(test)]` | 模块内单元测试（140 项） | `cargo test --lib` |
 | `web/src/` | TypeScript 类型检查（岛运行时、Preact 组件、源码岛） | `npm --prefix web run typecheck` |
-| `selftest-rust.sh` | 真二进制的 black-box HTTP 断言（360 项：目录/渲染/源码/大源码全文分块/导航分层预载与 `dir` 校验/岛清单/下载/搜索/Trust/CSP/HTML 信任原文与未信任沙箱/子资源/压缩包虚拟目录与包内条目（ZIP 容器、tar.bz2/tar.xz）/SVG sandbox/安全/文件系统边界/文件尾斜杠/内部 URL 与同名文件碰撞/.markdown 与 .mdx/safe 搜索过滤/GBK 与 UTF-16 编码/charset/旧客户端子资源 MIME/导出 HTML 命令限制注入） | `bash tests/selftest-rust.sh` |
-| `trust-tty.sh` + `trust-tty.exp` | 真实 pty 下的信任询问、持久化、非 TTY 默认（9 项） | `bash tests/trust-tty.sh` |
-| `browser-probe.mjs` | headless Chrome 验收（631 项）：全宽内容面与顶栏对齐/固定主岛与岛内滚动/干净顶栏与内容区页头岛/统一 PageHead 页头/≥1280 分栏动效/源码页无下载/导航空闲预取与分层展开/三层边界与 `dir` 懒加载/悬停预热/深页 active 脊柱/目录只展开/文件导航/TOC 悬停文字大纲与 scroll-spy/搜索弹层与整行结果/渐进搜索分批与继续搜索/渲染块行定位/源码页头/HTML 信任原文与未信任第二 origin（module/storage/SW/fetch）/源码切换/右侧 TOC 常驻岛与细轨/目录列对齐/压缩包虚拟目录与包内预览（JAR/EPUB/CBZ、tar.bz2、xhtml 源码页）/SVG 直开脚本阻断/主题快速切换与状态反馈/引用块留白/导出图片与打印样式/旧引擎回退/岛水合/语言条/复制/放大/大源码分块/无 JS 全文/GBK 与 UTF-16 编码标签/导出 HTML 图片原字节内嵌与预算回退/导出 HTML 原始脚本行为与代码复制/链接文档递归内嵌与文件内 hash 导航/完整离线包下载 | `node tests/browser-probe.mjs` |
+| `selftest-rust.sh` | 真二进制的 black-box HTTP 断言（362 项：目录/渲染/源码/大源码全文分块/导航分层预载与 `dir` 校验/岛清单/下载/搜索/Trust/CSP/HTML 信任原文与未信任沙箱/子资源/压缩包虚拟目录与包内条目（ZIP 容器、tar.bz2/tar.xz）/SVG sandbox/安全/文件系统边界/文件尾斜杠/内部 URL 与同名文件碰撞/.markdown 与 .mdx/safe 搜索过滤/GBK 与 UTF-16 编码/charset/旧客户端子资源 MIME/导出 HTML 命令限制注入） | `bash tests/selftest-rust.sh` |
+| `trust-tty.sh` + `trust-tty.exp` | 真实 pty 下的信任询问、持久化、非 TTY 默认（10 项） | `bash tests/trust-tty.sh` |
+| `browser-probe.mjs` | headless Chrome 验收（631 项）：全宽内容面与顶栏对齐/固定主岛与岛内滚动/顶栏文件名/缝隙面包屑/主岛 sticky 功能区/统一 PageHead 页头/≥1280 分栏/源码页无下载/导航空闲预取与分层展开/三层边界与 `dir` 懒加载/悬停预热/深页 active 脊柱/目录只展开/文件导航/TOC 悬停文字大纲与 scroll-spy/搜索弹层与整行结果/渐进搜索分批与继续搜索/渲染块行定位/源码页头/HTML 信任原文与未信任第二 origin（module/storage/SW/fetch）/源码切换/右侧 TOC 常驻岛与细轨/目录列对齐/压缩包虚拟目录与包内预览（JAR/EPUB/CBZ、tar.bz2、xhtml 源码页）/SVG 直开脚本阻断/主题快速切换与状态反馈/引用块留白/导出图片与打印样式/旧引擎回退/缺失可选 API 降级模拟/岛水合/语言条/复制/放大/大源码分块/无 JS 全文/GBK 与 UTF-16 编码标签/导出 HTML 图片原字节内嵌与预算回退/导出 HTML 原始脚本行为与代码复制/链接文档递归内嵌与文件内 hash 导航/完整离线包下载 | `node tests/browser-probe.mjs` |
 | `visual-walkthrough.mjs` | 视觉巡检：自动生成临时夹具，像人工点击一样遍历目录/文档/源码/搜索/压缩包/Trust/错误页与主要浮层、暗色/移动/打印，共 34 个状态，保存截图、检查溢出/字体/Console/网络并生成画册 `index.html` | `node tests/visual-walkthrough.mjs` |
 | `perf-source.mjs` | 源码页性能预算：100 KB / 1 MB / 10 MB / 1 MB Rust（真实 Chrome，含末行完整性检查） | `node tests/perf-source.mjs` |
 | `smoke-artifact.sh` | 对已构建二进制做目录/渲染/资产/下载/CSP 冒烟（7 项） | `bash tests/smoke-artifact.sh <二进制>` |
@@ -55,7 +55,7 @@ Rust 实现的断言分多组：
 [`fixtures/README.md`](fixtures/README.md)；有夹具的目录应能直接作为 `--root`。
 
 `selftest-rust.sh` 会自动 `cargo build --release`，起临时服务、跑完自清理；
-可用 `MDVIEW_BIN=` 指向别的二进制，`PORT=` 换一组端口。
+可用 `MIRADOR_BIN=` 指向别的二进制，`PORT=` 换一组端口。
 `browser-probe.mjs` 需要 Node 22 与 Chrome/Chromium（`CHROME=` 可指定路径）；
 `trust-tty.sh` 需要 `expect`，缺失时跳过。
 
@@ -79,7 +79,7 @@ bash tests/selftest-rust.sh
 bash tests/trust-tty.sh
 node tests/browser-probe.mjs
 node tests/perf-source.mjs
-bash tests/smoke-artifact.sh target/release/mdview
+bash tests/smoke-artifact.sh target/release/mirador
 ```
 
 Agent 自主测试的 fixture、browser-use 流程、截图证据和报告格式见
@@ -102,8 +102,8 @@ Agent 自主测试的 fixture、browser-use 流程、截图证据和报告格式
   尖括号引用定义的字面回退（accepted）、任意 `data:image/*;…` 在链接与图片
   位置放行、非图片/无分号拒绝、payload 引号转义、缩放链接与 `src` 逐字节相同。
 - **裸 URL（comrak 行为）**：`https`/`http`、尾随半角标点、括号配平、查询串
-  只转义一次；`www.`、裸邮箱、全角句号吞进 URL、`&copy;` 截断 URL 都是
-  comrak 的既定行为（ADR 0040），测试里显式标注。
+  只转义一次；`www.`、裸邮箱、`&copy;` 截断 URL 是 comrak 的既定行为（ADR 0040）；
+  中文全角句末标点与 U+3000 空白的尾部裁切是保留的服务器行为，测试里显式标注。
 - **安全**：`javascript:`/`vbscript:`/`file:`/非法 `data:`/`vscode:` 拒绝，
   安全协议保留，生成的 `<a>`/`<img>` 属性白名单，alt/title 引号不能逃逸，
   autolink 注入被转义，NUL 不产生可执行 scheme。
@@ -115,7 +115,7 @@ Agent 自主测试的 fixture、browser-use 流程、截图证据和报告格式
 
 ## 其他套件
 
-- **golden**：`tests/golden/cases.jsonl` 的 27 条输入与 `expected/*.html`
+- **golden**：`tests/golden/cases.jsonl` 的 32 条输入与 `expected/*.html`
   逐字节比较。有意修改渲染器后运行
   `cargo run --example golden -- --update` 并审阅 diff；`note` 字段标记
   accepted deviation。P0 的 markdown-it 差分 oracle 仍在 `tools/spike/`。

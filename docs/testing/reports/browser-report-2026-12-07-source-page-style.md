@@ -1,6 +1,6 @@
 # 非文档页无阴影与源码行号 测试报告（2026-12-07）
 
-- 关联：Issue [#86](https://github.com/hpyperry/mdview/issues/86) / [#87](https://github.com/hpyperry/mdview/issues/87) / F-106 / F-107
+- 关联：Issue [#86](https://github.com/hpyperry/mirador/issues/86) / [#87](https://github.com/hpyperry/mirador/issues/87) / F-106 / F-107
 - 夹具：[`tests/fixtures/source-page-style/README.md`](../../../tests/fixtures/source-page-style/README.md)
 - 类型：browser（含服务端断言）
 
@@ -14,7 +14,7 @@
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Chrome 158.0.8127.108（headless，CDP + 应用内浏览器） |
 | 被测根 | 仓库根 `--root .`、`tests/fixtures/large-source-highlight/root` |
-| 入口 | `/src/render.rs`、`/big.rs`、`/`、`/search?__mdview=search` |
+| 入口 | `/src/render.rs`、`/big.rs`、`/`、`/search?__mirador=search` |
 
 ## 自动套件
 
@@ -24,7 +24,7 @@
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=445 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 
 新增断言（源码分块段）：`源码页主岛无阴影`、`行号 12px 且无分隔线`、
 `行号列横向吸顶`、`源码页挂载 minimap 岛`、`minimap 有图形与视口框`、
@@ -39,7 +39,7 @@
 | 编号 | 场景 | 操作 | 预期 | 结果 | 证据 |
 |---|---|---|---|---|---|
 | F-106 | 小源码页 | 打开 `/src/render.rs` | 主岛无阴影、只留描边；行号 12px、无竖线；行号与代码基线对齐 | 通过 | [`source-page-style.png`](../evidence/2026-12-07/source-page-style.png) |
-| F-106 | 目录与搜索页 | 打开 `/`、`/search?__mdview=search` | 主岛无阴影，列表/结果区只留描边 | 通过 | [`non-doc-card-flat.png`](../evidence/2026-12-07/non-doc-card-flat.png) |
+| F-106 | 目录与搜索页 | 打开 `/`、`/search?__mirador=search` | 主岛无阴影，列表/结果区只留描边 | 通过 | [`non-doc-card-flat.png`](../evidence/2026-12-07/non-doc-card-flat.png) |
 | F-106 | 分块源码 | 打开 `/big.rs`，横向滚动长行文件 | 行号栏 `position: sticky`、不随代码滑走；仍可点 `#L<n>` 高亮 | 通过 | 探针 `行号列横向吸顶` |
 | F-106 | 深色主题 | 切深色后看源码页 | 行号、minimap、视口框与描边跟随主题 | 通过 | 人工目视 |
 | F-107 | 源码 minimap | 打开 `/src/render.rs`，滚动到 45%，再打开页内查找 | 右侧 128px 缩略图只占内容区域；查找框右移让开缩略图；原生滚动条在源码页隐藏；视口框跟随滚动；回顶按钮左移不重叠 | 通过 | [`source-minimap.png`](../evidence/2026-12-07/source-minimap.png) |

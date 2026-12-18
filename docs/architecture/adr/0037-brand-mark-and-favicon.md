@@ -1,6 +1,6 @@
 品牌标记与 favicon
 
-- Status: accepted
+- Status: superseded by [ADR 0043](0043-home-icon-no-brand-mark.md)（品牌标记、顶栏 logo 与 favicon 已移除，首页入口改为 home 图标）
 - Date: 2026-11-11
 
 ## 背景

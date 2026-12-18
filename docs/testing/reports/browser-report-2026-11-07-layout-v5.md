@@ -45,7 +45,7 @@ e31970c fix: 顶栏恢复三控件，页面身份回到内容区页头岛
 | TTY Trust | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=332 FAIL=0 |
 | 源码页性能 | `node tests/perf-source.mjs` | 4 项预算全过（114/76/104/74 ms） |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 | 汇总 | `bash tests/run-all.sh` | `ALL LOCAL CHECKS PASSED` |
 
 本次没有推送，因此没有远程 CI run；以上为本机完整 `run-all.sh` 结果。
@@ -87,7 +87,7 @@ e31970c fix: 顶栏恢复三控件，页面身份回到内容区页头岛
 
 - 转场动画只验证了 `animationName=card-enter`、`240ms` 与 reduced-motion 关闭，
   没有逐帧录屏。
-- 文件夹 zip 的临时文件清理用「下载完成后查找 `mdview-zip-*` 为空」验证；
+- 文件夹 zip 的临时文件清理用「下载完成后查找 `mirador-zip-*` 为空」验证；
   进程被杀、客户端长时间挂起等异常仅由 `CleanupFile` Drop + token TTL 兜底。
 
 ## 覆盖缺口

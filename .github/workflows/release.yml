@@ -45,12 +45,12 @@ jobs:
       - name: Build (musl)
         if: contains(matrix.target, 'linux-musl')
         env:
-          MDVIEW_WEB_PREBUILT: web/dist
+          MIRADOR_WEB_PREBUILT: web/dist
         run: cross build --release --locked --target ${{ matrix.target }}
       - name: Build (native)
         if: ${{ !contains(matrix.target, 'linux-musl') }}
         env:
-          MDVIEW_WEB_PREBUILT: web/dist
+          MIRADOR_WEB_PREBUILT: web/dist
         run: cargo build --release --locked --target ${{ matrix.target }}
       - name: Package (unix)
         if: runner.os != 'Windows'
@@ -58,9 +58,9 @@ jobs:
         run: |
           ref="${GITHUB_REF_NAME:-dev}"
           ref="${ref//\//-}"
-          name="mdview-${ref}-${{ matrix.target }}"
+          name="mirador-${ref}-${{ matrix.target }}"
           mkdir -p "dist/$name"
-          cp "target/${{ matrix.target }}/release/mdview" "dist/$name/"
+          cp "target/${{ matrix.target }}/release/mirador" "dist/$name/"
           cp README.md LICENSE THIRD-PARTY-NOTICES.md "dist/$name/"
           tar -czf "dist/$name.tar.gz" -C dist "$name"
       - name: Package (windows)
@@ -70,14 +70,14 @@ jobs:
           $ref = $env:GITHUB_REF_NAME
           if (-not $ref) { $ref = "dev" }
           $ref = $ref -replace '/', '-'
-          $name = "mdview-$ref-x86_64-pc-windows-msvc"
+          $name = "mirador-$ref-x86_64-pc-windows-msvc"
           New-Item -ItemType Directory -Force -Path "dist/$name" | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/mdview.exe" "dist/$name/"
+          Copy-Item "target/${{ matrix.target }}/release/mirador.exe" "dist/$name/"
           Copy-Item README.md, LICENSE, THIRD-PARTY-NOTICES.md "dist/$name/"
           Compress-Archive -Path "dist/$name/*" -DestinationPath "dist/$name.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: mdview-${{ matrix.target }}
+          name: mirador-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
 
@@ -89,7 +89,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: mdview-*
+          pattern: mirador-*
           merge-multiple: true
           path: release
       - name: Checksums

@@ -1,7 +1,7 @@
 # HTML 第二 origin 浏览器验收报告（2026-11-06）
 
-关联：[Issue #52](https://github.com/hpyperry/mdview/issues/52) ·
-[PR #53](https://github.com/hpyperry/mdview/pull/53) ·
+关联：[Issue #52](https://github.com/hpyperry/mirador/issues/52) ·
+[PR #53](https://github.com/hpyperry/mirador/pull/53) ·
 [ADR 0025](../../architecture/adr/0025-html-second-origin.md)。
 功能：F-75 / F-77 / F-96。
 
@@ -30,7 +30,7 @@
 | 浏览器探针 | `node tests/browser-probe.mjs` | **PASS=271 FAIL=0** |
 | TTY 信任 | `bash tests/trust-tty.sh` | **PASS=9 FAIL=0** |
 | 源码页性能 | `node tests/perf-source.mjs` | **4 项预算通过** |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | **PASS=7 FAIL=0** |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | **PASS=7 FAIL=0** |
 | 全量本地验收 | `bash tests/run-all.sh` | **ALL LOCAL CHECKS PASSED** |
 
 合并前 CI（run `42222682255`）8/8 通过：macOS 15、Ubuntu、Windows 的 test/build，
@@ -54,7 +54,7 @@
   `document.body.dataset.page = source`；“预览”链接为
   `http://127.0.0.1:8271/index.html`，“源码”为 `/index.html?raw=1`。
 - AirGap 两个页面的 `location.origin` 都是 `http://127.0.0.1:8273`，
-  `navigator.serviceWorker` 可用，console errors 为空；页面没有 mdview 外壳、
+  `navigator.serviceWorker` 可用，console errors 为空；页面没有 mirador 外壳、
   `html-toolbar` 或 iframe。
 
 ## 黑盒证据
@@ -74,7 +74,7 @@
 - 没有发现新的产品问题；sandbox 下的 storage/SW/module/CORS 报错在第二 origin
   上全部消失。
 - 旧 `airgap.html` 单文件仍从 `fastly.jsdelivr.net` 取 zxing wasm，离线/被墙时
-  会出现 `ERR_NAME_NOT_RESOLVED`。这是该页面自身的外部依赖，不属于 mdview；
+  会出现 `ERR_NAME_NOT_RESOLVED`。这是该页面自身的外部依赖，不属于 mirador；
   本次用 `web/dist`（本地 wasm）验证。
 
 ## 覆盖缺口

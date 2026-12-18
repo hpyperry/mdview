@@ -1,6 +1,6 @@
 # 导出 HTML 原始内容行为与代码复制按钮测试报告（2026-12-15）
 
-- 关联：Issue [#109](https://github.com/hpyperry/mdview/issues/109) / F-113 / F-104 / F-57 / F-95
+- 关联：Issue [#109](https://github.com/hpyperry/mirador/issues/109) / F-113 / F-104 / F-57 / F-95
 - 夹具：[`tests/fixtures/export-html-raw-behavior/README.md`](../../../tests/fixtures/export-html-raw-behavior/README.md)
 - 类型：browser（含 file:// 离线脚本执行、剪贴板交互、无 JS 与打印检查）
 
@@ -80,10 +80,10 @@ textarea + `execCommand('copy')` 回退；回退失败显示“复制失败”�
 
 ## 发现
 
-- `sanitizeExport()` 已从 HTML 导出路径移除；导出文件脱离 mdview 的 Trust/CSP，
+- `sanitizeExport()` 已从 HTML 导出路径移除；导出文件脱离 mirador 的 Trust/CSP，
   Markdown 裸 HTML 的 `script`/事件属性/iframe/form/协议按原始 HTML 行为保留。
-  mdview 服务端页面的 CSP/Trust 不变，预览页里脚本仍不执行（探针已验证
-  `window.__mdviewRawScript === undefined`）。这改变了 F-104 原先“导出前剥离可执行内容”
+  mirador 服务端页面的 CSP/Trust 不变，预览页里脚本仍不执行（探针已验证
+  `window.__miradorRawScript === undefined`）。这改变了 F-104 原先“导出前剥离可执行内容”
   的约定，已同步更新 features.md 与夹具说明。
 - 导出器只追加一段白名单内联脚本（无外链），负责 Markdown 代码块复制：
   使用 `code.textContent` 复制原文，支持 `navigator.clipboard` 与 textarea +

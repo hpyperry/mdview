@@ -1,6 +1,6 @@
 # 干净顶栏与页头岛测试报告（2026-11-07）
 
-- 关联：Issue [#67](https://github.com/hpyperry/mdview/issues/67) / PR（待建）/ F-29、F-45、F-100
+- 关联：Issue [#67](https://github.com/hpyperry/mirador/issues/67) / PR（待建）/ F-29、F-45、F-100
 - 夹具：`tests/fixtures/page-head/README.md`
 - 类型：browser（浏览器/视觉）
 
@@ -14,7 +14,7 @@
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 156.0.8078.80（headless） |
 | 被测根 | `tests/fixtures/toc-all-levels/root` |
-| 启动 | `target/release/mdview --root tests/fixtures/toc-all-levels/root --trust --port 8005 --port-tries 0` |
+| 启动 | `target/release/mirador --root tests/fixtures/toc-all-levels/root --trust --port 8005 --port-tries 0` |
 
 ## 自动套件
 

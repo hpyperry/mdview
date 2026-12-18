@@ -1,6 +1,6 @@
 # 岛屿前端与内容主导的全宽外壳
 
-- Status: accepted；左侧当前目录侧栏与正文预留导航列由 [ADR 0013](0013-full-site-navigation-island.md) 更新；TOC 细轨改为悬停展开 文字大纲；页头改为横跨内容面，搜索结果行定位由 [ADR 0014](0014-markdown-line-target.md) 补充（决策 5）。宽度与分栏由 [ADR 0028](0028-full-width-shell-and-toc-split.md) 更新（2026-11-06）。
+- Status: accepted；本文的初始岛清单（`theme`/`zoom` 等）已过时：左侧当前目录侧栏与正文预留导航列由 [ADR 0013](0013-full-site-navigation-island.md) 更新，导航预载/展开由 [ADR 0020](0020-nav-layered-preload.md) 修订，TOC 岛/细轨由 [ADR 0026](0026-toc-island-layout.md) 更新，页头改为顶栏文件名 + 缝隙面包屑 + 主岛功能区（[ADR 0027](0027-page-head-component.md) / [ADR 0034](0034-topbar-title-gap-crumb-island-head.md)），宽度与分栏由 [ADR 0028](0028-full-width-shell-and-toc-split.md) / [ADR 0036](0036-wide-content-group.md) 更新，视觉由 [ADR 0042](0042-material-design-system.md) / [ADR 0045](0045-unified-material-3-language.md) 更新。现行岛清单为 `web/src/islands.ts` 的 17 个岛（appearance/nav/search/islandhead/filetools/dirzip/dirrows/more/totop/toc/linetarget/code/media/source/minimap/scrollbar/export），水合时机与失败隔离原则仍有效。
 - Date: 2026-10-20
 
 原前端是一个 `assets/mdview.js` IIFE：所有页面加载同一份脚本，DOMContentLoaded

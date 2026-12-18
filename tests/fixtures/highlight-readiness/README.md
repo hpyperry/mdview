@@ -15,7 +15,7 @@
    预期：代码块与 Markdown 源码都出现 `hljs` 类和语法 `span`，控制台无 island 错误。
 
 2. 手工复现可使用任意含代码围栏的 Markdown 文件：
-   - 启动 `./target/release/mdview --root <含 md 的目录> --trust --port 8003 --port-tries 0`；
+   - 启动 `./target/release/mirador --root <含 md 的目录> --trust --port 8003 --port-tries 0`；
    - DevTools Network 里把 `/_assets/highlight.js` 限速到 Slow 3G 或加 700ms 延迟；
    - 打开 `/page.md` 与 `/page.md?raw=1`。
    预期：等脚本到达后自动补高亮，不需要刷新。

@@ -1,6 +1,6 @@
 # 导出样例：图片与 PDF
 
-这一段用来检查导出图片的浅色背景、正文字体、行内代码 `mdview --root .` 与链接
+这一段用来检查导出图片的浅色背景、正文字体、行内代码 `mirador --root .` 与链接
 [示例链接](https://example.com/)。
 
 ## 代码块
@@ -11,7 +11,7 @@ def greet(name: str) -> str:
 
 
 if __name__ == "__main__":
-    print(greet("mdview"))
+    print(greet("mirador"))
 ```
 
 ## 表格

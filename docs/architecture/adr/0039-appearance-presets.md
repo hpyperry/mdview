@@ -1,6 +1,6 @@
 # 外观预设：风格与明暗分离
 
-- Status: superseded by [0042](0042-material-design-system.md)（2026-12-17 起单一 Material 3 风格，移除 xcode/classic 预设与 data-style）
+- Status: superseded by [0042](0042-material-design-system.md)（2026-12-17 起单一 Material 3 风格，移除 xcode/classic 预设与 data-style；对应夹具、报告与截图已随 2026-12-19 文档整理删除）
 - Date: 2026-12-07
 
 现有外观只有主题三态（[F-54](../../reference/features.md)），排版与配色写死在
@@ -44,6 +44,7 @@
 - `theme` 岛改名为 `appearance`，负责浮层、偏好存储与状态说明；`data-islands` 清单
   与相关测试同步更新。
 - 明暗按钮从「点一下循环」变成浮层里的三选一，F-54 的交互口径随之更新。
-- 新增 [F-103](../../reference/features.md)；复测夹具
-  `tests/fixtures/appearance-presets/`，报告见
-  `docs/testing/reports/browser-report-2026-12-07-appearance-presets.md`。
+- 新增 [F-103](../../reference/features.md)。原复测夹具
+  `tests/fixtures/appearance-presets/` 与报告
+  `docs/testing/reports/browser-report-2026-12-07-appearance-presets.md` 已随
+  2026-12-19 文档整理删除；本 ADR 已被 ADR 0042 取代。

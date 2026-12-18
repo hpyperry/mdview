@@ -8,8 +8,9 @@
 
 2026-12-17 的生产迁移虽然引入了 M3 token 与 Roboto / Material Symbols，但浅色
 GitHub 蓝与深色 Dracula 紫仍是两套色相，文件类型仍使用 40 个彩色 SVG，主岛元信息
-仍是点分隔纯文本。2026-12-18 的 `docs/prototypes/material-unified/` 原型重新收束
-设计语言，用户确认进入生产开发；因长时间阅读紫罗兰色易疲劳，种子色后调整为低饱和雾蓝灰 `#5E6E82`，并保留“后续可调整种子色”的空间。
+仍是点分隔纯文本。2026-12-18 的统一设计原型重新收束设计语言，用户确认进入生产
+开发；因长时间阅读紫罗兰色易疲劳，种子色后调整为低饱和雾蓝灰 `#5E6E82`，并保留
+“后续可调整种子色”的空间。评审原型已随 2026-12-19 文档整理删除。
 
 ## 决定
 
@@ -53,6 +54,5 @@ GitHub 蓝与深色 Dracula 紫仍是两套色相，文件类型仍使用 40 个
   `assets/file-icons/LICENSE-material-design-icons.txt` 记录 Apache-2.0 来源。
 - 种子色调整仍需重新生成浅/深/系统深色 token 并同步缩略图/证据；原型与生产共用
   同一套语义角色。
-- 关联：[统一原型画廊](../../prototypes/material-unified/README.md) ·
-  [原型报告](../../testing/reports/browser-report-2026-12-18-material-unified.md) ·
-  [生产测试报告](../../testing/reports/browser-report-2026-12-18-material-unified-production.md)
+- 关联：[生产测试报告](../../testing/reports/browser-report-2026-12-18-material-unified-production.md)
+  （原型画廊与原型报告已随 2026-12-19 文档整理删除）。

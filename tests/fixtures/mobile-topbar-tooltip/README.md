@@ -6,7 +6,7 @@
 本夹具是 README-only：直接使用仓库根启动即可。
 
 ```bash
-./target/release/mdview --root . --trust --port 8618
+./target/release/mirador --root . --trust --port 8618
 ```
 
 1. 打开 `http://127.0.0.1:8618/`，把窗口调到 390px。

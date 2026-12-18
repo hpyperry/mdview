@@ -1,6 +1,6 @@
 # 导出 HTML 图片离线内嵌与导出限制参数测试报告（2026-12-15）
 
-- 关联：Issue [#108](https://github.com/hpyperry/mdview/issues/108) / F-112 / F-104 / F-95
+- 关联：Issue [#108](https://github.com/hpyperry/mirador/issues/108) / F-112 / F-104 / F-95
 - 夹具：[`tests/fixtures/export-html-image-inline/README.md`](../../../tests/fixtures/export-html-image-inline/README.md)
 - 类型：browser（含 Rust 单测、黑盒 HTTP 与 file:// 离线视觉检查）
 

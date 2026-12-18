@@ -1,7 +1,7 @@
 # TOC 全层级与深色导航三角复测文档
 
-- 关联：Issue [#34](https://github.com/hpyperry/mdview/issues/34) / Issue [#65](https://github.com/hpyperry/mdview/issues/65) / F-45 / F-50 / F-51 / F-52
-- 关联测试报告：`docs/testing/reports/browser-report-2026-11-06-shell-layout.md`
+- 关联：Issue [#34](https://github.com/hpyperry/mirador/issues/34) / Issue [#65](https://github.com/hpyperry/mirador/issues/65) / F-45 / F-50 / F-51 / F-52
+- 关联测试报告：`docs/testing/reports/browser-report-2026-11-06-shell-layout.md`（历史布局报告；现行断点与两列轨道规则见 ADR 0028/0036 与 `browser-report-2026-11-11-wide-layout.md`）
 - 夹具根：`tests/fixtures/toc-all-levels/root/`
 
 用于人工复测两件事：
@@ -15,7 +15,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/toc-all-levels/root --trust --port 8005 --port-tries 0
+./target/release/mirador --root tests/fixtures/toc-all-levels/root --trust --port 8005 --port-tries 0
 ```
 
 打开 `http://127.0.0.1:8005/`。
@@ -37,18 +37,18 @@ cargo build --release
      直接列出 7 个标题；正文主岛铺满 `.app` 并与顶栏左右对齐，分栏后只收右边缘，
      正文阅读行不变；目录岛不显示“本页目录”标题与数量徽标；当前项只用左侧强调条
      + 蓝色文字，不铺整行底色；目录岛底部有“回到顶部”；
-   - 进入 Markdown 页时主岛从整宽平滑收到“正文 + 目录岛”，约 240ms；正文文字
-     位置和行宽不跳动；
+   - 两列轨道从首帧就存在，不发生宽度跳变；TOC 岛挂载时只播放约 240ms 淡入，
+     正文文字位置和行宽不跳动；
    - 1200px：右侧是 24px 细轨，有 7 个刻度；悬停某个刻度只显示该标题浮层，
      点顶部按钮才展开完整大纲；回顶按钮在细轨左侧，不重叠；
    - 1000px：目录回到正文顶部，是可折叠的“本页目录（7）”。
 
 2. 在 1440px 下把鼠标移到正文区域向下滚轮。
    预期：顶栏、主岛和右侧 TOC 岛位置都不动，只有主岛里的正文滚动；页面 body
-   不滚动，主岛顶部标题栏会随正文一起滚出岛内。目录页、源码页和搜索结果也应在
+   不滚动，主岛顶部 sticky 功能区保持可见。目录页、源码页和搜索结果也应在
    岛内滚动，而不是整页上移。横向双指滑动仍应触发浏览器前进/后退，不被主岛拦截。
 
-3. 切换到深色主题（顶栏主题按钮切到“深色”）。
+3. 打开顶栏外观按钮，在 Material 3 浮层里选择“深色”。
    预期：宽屏的常驻目录岛背景/边框/当前项与正文一致；1200px 的未选中刻度
    仍可辨认（使用 `--border-strong`，不是几乎隐形的 `--border`）；当前项仍用
    强调色。

@@ -9,7 +9,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/audit-fixes-2026-12-18 --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/audit-fixes-2026-12-18 --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/doc.md`

@@ -21,7 +21,7 @@
 ## 代码块
 
 ```bash
-target/release/mdview --root . --trust --port 8000
+target/release/mirador --root . --trust --port 8000
 ```
 
 ### 表格

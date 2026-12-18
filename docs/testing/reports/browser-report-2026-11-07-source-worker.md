@@ -1,6 +1,6 @@
 # 源码页铺满与大块高亮 Worker 测试报告（2026-11-07）
 
-- 关联：PR（待创建）/ 上一版 Issue [#74](https://github.com/hpyperry/mdview/issues/74)
+- 关联：PR（待创建）/ 上一版 Issue [#74](https://github.com/hpyperry/mirador/issues/74)
 - 夹具：`tests/fixtures/layout-v5/README.md`（大源码场景以仓库根为 `--root`）
 - 类型：browser（浏览器/视觉）+ 后端回归
 
@@ -27,7 +27,7 @@
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=338 FAIL=0 |
 | TTY Trust | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | 性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
-| artifact | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 | 汇总 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |
 
 新增断言：大单块不分块、Worker 请求出现、Worker 后 `code.hljs`、
@@ -47,7 +47,7 @@
 
 - 初次实现把 `.source-wrap` 的 `min-height` 设为 0，长源码变成内层滚动容器，
   “滚动后继续着色”失败；移除该属性后恢复 `.content-card` 单滚动容器。
-- Worker 路由需要在 `MDVIEW_WEB_PREBUILT` 发布构建中也被复制；`build.rs` 已补齐
+- Worker 路由需要在 `MIRADOR_WEB_PREBUILT` 发布构建中也被复制；`build.rs` 已补齐
   `hlworker.js`。
 - Markdown 超大围栏块仍保留“高亮已关闭”，未迁移。
 

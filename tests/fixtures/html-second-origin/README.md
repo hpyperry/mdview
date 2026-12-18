@@ -1,6 +1,6 @@
 # HTML 第二 origin 复测夹具
 
-关联：[Issue #52](https://github.com/hpyperry/mdview/issues/52) · PR #53
+关联：[Issue #52](https://github.com/hpyperry/mirador/issues/52) · PR #53
 
 这个夹具是一个最小应用型 HTML：ES module、`sessionStorage`、Service Worker、
 相对 `fetch()`、CSS 与 JSON。它用来验证未信任根不再进入 sandbox iframe，而是
@@ -14,18 +14,18 @@
 cargo build --release
 
 # 未信任根：主 origin 8010，第二 origin 8011
-./target/release/mdview \
+./target/release/mirador \
   --root tests/fixtures/html-second-origin \
   --untrusted --host 127.0.0.1 \
   --port 8010 --port-tries 0 --html-port 8011
 
 # 对照：trusted 根（HTML 在主 origin 原文）
-./target/release/mdview \
+./target/release/mirador \
   --root tests/fixtures/html-second-origin \
   --trust --host 127.0.0.1 --port 8020 --port-tries 0
 
 # 对照：--safe（只给源码，不启动第二 origin）
-./target/release/mdview \
+./target/release/mirador \
   --root tests/fixtures/html-second-origin \
   --safe --host 127.0.0.1 --port 8030 --port-tries 0
 ```
@@ -61,7 +61,7 @@ sw: registered
 mime: ok
 ```
 
-页面没有 mdview 顶栏、面包屑、`html-toolbar` 或 iframe。DevTools Console 应为空；
+页面没有 mirador 顶栏、面包屑、`html-toolbar` 或 iframe。DevTools Console 应为空；
 不应出现 `sessionStorage ... sandboxed`、`ServiceWorker ... sandboxed` 或
 module CORS 错误。
 
@@ -71,7 +71,7 @@ module CORS 错误。
 curl -sI http://127.0.0.1:8011/app.js
 curl -sI http://127.0.0.1:8011/app.css
 curl -sI http://127.0.0.1:8011/data.json
-curl -sI http://127.0.0.1:8011/_nav?__mdview=nav
+curl -sI http://127.0.0.1:8011/_nav?__mirador=nav
 curl -sI http://127.0.0.1:8011/_assets/app.js
 ```
 
@@ -80,14 +80,14 @@ curl -sI http://127.0.0.1:8011/_assets/app.js
 - `app.js` → `text/javascript; charset=utf-8`
 - `app.css` → `text/css; charset=utf-8`
 - `data.json` → `application/json; charset=utf-8`
-- `/_nav?__mdview=nav` 与 `/_assets/app.js` → `404` 纯文本，没有 mdview JSON/资产
+- `/_nav?__mirador=nav` 与 `/_assets/app.js` → `404` 纯文本，没有 mirador JSON/资产
 - `/` 与任何目录 → `404`，没有第二套目录 UI
 
 ### 3. 源码页与预览 tab
 
 打开 `http://127.0.0.1:8010/index.html?raw=1`：
 
-- 仍是主 origin 的 mdview 源码页；
+- 仍是主 origin 的 mirador 源码页；
 - 顶部 `预览 / 源码` 两个 tab；
 - “预览”链接是 `http://127.0.0.1:8011/index.html`；
 - 页面里没有 iframe。
@@ -103,7 +103,7 @@ curl -sI http://127.0.0.1:8011/_assets/app.js
 
 ```bash
 # 占用 8011 后，主 origin 仍应能启动，第二 origin 顺延到 8012
-./target/release/mdview --root tests/fixtures/html-second-origin \
+./target/release/mirador --root tests/fixtures/html-second-origin \
   --untrusted --host 127.0.0.1 --port 8010 --port-tries 0 --html-port 8011
 ```
 

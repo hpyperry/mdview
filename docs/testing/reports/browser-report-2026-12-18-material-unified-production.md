@@ -1,9 +1,8 @@
 # 统一 Material 3 设计语言生产开发测试报告（2026-12-18）
 
-- 关联：Issue [#132](https://github.com/hpyperry/mdview/issues/132) / F-121
+- 关联：Issue [#132](https://github.com/hpyperry/mirador/issues/132) / F-121
 - 夹具：`tests/fixtures/material-design/README.md`（可直接作为 `--root`）
-- 原型：[`docs/prototypes/material-unified/README.md`](../../prototypes/material-unified/README.md) ·
-  [原型报告](browser-report-2026-12-18-material-unified.md)
+- 原型：设计评审原型已随文档整理删除；现行视觉以本报告与 ADR 0045 为准
 - ADR：[0045 统一 Material 3 设计语言](../../architecture/adr/0045-unified-material-3-language.md)
 - 类型：browser（视觉 + 交互 + 导出）、Rust 单测、黑盒与性能/冒烟
 
@@ -16,7 +15,7 @@
 | 平台 | macOS 27.2.1 arm64 |
 | Rust / Node | rustc 1.96.0（edition 2024）/ Node v22.22.3 |
 | 浏览器 | Google Chrome 159.0.8154.108 headless |
-| 被测根 | `tests/fixtures/material-design/`（`./target/debug/mdview --root ... --trust --port 8005`；全量探针自带临时夹具） |
+| 被测根 | `tests/fixtures/material-design/`（`./target/debug/mirador --root ... --trust --port 8005`；全量探针自带临时夹具） |
 | 证据 | `docs/testing/evidence/2026-12-18/material-unified-production/` |
 
 ## 自动套件
@@ -33,7 +32,7 @@
 | 浏览器探针 | `node tests/browser-probe.mjs` | `PASS=627 FAIL=0`（含 TOC 尾部、搜索高亮、按需字体、斜体、目录导出与文件图标回归断言） |
 | 视觉巡览 | `node tests/visual-walkthrough.mjs` | 34/34 通过（雾蓝灰深浅主题与中性文件图标） |
 | 源码页性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | `PASS=7 FAIL=0` |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | `PASS=7 FAIL=0` |
 | 全量本地验收 | `bash tests/run-all.sh` | `ALL LOCAL CHECKS PASSED` |
 
 ## 实现摘要
@@ -118,7 +117,7 @@
 | F-121 | 文档页（深色） | 深色主题打开 `/guide.md` | 蓝灰炭黑 surface、深色更新后的 chips/代码/表格/TOC 对比度正常 | 通过 | `../evidence/2026-12-18/material-unified-production/doc-dark.png` |
 | F-121 | 外观浮层 | 点击 `#appearance-toggle` | M3 menu 圆角浮层、固定 Material 3 与系统/浅色/深色三态、选中态 tonal 底色 | 通过 | `../evidence/2026-12-18/material-unified-production/appearance.png` |
 | F-121 | 源码页 | 打开 `/demo.rs` | 行号/源码 Roboto Mono 对齐且行号区无独立底色、M3 条形 minimap、带图标 meta chips、无旧下载按钮 | 通过 | `../evidence/2026-12-18/material-unified-production/source.png` |
-| F-121 | 搜索页 | 打开 `/search?__mdview=search&q=Material` | 52px M3 搜索条、带图标结果徽标、圆角结果分组、统一 primary-container 雾蓝灰高亮 mark | 通过 | `../evidence/2026-12-18/material-unified-production/search.png` |
+| F-121 | 搜索页 | 打开 `/search?__mirador=search&q=Material` | 52px M3 搜索条、带图标结果徽标、圆角结果分组、统一 primary-container 雾蓝灰高亮 mark | 通过 | `../evidence/2026-12-18/material-unified-production/search.png` |
 | F-121 | 错误页 | 打开 `/missing.md` | 居中 tonal 错误图标、标题、说明与 filled 返回首页按钮 | 通过 | `../evidence/2026-12-18/material-unified-production/error.png` |
 | F-121 | 目录页 390px | 390×844 打开 `/` | 隐藏大小/时间列，统一中性底块的单色图标与下载按钮可见，无横向溢出 | 通过 | `../evidence/2026-12-18/material-unified-production/mobile-directory.png` |
 | F-121 | 文档页 390px | 390×844 打开 `/guide.md` | 顶栏 40px 按钮、元信息保留类型/大小/行数并隐藏可选 chips、操作收起为更多、表格横向滚动不溢出 | 通过 | `../evidence/2026-12-18/material-unified-production/mobile-doc.png` |

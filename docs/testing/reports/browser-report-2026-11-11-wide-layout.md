@@ -43,7 +43,7 @@
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=344 FAIL=0 |
 | TTY Trust | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | 性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
-| artifact | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 | CSS 基线 | `node tests/check-css-baseline.mjs` | ok |
 | 文档链接 | `node tests/check-doc-links.mjs` | ok |
 | 汇总 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |
@@ -66,7 +66,7 @@
 | F-50 | 2560 深色 | 切换深色 | 两块面板的底色/边框与浅色布局一致 | 通过 | [`../evidence/2026-11-11/wide-layout-2560-doc-dark.png`](../evidence/2026-11-11/wide-layout-2560-doc-dark.png) |
 | F-20 | 2560 目录页 | 打开 `/` | 主岛铺满；列表仍 1100px 居中 | 通过 | [`../evidence/2026-11-11/wide-layout-2560-dir.png`](../evidence/2026-11-11/wide-layout-2560-dir.png) |
 | F-33 | 2560 源码页 | 打开 `/code.rs?raw=1` | 代码背景与行号栏铺满主岛 | 通过 | [`../evidence/2026-11-11/wide-layout-2560-source.png`](../evidence/2026-11-11/wide-layout-2560-source.png) |
-| F-30 | 2560 搜索页 | `/search?__mdview=search&q=正文` | 页头与结果限宽到阅读行宽 + TOC 宽度并居中 | 通过 | [`../evidence/2026-11-11/wide-layout-2560-search.png`](../evidence/2026-11-11/wide-layout-2560-search.png) |
+| F-30 | 2560 搜索页 | `/search?__mirador=search&q=正文` | 页头与结果限宽到阅读行宽 + TOC 宽度并居中 | 通过 | [`../evidence/2026-11-11/wide-layout-2560-search.png`](../evidence/2026-11-11/wide-layout-2560-search.png) |
 | F-50 | 1440 | 打开 `/guide.md` | 主岛 16–1205；目录岛 1237–1424；间隔 32；正文 1145 | 通过 | [`../evidence/2026-11-11/wide-layout-1440-doc.png`](../evidence/2026-11-11/wide-layout-1440-doc.png) |
 | F-50 | 1280 临界 | 打开 `/guide.md` | 仍为常驻目录岛；主岛 1050、目录岛 166 | 通过 | [`../evidence/2026-11-11/wide-layout-1280-doc.png`](../evidence/2026-11-11/wide-layout-1280-doc.png) |
 | F-50 | 1200 细轨 | 打开 `/long.md` | 24px 细轨，回顶按钮右移 46px | 通过 | [`../evidence/2026-11-11/wide-layout-1200-rail.png`](../evidence/2026-11-11/wide-layout-1200-rail.png) |

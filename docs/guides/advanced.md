@@ -1,35 +1,36 @@
 # 边界与约定
 
-这篇文档列出新实现（Rust + comrak）**容易踩的边界**，方便判断渲染结果是不是预期。
-总原则：核心语义与视觉对齐 VS Code 1.142；linkify / reference definition /
-front matter / URL 与 alt 的硬边角采用 comrak 行为
-（[ADR 0005](../architecture/adr/0005-vscode-1.142-as-oracle.md)、
-[ADR 0007](../architecture/adr/0007-hard-edge-cases-use-comrak.md)）。
+这篇文档列出 mirador 渲染与预览中**容易踩的边界**，方便判断结果是不是预期。
+总原则：Markdown 语义以 comrak 为准（[ADR 0040](../architecture/adr/0040-comrak-as-baseline.md)），
+URL 重写、协议白名单、Trust 与 CSP 是 mirador 自己的安全/服务契约；历史 VS Code
+对齐说明只保留在 [ADR 0040](../architecture/adr/0040-comrak-as-baseline.md) 与
+[`docs/research/`](../research/comrak-vs-markdown-it.md)。
 
-## 会渲染的
+## 会被解析和渲染的
 
 | 写法 | 结果 |
 |------|------|
-| `**粗体**` | **粗体** |
-| `*斜体*` | *斜体* |
-| `***粗斜***` | ***粗斜*** |
-| `~~删除~~` | ~~删除~~（输出 `<s>`，不是 `<del>`） |
-| `2*3*4` | 2*3*4（`*` 允许词内强调） |
-| `中文*强调*中文` | 中文*强调*中文 |
+| `**粗体**` / `*斜体*` / `***粗斜***` | 对应强调标签 |
+| `~~删除~~` | 输出 `<s>`，不是 `<del>` |
+| `2*3*4`、`中文*强调*中文` | `*` 允许词内强调 |
 | `` `行内**代码**` `` | 行内码保护内部语法 |
-| 四空格缩进 | 缩进式代码块（CommonMark 支持） |
+| 四空格缩进 | 缩进式代码块（CommonMark） |
+| `# 标题` | 生成稳定 `id` 与空锚点，`[跳到某节](#标题)` 可用 |
+| `- [x] 任务` | 只读 checkbox（`disabled`，保留 `checked`），条目去掉项目符号 |
+| 表格 / 删除线 / 自动链接 | 启用 |
+| 脚注、提示块、定义列表、emoji shortcode | 启用 |
+| 上下标、`==高亮==`、`++插入++`、`||剧透||` | 启用 |
+| `$数学$` / `$$数学$$` | 输出 `data-math-style` 标记，不做公式排版 |
+| 裸 HTML | 原样透传，由 Trust + CSP 约束（ADR 0006） |
+| `---` front matter | 合法块被消费/省略；空 `---\n---` 在 comrak 1.4 也消费为空输出 |
 
-## 刻意不生成 / 不支持的
+## 不生成 / 不提供的
 
 | 写法 | 行为 | 原因 |
 |------|------|------|
-| `# 标题` | 不生成 `id` 锚点 | VS Code 核心语义；站内跳转用显式链接 |
-| `- [x] 任务` | 字面 `[x]`，无 checkbox | VS Code 预览默认不开 task list |
-| `\*转义\*` | 去掉反斜杠、按字面显示 | CommonMark；不再有 `.esc` 装饰 |
-| `<script>` | **原样透传** | ADR 0006：Trust + CSP 约束，不再转义 |
-| `===` / `---` 下划线 | 都是 Setext 标题 | CommonMark/VS Code；`---` 单独一行才是分隔线 |
-| 脚注 / 数学公式 | 不渲染 | comrak 的 footnote/math 扩展关闭 |
-| 标题自动编号 / 目录 | 不生成 | 不在范围内 |
+| 标题自动编号 | 不生成 | 不在范围内；TOC 使用标题自己的 `id` |
+| 数学公式排版 | 只输出标记 | 不引入 KaTeX/公式引擎，见 ADR 0040 |
+| 无 `language-*` 的代码块自动语言探测 | 保持纯文本 | 避免 highlightAuto 误判与大文件卡顿 |
 
 ## 裸 HTML 与安全
 
@@ -37,6 +38,8 @@ front matter / URL 与 alt 的硬边角采用 comrak 行为
   和 Trust 拦截页共同保证。
 - 未信任目录：每次打开 `.md` 出现确认页 → 一次性令牌（60 秒、路径绑定、消费一次）。
 - `?raw=1`（源码视图）与 `?download=1`（原始字节）绕过拦截。
+- 独立 `.html` 文件：trusted 根顶层原文返回；untrusted 根 302 到 HTML 第二
+  origin 只读静态镜像；`--safe` 只给源码。
 
 ## 链接与图片
 
@@ -50,17 +53,12 @@ front matter / URL 与 alt 的硬边角采用 comrak 行为
 
 ## linkify（comrak 行为）
 
-与 VS Code 的已知差异，均已接受：
-
-1. `www.example.com` 会被补成 `http://` 链接；
-2. 裸邮箱成为 `mailto:`；
-3. 全角句末标点与 U+3000 空格会结束链接（`https://e.com/a。结束` 只链接到 `/a`），
-   但 URL 路径里的汉字保留；
-4. `https://e.com/a&copy;` 会在 `&` 前截断，`©` 留在链接外；
-5. 尾部 `:` 归句子。
-
-半角句末标点、括号配平、查询串只转义一次、行内码/围栏内不链接化这些行为与
-VS Code 一致。
+- `https://…`、裸邮箱（`mailto:`）与 `www.example.com`（补 `http://`）都会链接；
+- 半角句末标点（`.`, `,`, `:`, `;`, `!`, `?`）与成对引号归句子；
+- 中文场景下，comrak 原始 autolink 会把全角标点与 U+3000 算入 URL；mirador 解析后
+  在首个非 ASCII 空白或全角句末标点 `。，、；：！？` 处截断，句子尾巴留在链接外，
+  URL 路径里的汉字保留；
+- 尖括号自动链接与显式 `[文字](url)` 不裁切全角标点；行内码与围栏内不链接化。
 
 ## 引用定义（comrak 行为）
 
@@ -70,8 +68,8 @@ VS Code 一致。
 
 ## front matter
 
-`---` 开头的合法 front matter 块会被**消费**（不显示成表格）；空的
-`---\n---` 不视为 front matter，会输出两个分隔线。
+`---` 开头的合法 front matter 块会被**消费**（不显示成表格）；comrak 1.4 起空的
+`---\n---` 也消费为空输出（旧 0.56 的两个 `<hr>` 行为已不适用）。
 
 ## 中文与标点
 
@@ -94,7 +92,7 @@ VS Code 一致。
 纯文本显示），不挂 `source`/`minimap` 岛，也不加载 `highlight.js`；完整文本、
 分块输出、`content-visibility` 跳过离屏块、复制与下载仍然保留。`--max-preview 0`
 表示不启用轻量模式。搜索仍跳过超过 `--max-preview` 的正文文件。未超限的非 UTF-8
-内容按 UTF-8 lossy 解码，不会 500。
+内容按检测编码解码，不会 500。
 
 超过 256 KB 且超过 500 行的文本源码页仍会输出全文，按 500 行分块，由浏览器的
 `content-visibility: auto` 跳过离屏块的布局与绘制；未进入轻量模式时，滚动到附近

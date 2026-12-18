@@ -2,7 +2,7 @@
 //!
 //! The detection is intentionally heuristic: BOM first, a full-file UTF-8
 //! validation, a conservative UTF-16 heuristic, then chardetng. The server only
-//! uses this for mdview-generated previews and search; HTML raw bytes keep their
+//! uses this for mirador-generated previews and search; HTML raw bytes keep their
 //! own BOM/meta semantics (ADR 0015).
 
 use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};

@@ -1,6 +1,6 @@
 # 浏览器验收：全站导航分层预载（2026-10-26）
 
-**被测版本**：mdview 2.1.0 工作树 + `feat/nav-layered-preload`
+**被测版本**：mirador 2.1.0 工作树 + `feat/nav-layered-preload`
 **验收方式**：release 二进制 + headless Chrome 自动探针 + 真实浏览器截图
 **结论**：三层预载、第三层按需展开、深页当前路径脊柱定位均通过；未发现阻断问题。
 
@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 平台 | macOS 27.0.0 arm64 |
-| 服务 | `target/release/mdview --root tests/fixtures/nav-lazy/root --trust` |
+| 服务 | `target/release/mirador --root tests/fixtures/nav-lazy/root --trust` |
 | 入口 | `/` 与 `/level1/level2/level3/level4/deep.md` |
 | 用法 | 桌面浮岛，深色主题，默认收起后打开 |
 
@@ -43,7 +43,7 @@
 
 操作：点击 `level3`。
 
-预期：只发一次 `/_nav?__mdview=nav&dir=level1/level2/level3`；出现同级
+预期：只发一次 `/_nav?__mirador=nav&dir=level1/level2/level3`；出现同级
 `sibling.md` 与 `level4/` 占位，但 `deep.md` 仍不出现。实际与预期一致。
 
 ![第三层按需展开](../evidence/2026-10-26/F-91_nav-lazy-level3.png)

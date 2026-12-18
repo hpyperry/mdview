@@ -1,6 +1,6 @@
 # 媒体预览岛 测试报告（2026-12-07）
 
-- 关联：Issue [#85](https://github.com/hpyperry/mdview/issues/85) / F-105 / [ADR 0041](../../architecture/adr/0041-media-preview-island.md)
+- 关联：Issue [#85](https://github.com/hpyperry/mirador/issues/85) / F-105 / [ADR 0041](../../architecture/adr/0041-media-preview-island.md)
 - 夹具：[`tests/fixtures/media-preview/README.md`](../../../tests/fixtures/media-preview/README.md)
 - 类型：browser（含服务端断言）
 
@@ -13,7 +13,7 @@
 | 平台 | macOS（darwin）arm64 |
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Chrome 158.0.8127.108（headless，CDP + 应用内浏览器） |
-| 被测根 | `tests/fixtures/media-preview/`，`./target/debug/mdview --root tests/fixtures/media-preview --trust --port 8617` |
+| 被测根 | `tests/fixtures/media-preview/`，`./target/debug/mirador --root tests/fixtures/media-preview --trust --port 8617` |
 | 入口 | `/` |
 
 ## 自动套件
@@ -24,7 +24,7 @@
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=424 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 
 新增断言：
 

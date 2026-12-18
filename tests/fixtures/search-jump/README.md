@@ -7,12 +7,12 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root . --trust --port 8004 --port-tries 0
+./target/release/mirador --root . --trust --port 8004 --port-tries 0
 ```
 
 ## 复测步骤
 
-1. 打开 `http://127.0.0.1:8004/search?__mdview=search&q=minimap`。
+1. 打开 `http://127.0.0.1:8004/search?__mirador=search&q=minimap`。
 2. 点击 `AGENTS.md` 的第 182 行结果（`#L182`）。
    预期：页面滚到“岛屿边界”所在块，块顶部停在 sticky 页头下方约 8px，
    高亮框完整可见，不会钻到页头下面，也不会多留几十像素空白。

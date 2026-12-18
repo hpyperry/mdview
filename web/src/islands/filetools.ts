@@ -233,7 +233,7 @@ function mountFind(): void {
 
   // highlight.js replaces the code contents wholesale; any marks from an open
   // find panel are detached. Re-run after the late highlight settles.
-  root.addEventListener('mdview:highlighted', () => {
+  root.addEventListener('mirador:highlighted', () => {
     if (panel!.hidden || !input!.value.trim()) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(run, 80);

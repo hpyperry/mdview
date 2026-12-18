@@ -7,7 +7,7 @@
 
 ```bash
 cargo build --release
-target/release/mdview \
+target/release/mirador \
   --root tests/fixtures/layout-v5/root \
   --trust \
   --host 127.0.0.1 --port 8300 --port-tries 0
@@ -18,7 +18,7 @@ target/release/mdview \
 大源码/Worker 复测需要以仓库根为 root：
 
 ```bash
-target/release/mdview --root . --trust --host 127.0.0.1 --port 8300 --port-tries 0
+target/release/mirador --root . --trust --host 127.0.0.1 --port 8300 --port-tries 0
 ```
 
 ## 复测入口

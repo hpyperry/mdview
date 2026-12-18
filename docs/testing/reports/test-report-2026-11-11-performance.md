@@ -42,7 +42,7 @@
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=367 FAIL=0 |
 | TTY Trust | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
 | 性能 | `node tests/perf-source.mjs` | 4 项预算通过 |
-| artifact | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 | CSS 基线 | `node tests/check-css-baseline.mjs` | ok |
 | 文档链接 | `node tests/check-doc-links.mjs` | ok |
 | 汇总 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |
@@ -96,7 +96,7 @@ CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
 | F-102 | 无代码文档 | 打开 `/docs/README.md` | 无 highlight；正文正常 | 通过 | Lighthouse + 探针 |
 | F-102 | 含代码文档 | 打开 `/docs/manual/README.md` | 高亮、TOC、布局不变 | 通过 | [`../evidence/2026-11-11/performance-doc.png`](../evidence/2026-11-11/performance-doc.png) |
 | F-102 | 源码页 | 打开 `/docs/manual/README.md?raw=1` | 高亮与行号正常 | 通过 | [`../evidence/2026-11-11/performance-source.png`](../evidence/2026-11-11/performance-source.png) |
-| F-102 | 搜索页 | `/search?__mdview=search&q=mdview` | 不加载 highlight；样式正常 | 通过 | [`../evidence/2026-11-11/performance-search.png`](../evidence/2026-11-11/performance-search.png) |
+| F-102 | 搜索页 | `/search?__mirador=search&q=mirador` | 不加载 highlight；样式正常 | 通过 | [`../evidence/2026-11-11/performance-search.png`](../evidence/2026-11-11/performance-search.png) |
 | F-102 | 移动端 | 390×844 手册页 | 单列、TOC 内联、logo 正常 | 通过 | [`../evidence/2026-11-11/performance-mobile.png`](../evidence/2026-11-11/performance-mobile.png) |
 | F-102 | gzip/br | curl 见夹具 | 文本压缩、PNG 不压缩 | 通过 | 黑盒 PASS=309 |
 

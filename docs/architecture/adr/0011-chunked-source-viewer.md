@@ -1,6 +1,6 @@
 # 大文本源码页：全文分块 + content-visibility
 
-- Status: accepted；2026-10-20 修订，取代“服务端前 1000 行回退 + 客户端虚拟列表”的首版方案
+- Status: accepted；2026-10-20 修订，取代“服务端前 1000 行回退 + 客户端虚拟列表”的首版方案；超过 `--max-preview` 的超大文件改走轻量源码模式（关闭高亮/缩略图/查找/行锚点，仍保留分块全文），见 [ADR 0044](0044-oversized-preview-lite-source.md)
 - Date: 2026-10-19
 
 打开非 Markdown 文本时，服务端 TTFB 只有 9–60 ms，但浏览器完整加载 1 MB `.txt`

@@ -1,6 +1,6 @@
 # 统一页头（PageHead）测试报告（2026-11-06）
 
-- 关联：Issue [#65](https://github.com/hpyperry/mdview/issues/65) / PR（待建）/ F-29、F-45、F-95
+- 关联：Issue [#65](https://github.com/hpyperry/mirador/issues/65) / PR（待建）/ F-29、F-45、F-95
 - 夹具：`tests/fixtures/page-head/README.md`（可直接作为 `--root`）
 - 类型：browser（浏览器/视觉）
 
@@ -14,7 +14,7 @@
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 156.0.8078.80（headless） |
 | 被测根 | `tests/fixtures/page-head` |
-| 启动 | `target/release/mdview --root tests/fixtures/page-head --trust --port 8004 --port-tries 0` |
+| 启动 | `target/release/mirador --root tests/fixtures/page-head --trust --port 8004 --port-tries 0` |
 
 ## 自动套件
 

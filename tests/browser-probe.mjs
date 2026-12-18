@@ -7,7 +7,7 @@
 //
 // Usage:
 //   node tests/browser-probe.mjs
-//   MDVIEW_BIN=target/release/mdview CHROME=... node tests/browser-probe.mjs
+//   MIRADOR_BIN=target/release/mirador CHROME=... node tests/browser-probe.mjs
 //
 // Requires Node 22 (global WebSocket/fetch) and a Chrome/Chromium binary.
 
@@ -56,11 +56,11 @@ function findChrome() {
 }
 
 function findBinary() {
-  if (process.env.MDVIEW_BIN) return process.env.MDVIEW_BIN;
+  if (process.env.MIRADOR_BIN) return process.env.MIRADOR_BIN;
   const exe = process.platform === 'win32' ? '.exe' : '';
-  const debug = join(REPO, `target/debug/mdview${exe}`);
+  const debug = join(REPO, `target/debug/mirador${exe}`);
   if (existsSync(debug)) return debug;
-  const release = join(REPO, `target/release/mdview${exe}`);
+  const release = join(REPO, `target/release/mirador${exe}`);
   if (existsSync(release)) return release;
   const built = spawnSync('cargo', ['build', '--quiet'], { cwd: REPO, stdio: 'inherit' });
   if (built.status !== 0) throw new Error('cargo build failed');
@@ -362,7 +362,7 @@ async function main() {
   const binary = findBinary();
   const version = spawnSync(chrome, ['--version'], { encoding: 'utf8' }).stdout.trim();
   console.log(`Chrome: ${version || chrome}`);
-  const tmp = await mkdtemp(join(tmpdir(), 'mdview-browser-'));
+  const tmp = await mkdtemp(join(tmpdir(), 'mirador-browser-'));
   const root = join(tmp, 'root');
   const profile = join(tmp, 'chrome');
   await mkdir(root, { recursive: true });
@@ -715,7 +715,7 @@ async function main() {
     await goto('/page.md?raw=1');
     check('highlight.js 延迟加载后源码仍着色', await waitFor('document.querySelectorAll(".source .code code.hljs span").length > 0', 4000));
     await page.send('Page.navigate', { url: `${base}/page.md` });
-    await waitFor('window.__mdviewIslands?.mounted.includes("filetools")', 3000);
+    await waitFor('window.__miradorIslands?.mounted.includes("filetools")', 3000);
     await evaluate('document.getElementById("find-open")?.click()');
     await evaluate(`(() => {
       const input = document.getElementById('find-input');
@@ -754,7 +754,7 @@ async function main() {
     check('导航树未预渲染', (await evaluate('document.querySelectorAll("#nav-panel .nav-file").length')) === 0);
     check(
       '导航空闲预取完成',
-      await waitFor('performance.getEntriesByType("resource").some((entry) => entry.name.includes("/_nav?__mdview=nav") && entry.responseEnd > 0)', 3000),
+      await waitFor('performance.getEntriesByType("resource").some((entry) => entry.name.includes("/_nav?__mirador=nav") && entry.responseEnd > 0)', 3000),
     );
     check('导航预取后仍关闭', (await evaluate('getComputedStyle(document.getElementById("nav-panel")).display')) === 'none');
     check('无外部资源请求', requests.every((url) => url.startsWith(base) || url.startsWith('data:')), requests.join(', '));
@@ -805,7 +805,7 @@ async function main() {
     check('图片包裹存在', !!zoom, 'a.zoom missing');
     if (!zoom) throw new Error('fixture is missing a.zoom');
     check('href 与 src 相同', zoom.href === zoom.src, JSON.stringify(zoom));
-    check('媒体预览岛已水合', await waitFor('window.__mdviewIslands?.mounted.includes("media")', 3000));
+    check('媒体预览岛已水合', await waitFor('window.__miradorIslands?.mounted.includes("media")', 3000));
 
     const modifierPrevented = await evaluate(`(() => {
       const a = document.querySelector('a.zoom');
@@ -1055,7 +1055,7 @@ async function main() {
     console.log('== export ==');
     await goto('/export.md');
     check('导出按钮存在', (await evaluate('document.querySelectorAll(".export-action").length')) === 3);
-    check('导出岛已水合', await waitFor('window.__mdviewIslands?.mounted.includes("export")', 3000));
+    check('导出岛已水合', await waitFor('window.__miradorIslands?.mounted.includes("export")', 3000));
     const exportMenu = await evaluate(`(() => {
       const button = document.getElementById('export-html');
       button.click();
@@ -1209,7 +1209,7 @@ async function main() {
         scriptCount: (text.match(/<script\\b/gi) || []).length,
         scriptSrc: /<script\\b[^>]*\\bsrc\\s*=/i.test(text),
         copyButton: text.includes('class="copy-btn"') && text.includes('class="copy-label"'),
-        copyJs: text.includes('no-export-js') && text.includes('__mdviewCopyTimer'),
+        copyJs: text.includes('no-export-js') && text.includes('__miradorCopyTimer'),
         image: text.includes('data:image/'),
         code: text.includes('class="code-block"'),
         sourcepos: text.includes('data-sourcepos='),
@@ -1295,7 +1295,7 @@ async function main() {
         download: captured.download,
         status: response.status,
         magic: bytes[0] === 0x50 && bytes[1] === 0x4b,
-        toast: document.getElementById('mdview-toast')?.textContent || '',
+        toast: document.getElementById('mirador-toast')?.textContent || '',
       };
     })()`);
     check('导出离线包下载 zip', offlineExport.ok === true && offlineExport.status === 200 && offlineExport.magic === true, JSON.stringify(offlineExport));
@@ -1526,7 +1526,7 @@ async function main() {
     console.log('== export raw behavior ==');
     await goto('/raw-behavior.md');
     const rawPreview = await evaluate(`({
-      rawScript: window.__mdviewRawScript,
+      rawScript: window.__miradorRawScript,
       copyButtons: document.querySelectorAll('.markdown-body .copy-btn').length,
     })`);
     check('预览裸 HTML 脚本不执行', rawPreview.rawScript === undefined, JSON.stringify(rawPreview));
@@ -1588,7 +1588,7 @@ async function main() {
       const secondCode = codeBlocks[1]?.textContent || '';
       const scriptTags = Array.from(document.querySelectorAll('script'));
       const result = {
-        rawScript: window.__mdviewRawScript,
+        rawScript: window.__miradorRawScript,
         clicked: clickable?.dataset.clicked || '',
         frame: Boolean(document.getElementById('raw-frame')),
         form: Boolean(document.getElementById('raw-form')),
@@ -1654,7 +1654,7 @@ async function main() {
       return {
         bodyReadable: (document.querySelector('.markdown-body')?.textContent || '').includes('Python 代码'),
         noJsClass: document.documentElement.classList.contains('no-export-js'),
-        rawScript: typeof window.__mdviewRawScript,
+        rawScript: typeof window.__miradorRawScript,
         copyDisplay: button ? getComputedStyle(button).display : '',
         rawDom: Boolean(document.getElementById('raw-onclick')),
       };
@@ -1880,7 +1880,7 @@ async function main() {
       URL.createObjectURL = originalCreate;
       if (!captured || !blob) return { ok: false };
       const text = await blob.text();
-      const prefix = 'var __MDVIEW_PAGES_LIST = ';
+      const prefix = 'var __MIRADOR_PAGES_LIST = ';
       const start = text.indexOf(prefix) + prefix.length;
       const end = text.indexOf(';\\n(function () {', start);
       if (start < prefix.length || end < 0) return { ok: false, reason: 'runtime pages missing' };
@@ -1931,13 +1931,13 @@ async function main() {
       while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
       HTMLAnchorElement.prototype.click = originalClick;
       URL.createObjectURL = originalCreate;
-      const toast = document.getElementById('mdview-toast')?.textContent || '';
+      const toast = document.getElementById('mirador-toast')?.textContent || '';
       if (!captured || !blob) return { ok: false };
       const text = await blob.text();
       const doc = new DOMParser().parseFromString(text, 'text/html');
       const first = [...doc.querySelectorAll('a')].find((a) => a.textContent.trim() === 'm000');
       const last = [...doc.querySelectorAll('a')].find((a) => a.textContent.trim() === 'm200');
-      const data = text.includes('__MDVIEW_PAGES_LIST');
+      const data = text.includes('__MIRADOR_PAGES_LIST');
       return {
         ok: true,
         toast,
@@ -1965,10 +1965,10 @@ async function main() {
       while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
       HTMLAnchorElement.prototype.click = originalClick;
       URL.createObjectURL = originalCreate;
-      const toast = document.getElementById('mdview-toast')?.textContent || '';
+      const toast = document.getElementById('mirador-toast')?.textContent || '';
       if (!captured || !blob) return { ok: false };
       const text = await blob.text();
-      const marker = 'var __MDVIEW_PAGES_LIST = ';
+      const marker = 'var __MIRADOR_PAGES_LIST = ';
       const startIdx = text.indexOf(marker);
       const endIdx = text.indexOf(';\\n(function', startIdx);
       let pages = [];
@@ -2078,7 +2078,7 @@ async function main() {
     await evaluate('delete document.documentElement.dataset.theme');
     await evaluate('document.getElementById("nav-close").click()');
     check('导航关闭', await waitFor('document.documentElement.dataset.navOpen === "0"', 2000));
-    await goto('/search?__mdview=search&q=batchneedle');
+    await goto('/search?__mirador=search&q=batchneedle');
     check('渐进搜索首批 40 个文件', await waitFor('document.querySelectorAll(".result-group").length === 40', 3000));
     check('渐进搜索显示继续按钮', (await evaluate('!!document.querySelector(".search-more")')) === true);
     await evaluate('document.querySelector(".search-more").click()');
@@ -2686,7 +2686,7 @@ async function main() {
     const level4Requests = await evaluate(`performance.getEntriesByType('resource').filter((entry) => entry.name.includes('/_nav?') && entry.name.includes('dir=level1%2Flevel2%2Flevel3%2Flevel4')).length`);
     check('悬停与点击合并请求', level4Requests === 1, String(level4Requests));
 
-    await evaluate('localStorage.removeItem("mdview-nav-expanded")');
+    await evaluate('localStorage.removeItem("mirador-nav-expanded")');
     await goto('/page.md');
     await evaluate('document.getElementById("nav-toggle").click()');
     await waitFor('document.querySelectorAll("#nav-panel .nav-file").length > 0', 3000);
@@ -2701,7 +2701,7 @@ async function main() {
     await evaluate(`Array.from(document.querySelectorAll('#nav-panel a.nav-file')).find((a) => a.getAttribute('href') === '/sub/page.md').click()`);
     check('点击文件导航', await waitFor('document.body?.dataset.currentPath === "sub/page.md"', 5000));
     check('文件导航后导航收起', (await evaluate('document.documentElement.dataset.navOpen !== "1"')) === true);
-    check('新页面导航空闲预取', await waitFor('performance.getEntriesByType("resource").some((entry) => entry.name.includes("/_nav?__mdview=nav") && entry.responseEnd > 0)', 3000));
+    check('新页面导航空闲预取', await waitFor('performance.getEntriesByType("resource").some((entry) => entry.name.includes("/_nav?__mirador=nav") && entry.responseEnd > 0)', 3000));
     await evaluate('document.getElementById("nav-toggle").click()');
     check('新页面打开无全局加载中', (await evaluate('document.querySelector("#nav-panel > .nav-status") === null')) === true);
     await waitFor('document.querySelectorAll("#nav-panel .nav-file").length > 0', 3000);
@@ -2777,7 +2777,7 @@ async function main() {
     check('源码内容止于缩略图左侧', mdSource.wrapRight <= mdSource.minimapLeft, JSON.stringify(mdSource));
     await goto('/big.txt');
     check('源码全文分块容器', (await evaluate('document.querySelectorAll(".source-chunked .source-chunk").length')) === 31);
-    check('源码页挂载 minimap 岛', await waitFor('window.__mdviewIslands?.mounted.includes("minimap")', 3000));
+    check('源码页挂载 minimap 岛', await waitFor('window.__miradorIslands?.mounted.includes("minimap")', 3000));
     const minimap = await evaluate(`(() => {
       const host = document.querySelector('.minimap');
       const canvas = host?.querySelector('canvas');
@@ -2983,7 +2983,7 @@ async function main() {
     check('行号 12px 且无分隔线', sourceCard.fontSize === '12px' && sourceCard.border === '0px', JSON.stringify(sourceCard));
     check('大源码行号使用 Roboto Mono', sourceCard.fontFamily.includes('Roboto Mono'), JSON.stringify(sourceCard));
     check('行号列横向吸顶', sourceCard.position === 'sticky', JSON.stringify(sourceCard));
-    check('源码页只挂 source 岛', await waitFor('window.__mdviewIslands?.mounted.includes("source") && !window.__mdviewIslands.mounted.includes("toc")', 3000));
+    check('源码页只挂 source 岛', await waitFor('window.__miradorIslands?.mounted.includes("source") && !window.__miradorIslands.mounted.includes("toc")', 3000));
     check('源码末行在页面内', (await evaluate('document.querySelector(".source-chunked")?.textContent.includes("line 15000")')) === true);
     check('源码全文提示', (await evaluate('document.querySelector(".source-note")?.textContent.includes("15001 行") && document.querySelector(".source-note")?.textContent.includes("加载完整内容")')) === true);
     check('源码提示无实现说明', (await evaluate('!document.querySelector(".source-note")?.textContent.includes("浏览器按可视区域")')) === true);
@@ -3009,15 +3009,15 @@ async function main() {
     await goto('/big.txt');
     check(
       '缺失可选 API 时源码页仍挂载',
-      await waitFor('document.querySelector(".source-chunk .gutter a")?.textContent === "1" && window.__mdviewIslands?.mounted.includes("source")', 3000),
+      await waitFor('document.querySelector(".source-chunk .gutter a")?.textContent === "1" && window.__miradorIslands?.mounted.includes("source")', 3000),
     );
-    check('缺失可选 API 时源码页无岛屿错误', (await evaluate('(window.__mdviewIslands?.errors || []).length')) === 0);
+    check('缺失可选 API 时源码页无岛屿错误', (await evaluate('(window.__miradorIslands?.errors || []).length')) === 0);
     await goto('/page.md');
     check(
       '缺失可选 API 时文档页仍可用',
-      await waitFor('window.__mdviewIslands?.mounted.includes("toc") && document.querySelectorAll(".toc-link").length > 0', 3000),
+      await waitFor('window.__miradorIslands?.mounted.includes("toc") && document.querySelectorAll(".toc-link").length > 0', 3000),
     );
-    check('缺失可选 API 时文档页无岛屿错误', (await evaluate('(window.__mdviewIslands?.errors || []).length')) === 0);
+    check('缺失可选 API 时文档页无岛屿错误', (await evaluate('(window.__miradorIslands?.errors || []).length')) === 0);
     await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: degradedApis.identifier });
     await goto('/big.txt');
     await scrollContentToBottom();
@@ -3057,10 +3057,10 @@ async function main() {
     );
     check('大单块源码请求 Worker', requests.some((url) => url.includes('/_assets/hlworker.js')));
     await goto('/big.txt', liteBase);
-    await waitFor('window.__mdviewIslands?.mounted.includes("scrollbar")', 3000);
+    await waitFor('window.__miradorIslands?.mounted.includes("scrollbar")', 3000);
     const liteSource = await evaluate(`(() => {
       const wrap = document.querySelector('.source-wrap');
-      const mounted = window.__mdviewIslands?.mounted || [];
+      const mounted = window.__miradorIslands?.mounted || [];
       return {
         lite: wrap?.getAttribute('data-source-lite'),
         bodyLite: document.body.dataset.sourceLite,
@@ -3116,7 +3116,7 @@ async function main() {
 
     console.log('== search ==');
     await goto('/page.md');
-    check('搜索岛已水合', await waitFor('window.__mdviewIslands?.mounted.includes("search")', 3000));
+    check('搜索岛已水合', await waitFor('window.__miradorIslands?.mounted.includes("search")', 3000));
     await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true }))');
     check('搜索快捷键打开', await waitFor('document.getElementById("search-pop")?.hidden === false', 2000));
     await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
@@ -3188,7 +3188,7 @@ async function main() {
       return link ? link.getAttribute('href') : null;
     })()`);
     check('Markdown 命中行是链接', /^\/page\.md#L\d+$/.test(docHit || ''), docHit);
-    await goto(`/search?__mdview=search&q=${encodeURIComponent('末尾段落')}`);
+    await goto(`/search?__mirador=search&q=${encodeURIComponent('末尾段落')}`);
     const lateHit = await evaluate(`(() => {
       const link = document.querySelector('.result-group .hit[href*="#L"]');
       return link ? link.getAttribute('href') : null;
@@ -3197,7 +3197,7 @@ async function main() {
     await goto(lateHit || '/page.md');
     check('渲染页行定位高亮', await waitFor('!!document.querySelector(".line-target")', 2000));
     check('渲染页滚动到命中行', (await currentScrollTop()) > 0);
-    await goto('/search?__mdview=search&q=' + encodeURIComponent('第 60 段'));
+    await goto('/search?__mirador=search&q=' + encodeURIComponent('第 60 段'));
     const midHit = await evaluate(`(() => {
       const link = document.querySelector('.result-group .hit[href*="#L"]');
       return link ? link.getAttribute('href') : null;
@@ -3223,7 +3223,7 @@ async function main() {
     );
     await goto('/page.md');
     check('Markdown 代码行锚点', await waitFor('document.querySelector("pre code .src-line") !== null', 3000));
-    await goto('/search?__mdview=search&q=plain');
+    await goto('/search?__mirador=search&q=plain');
     const textHit = await evaluate(`(() => {
       const group = Array.from(document.querySelectorAll('.result-group')).find((node) => node.textContent.includes('plain.txt'));
       const link = group?.querySelector('.hit[href*="#L"]');
@@ -3251,7 +3251,7 @@ async function main() {
     await goto('/utf16le.txt');
     check('UTF-16 源码文本', (await evaluate('document.querySelector(".source code")?.textContent'))?.includes('UTF-16LE 文本') === true);
     check('UTF-16 编码标签', (await evaluate('document.querySelector(".source-encoding")?.textContent')) === 'UTF-16LE BOM');
-    await goto(`/search?__mdview=search&q=${encodeURIComponent('中文')}`);
+    await goto(`/search?__mirador=search&q=${encodeURIComponent('中文')}`);
     check('GBK 搜索命中', (await evaluate('document.querySelector(".result-group .hit")?.getAttribute("href")')) === '/gbk.md#L1');
 
     console.log('== directory and raw pages ==');
@@ -3498,7 +3498,7 @@ async function main() {
     await goto('/page.md?raw=1');
     check('源码页回到顶部按钮', (await evaluate('document.querySelectorAll(".totop").length')) === 1);
     check('源码页标题文件名', (await evaluate('document.querySelector(".topbar-title h1")?.textContent')) === 'page.md');
-    check('源码页浏览器标题', (await evaluate('document.title')) === 'page.md · 源码 · mdview');
+    check('源码页浏览器标题', (await evaluate('document.title')) === 'page.md · 源码 · mirador');
     check('源码页类型标签', (await evaluate('document.querySelector(".source-kind")?.textContent.trim()')) === 'Markdown');
     check('源码页信息标签', (await evaluate('(() => { const text = document.querySelector(".island-meta")?.textContent || ""; return text.includes("KB") && text.includes("行") && !text.includes("更新于"); })()')) === true);
     check('源码页预览按钮', (await evaluate(`(() => { const link = [...document.querySelectorAll('.island-actions .action')].find((a) => a.getAttribute('data-tip') === '预览'); return link?.getAttribute('href')?.includes('page.md') === true; })()`)) === true);
@@ -3594,7 +3594,7 @@ async function main() {
     await goto('/page.html');
     check('HTML 信任目录是原文', (await evaluate('document.querySelector("h1")?.textContent')) === 'HTML Probe');
     check('HTML 信任目录无外壳', (await evaluate('!document.querySelector(".html-toolbar") && !document.querySelector("iframe")')) === true);
-    check('HTML 信任目录不是 mdview 页', (await evaluate('document.body.dataset.page === undefined')) === true);
+    check('HTML 信任目录不是 mirador 页', (await evaluate('document.body.dataset.page === undefined')) === true);
     check('HTML 信任目录脚本同源运行', (await evaluate('document.body.dataset.script')) === 'yes');
     check(
       'HTML 信任目录 localStorage 可用',
@@ -3625,7 +3625,7 @@ async function main() {
     };
     await gotoUntrusted('/page.html');
     check('未信任 HTML 跳到第二 origin', (await evaluate('location.origin')) === htmlBase);
-    check('未信任 HTML 不是 mdview 外壳', (await evaluate('document.body.dataset.page === undefined')) === true);
+    check('未信任 HTML 不是 mirador 外壳', (await evaluate('document.body.dataset.page === undefined')) === true);
     check('未信任 HTML 无 iframe/工具栏', (await evaluate('!document.querySelector("iframe") && !document.querySelector(".html-toolbar")')) === true);
     check('未信任 HTML 原文标题', (await evaluate('document.querySelector("h1")?.textContent')) === 'HTML Probe');
     check('未信任 HTML 脚本运行', (await evaluate('document.body.dataset.script')) === 'yes');
@@ -3639,8 +3639,8 @@ async function main() {
       (await evaluate('(() => { try { sessionStorage.setItem("mdv", "1"); return sessionStorage.getItem("mdv") === "1"; } catch { return false; } })()')) === true,
     );
     check('未信任 HTML 同源 fetch 原始文件', (await evaluate('fetch("/page.md").then((response) => response.status).catch(() => 0)')) === 200);
-    check('第二 origin 不暴露 mdview 导航', (await evaluate('fetch("/_nav?__mdview=nav").then((response) => response.status).catch(() => 0)')) === 404);
-    check('第二 origin 不暴露 mdview 资产', (await evaluate('fetch("/_assets/app.js").then((response) => response.status).catch(() => 0)')) === 404);
+    check('第二 origin 不暴露 mirador 导航', (await evaluate('fetch("/_nav?__mirador=nav").then((response) => response.status).catch(() => 0)')) === 404);
+    check('第二 origin 不暴露 mirador 资产', (await evaluate('fetch("/_assets/app.js").then((response) => response.status).catch(() => 0)')) === 404);
 
     await gotoUntrusted('/origin.html');
     check('第二 origin module 脚本', await waitFor('document.getElementById("origin-module")?.textContent === "module: ok"', 3000));
@@ -3720,7 +3720,7 @@ async function main() {
       label: row.dataset.mediaName,
     })))()`);
     check('媒体类型齐全', ['image', 'video', 'audio'].every((kind) => mediaRows.some((row) => row.kind === kind)), JSON.stringify(mediaRows));
-    check('媒体预览岛已挂载', await waitFor('window.__mdviewIslands?.mounted.includes("media")', 3000));
+    check('媒体预览岛已挂载', await waitFor('window.__miradorIslands?.mounted.includes("media")', 3000));
 
     await evaluate(`[...document.querySelectorAll('.dir-row[data-media="image"] .nm')].find((a) => a.getAttribute('href') === '/wide.png').click()`);
     check('目录图片打开预览岛', await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000));
@@ -3980,16 +3980,16 @@ async function main() {
       return copied;
     })()`);
     await goto('/gbk.txt');
-    check('GBK 源码页复制入口就绪', await waitFor('window.__mdviewIslands?.mounted.includes("filetools")', 3000));
+    check('GBK 源码页复制入口就绪', await waitFor('window.__miradorIslands?.mounted.includes("filetools")', 3000));
     const gbkCopied = await captureCopyText();
     check('复制 GBK 全文按检测编码解码', gbkCopied.includes('编码测试 GBK 文本'), JSON.stringify(gbkCopied));
     await goto('/utf16le.txt');
-    check('UTF-16 源码页复制入口就绪', await waitFor('window.__mdviewIslands?.mounted.includes("filetools")', 3000));
+    check('UTF-16 源码页复制入口就绪', await waitFor('window.__miradorIslands?.mounted.includes("filetools")', 3000));
     const utf16Copied = await captureCopyText();
     check('复制 UTF-16 全文正确解码', utf16Copied.includes('UTF-16LE 文本'), JSON.stringify(utf16Copied));
 
     await goto('/page.md');
-    check('查找 Unicode 夹具就绪', await waitFor('window.__mdviewIslands?.mounted.includes("filetools")', 3000));
+    check('查找 Unicode 夹具就绪', await waitFor('window.__miradorIslands?.mounted.includes("filetools")', 3000));
     await evaluate(`(() => {
       const p = document.createElement('p');
       p.id = 'probe-unicode';
@@ -4021,7 +4021,7 @@ async function main() {
 
     await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await goto('/page.md');
-    await waitFor('window.__mdviewIslands?.mounted.includes("toc")', 3000);
+    await waitFor('window.__miradorIslands?.mounted.includes("toc")', 3000);
     await scrollContentTo(0);
     await sleep(120);
     const initialToc = await evaluate('document.querySelector(".toc-tick.is-active")?.getAttribute("data-target") || ""');
@@ -4067,7 +4067,7 @@ async function main() {
     );
 
     await goto('/doc.md');
-    check('导出超时夹具就绪', await waitFor('window.__mdviewIslands?.mounted.includes("export")', 3000));
+    check('导出超时夹具就绪', await waitFor('window.__miradorIslands?.mounted.includes("export")', 3000));
     const exportTimeout = await evaluate(`(async () => {
       const originalFetch = window.fetch;
       const originalClick = HTMLAnchorElement.prototype.click;
@@ -4077,7 +4077,7 @@ async function main() {
       HTMLAnchorElement.prototype.click = function () {};
       window.fetch = (input, init) => {
         const url = typeof input === 'string' ? input : input.url;
-        if (url.includes('__mdview=export')) {
+        if (url.includes('__mirador=export')) {
           stalled += 1;
           return new Promise((resolve) => {
             const stream = new ReadableStream({
@@ -4119,7 +4119,7 @@ async function main() {
     );
 
     await goto('/');
-    await waitFor('window.__mdviewIslands?.mounted.includes("media")', 3000);
+    await waitFor('window.__miradorIslands?.mounted.includes("media")', 3000);
     await evaluate(`[...document.querySelectorAll('.dir-row[data-media="video"] .nm')][0].click()`);
     await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000);
     await evaluate('document.querySelector("[data-media=close]").focus()');
@@ -4147,7 +4147,7 @@ async function main() {
     check('无 JS 服务端不着色', (await evaluate('document.querySelectorAll("pre code span:not(.src-line)").length')) === 0);
     check('无 JS 隐藏外观按钮', (await evaluate('getComputedStyle(document.getElementById("appearance-toggle")).display')) === 'none');
     check('无 JS 隐藏导航', (await evaluate('getComputedStyle(document.getElementById("nav-toggle")).display === "none" && getComputedStyle(document.getElementById("nav-panel")).display === "none"')) === true);
-    check('无 JS 搜索入口是链接', (await evaluate('document.getElementById("search-open")?.getAttribute("href") === "/search?__mdview=search" && document.getElementById("search-pop")?.hidden === true')) === true);
+    check('无 JS 搜索入口是链接', (await evaluate('document.getElementById("search-open")?.getAttribute("href") === "/search?__mirador=search" && document.getElementById("search-pop")?.hidden === true')) === true);
     await goto('/big.txt');
     check('无 JS 大源码全文', (await evaluate('document.querySelector(".source-chunked")?.textContent.includes("line 15000")')) === true);
     check('无 JS 大源码总行数', (await evaluate('document.querySelector(".source-note")?.textContent.includes("15001 行")')) === true);

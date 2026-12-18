@@ -22,7 +22,7 @@
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=482 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 | 全量本地验收 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |
 
 ## 复测步骤与证据

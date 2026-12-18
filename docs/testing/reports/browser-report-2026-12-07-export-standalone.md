@@ -1,6 +1,6 @@
 # 导出 PDF 只含正文 / 单文件 HTML 导出 测试报告（2026-12-07）
 
-- 关联：Issue [#84](https://github.com/hpyperry/mdview/issues/84) / F-95 / F-104
+- 关联：Issue [#84](https://github.com/hpyperry/mirador/issues/84) / F-95 / F-104
 - 夹具：[`tests/fixtures/export-artifact/README.md`](../../../tests/fixtures/export-artifact/README.md)
 - 类型：browser（含服务端断言）
 
@@ -30,7 +30,7 @@
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=399 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 
 新增断言（`== export ==` 段）：工具栏 7 个动作、`导出 PDF 调用浏览器打印`
 （`window.print` 被调用一次）、`导出显示进度条`、`导出完成后收起进度条`、

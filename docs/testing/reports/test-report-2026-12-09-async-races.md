@@ -23,7 +23,7 @@
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | PASS=310 FAIL=0 |
 | 浏览器探针 | `node tests/browser-probe.mjs` | PASS=480 FAIL=0 |
 | TTY 信任 | `bash tests/trust-tty.sh` | PASS=9 FAIL=0 |
-| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | PASS=7 FAIL=0 |
+| artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mirador` | PASS=7 FAIL=0 |
 | 全量本地验收 | `bash tests/run-all.sh` | ALL LOCAL CHECKS PASSED |
 
 新增断言：
@@ -48,7 +48,7 @@
 - `whenHljsReady` 原来等 `load`，慢图会拖住补色；改为 `DOMContentLoaded`（defer
   脚本已执行）并保留 `load` 兜底。
 - `filetools` 的 mark 在 `hljs` 整块替换后脱离 DOM；高亮完成派发
-  `mdview:highlighted`，打开中的查找 80ms 后重跑；关闭时清掉防抖定时器。
+  `mirador:highlighted`，打开中的查找 80ms 后重跑；关闭时清掉防抖定时器。
 - `nav.tsx` 的 `/_nav` 加 8s AbortController；`dirzip.ts` 在压缩期保留关闭按钮，
   加 120s 超时和取消，旧请求完成不会覆盖新请求状态。
 

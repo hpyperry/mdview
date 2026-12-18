@@ -6,7 +6,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/static-parity --trust --port 8004 --port-tries 0
+./target/release/mirador --root tests/fixtures/static-parity --trust --port 8004 --port-tries 0
 ```
 
 打开 `http://127.0.0.1:8004/`。
@@ -16,11 +16,11 @@ cargo build --release
 | 入口 | 预期 |
 |---|---|
 | `/search` | 打开真实的 `search` 文件源码页，不是搜索页 |
-| `/search?__mdview=search&q=hello` | 搜索页；同名文件不影响内部搜索 |
+| `/search?__mirador=search&q=hello` | 搜索页；同名文件不影响内部搜索 |
 | `/_nav` | 打开真实的 `_nav` 文件源码页 |
-| `/_nav?__mdview=nav` | 返回导航 JSON |
+| `/_nav?__mirador=nav` | 返回导航 JSON |
 | `/_assets/app.css` | 打开真实的 `_assets/app.css` 源码页 |
-| `/_assets/app.css?__mdview=asset` | 返回内嵌 CSS（`text/css`） |
+| `/_assets/app.css?__mirador=asset` | 返回内嵌 CSS（`text/css`） |
 | `/b.txt/`、`/b.txt%2f` | 404 |
 | `/b.txt` | 源码页 200 |
 | `/a.markdown` | Markdown 渲染页，页头显示编码 |
@@ -31,7 +31,7 @@ cargo build --release
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8004/b.txt/
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8004/search
 curl -s http://127.0.0.1:8004/search | head
-curl -s http://127.0.0.1:8004/_nav?__mdview=nav | head -c 200
+curl -s http://127.0.0.1:8004/_nav?__mirador=nav | head -c 200
 ```
 
 ## 自动化

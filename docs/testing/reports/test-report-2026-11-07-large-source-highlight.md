@@ -1,6 +1,6 @@
 # 大源码高亮空闲调度测试报告（2026-11-07）
 
-- 关联：Issue [#70](https://github.com/hpyperry/mdview/issues/70) / PR [#71](https://github.com/hpyperry/mdview/pull/71) / F-101
+- 关联：Issue [#70](https://github.com/hpyperry/mirador/issues/70) / PR [#71](https://github.com/hpyperry/mirador/pull/71) / F-101
 - 夹具：`tests/fixtures/large-source-highlight/README.md`（root：`tests/fixtures/large-source-highlight/root/`）
 - 类型：test（后端/性能）
 
@@ -14,7 +14,7 @@
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 156.0.8078.80（headless） |
 | 被测根 | `tests/fixtures/large-source-highlight/root` |
-| 启动 | `target/release/mdview --root tests/fixtures/large-source-highlight/root --trust --port 8007 --port-tries 0` |
+| 启动 | `target/release/mirador --root tests/fixtures/large-source-highlight/root --trust --port 8007 --port-tries 0` |
 
 ## 夹具
 

@@ -1,6 +1,6 @@
 # 全宽内容岛与 Markdown 分栏动效测试报告（2026-11-06）
 
-- 关联：Issue [#65](https://github.com/hpyperry/mdview/issues/65) / PR（待建）/ F-29、F-35、F-45、F-50、F-51、F-52、F-98
+- 关联：Issue [#65](https://github.com/hpyperry/mirador/issues/65) / PR（待建）/ F-29、F-35、F-45、F-50、F-51、F-52、F-98
 - 夹具：`tests/fixtures/toc-all-levels/README.md`（TOC 断点与分栏）、`tests/fixtures/page-head/README.md`（页头与全宽）
 - 类型：browser（浏览器/视觉）
 
@@ -14,7 +14,7 @@
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 156.0.8078.80（headless） |
 | 被测根 | `tests/fixtures/toc-all-levels/root` |
-| 启动 | `target/release/mdview --root tests/fixtures/toc-all-levels/root --trust --port 8005 --port-tries 0` |
+| 启动 | `target/release/mirador --root tests/fixtures/toc-all-levels/root --trust --port 8005 --port-tries 0` |
 
 ## 自动套件
 

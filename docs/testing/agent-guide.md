@@ -1,6 +1,6 @@
 # Agent 自主测试指南
 
-这份指南给在 mdview 仓库里自主测试的 agent。目标不是“跑几条 curl”，而是用
+这份指南给在 mirador 仓库里自主测试的 agent。目标不是“跑几条 curl”，而是用
 **功能矩阵 + 自动断言 + 真实浏览器交互/截图** 证明当前实现符合产品预期。
 
 ## 1. 先读什么
@@ -22,7 +22,7 @@
 | HTTP 黑盒 | 真二进制上的路由、目录、搜索、下载、CSP、安全边界 | `tests/selftest-rust.sh`、`trust-tty.sh`、`smoke-artifact.sh` | 断言日志 |
 | 浏览器/视觉 | 页面是否真的可用、布局/文案/交互是否符合预期 | `tests/browser-probe.mjs` + browser-use/Computer Use | 断言日志 + 截图 |
 
-`browser-probe.mjs` 是回归探针，覆盖 160+ 条 DOM/行为断言；browser-use 负责
+`browser-probe.mjs` 是回归探针，当前覆盖 631 条 DOM/行为断言；browser-use 负责
 “人眼会怎么看、真实点击会怎样”的验收。两者不能互相替代。
 
 每个 feature/fix 还必须同时交付三样东西：
@@ -58,13 +58,13 @@ npm --prefix web run typecheck
 启动被测服务：
 
 ```bash
-./target/release/mdview --root docs --host 127.0.0.1 --port 8155 --trust
+./target/release/mirador --root docs --host 127.0.0.1 --port 8155 --trust
 ```
 
 需要 Trust 拦截面时，另起一个：
 
 ```bash
-./target/release/mdview --root docs --host 127.0.0.1 --port 8156 --untrusted
+./target/release/mirador --root docs --host 127.0.0.1 --port 8156 --untrusted
 ```
 
 使用空闲端口，测试结束杀掉进程；不要占用用户已有服务。
@@ -82,7 +82,7 @@ bash tests/selftest-rust.sh
 bash tests/trust-tty.sh
 node tests/browser-probe.mjs
 node tests/perf-source.mjs
-bash tests/smoke-artifact.sh target/release/mdview
+bash tests/smoke-artifact.sh target/release/mirador
 ```
 
 Chromium 111 基线自检（需要对应版本浏览器二进制；111 为门禁，109/105 为低版本诊断）：
@@ -141,7 +141,7 @@ bash tests/run-all.sh
 | 目录与外壳 | F-09–F-16、F-45 | `/`、子目录、404 |
 | Markdown | F-17–F-27、F-50–F-53 | `/index.md`、指南页 |
 | 源码 | F-28–F-35 | `/index.md?raw=1`、大文本 |
-| 搜索 | F-36–F-44 | `/search?__mdview=search&q=…`、搜索结果行 |
+| 搜索 | F-36–F-44 | `/search?__mirador=search&q=…`、搜索结果行 |
 | 编码 | F-89–F-90 | GBK/UTF-16 预览、编码标签、下载/raw charset |
 | 导航与主题 | F-46–F-49、F-54–F-56 | 桌面浮岛、移动抽屉、主题 |
 | 安全 | F-58–F-63 | 未信任服务、错误页 |

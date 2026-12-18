@@ -1,13 +1,13 @@
 # 导出 HTML 原始内容行为与代码复制按钮复测文档
 
-- 关联：Issue [#109](https://github.com/hpyperry/mdview/issues/109) / F-113 / F-104
+- 关联：Issue [#109](https://github.com/hpyperry/mirador/issues/109) / F-113 / F-104
 - 关联测试报告：[`docs/testing/reports/browser-report-2026-12-15-export-html-raw-copy.md`](../../../docs/testing/reports/browser-report-2026-12-15-export-html-raw-copy.md)
 - 夹具根：`tests/fixtures/export-html-raw-behavior/`（可直接作为 `--root`）
 - 启动：
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/export-html-raw-behavior --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/export-html-raw-behavior --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/doc.md`
@@ -15,10 +15,10 @@ cargo build --release
 
 ## 复测步骤
 
-1. 操作：打开 `/doc.md`，确认预览页里裸 HTML `<script>` 不执行（`window.__mdviewRawScript` 为
-   `undefined`，由 mdview CSP 拦截）；点「导出 HTML」，把下载的 `doc.html` 用浏览器打开
-   （`file://`，不需要 mdview 服务）。
-   预期：原始 `<script>` 执行，控制台/页面可读到 `window.__mdviewRawScript === 'raw-ok'`；
+1. 操作：打开 `/doc.md`，确认预览页里裸 HTML `<script>` 不执行（`window.__miradorRawScript` 为
+   `undefined`，由 mirador CSP 拦截）；点「导出 HTML」，把下载的 `doc.html` 用浏览器打开
+   （`file://`，不需要 mirador 服务）。
+   预期：原始 `<script>` 执行，控制台/页面可读到 `window.__miradorRawScript === 'raw-ok'`；
    `#raw-onclick` 的 `onclick` 属性保留且点击后 `data-clicked="yes"`；`#raw-frame`、
    `#raw-form`、`href="javascript:void(0)"` 都未被剥离。
 2. 操作：检查导出 HTML 源码里的 `<script>`。
@@ -38,8 +38,8 @@ cargo build --release
 
 ## 已知限制
 
-- 导出文件脱离 mdview 的 Trust/CSP，原文脚本与事件属性按原 HTML 行为执行，打开来源不明的
-  导出 HTML 需自行确认内容可信；mdview 服务端页面的 CSP/Trust 不变。
+- 导出文件脱离 mirador 的 Trust/CSP，原文脚本与事件属性按原 HTML 行为执行，打开来源不明的
+  导出 HTML 需自行确认内容可信；mirador 服务端页面的 CSP/Trust 不变。
 - 导出器只补 Markdown 代码块的复制按钮；独立 HTML 页面不注入复制 UI（F-114 起同样不注入）。
 - 无 JS 时复制不可用，仅保证根正文可读。
 

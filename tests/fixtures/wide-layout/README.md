@@ -7,7 +7,7 @@
 
 ```bash
 cargo build --release
-target/release/mdview \
+target/release/mirador \
   --root tests/fixtures/wide-layout/root \
   --trust \
   --host 127.0.0.1 --port 8304 --port-tries 0
@@ -22,7 +22,7 @@ target/release/mdview \
 | 无标题文档 | `/no-toc.md` | 不挂载 TOC 岛，`.no-toc` 恢复单列，主岛重新铺满 |
 | 源码页 | `/code.rs` | 主岛铺满，代码与行号栏延伸到主岛底部 |
 | 目录页 | `/` | 主岛铺满；列表仍限宽 1100px 居中 |
-| 搜索页 | `/search?__mdview=search&q=want` | 页头与结果限宽到正文组宽度并居中 |
+| 搜索页 | `/search?__mirador=search&q=want` | 页头与结果限宽到正文组宽度并居中 |
 | 窄屏回退 | 视口 1200×900 | 恢复 24px 细轨，主岛与正文行为不变 |
 | 移动端 | 视口 390×844 | 单列，内联目录，无横向溢出 |
 

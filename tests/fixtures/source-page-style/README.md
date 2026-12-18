@@ -6,9 +6,9 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/large-source-highlight/root --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/large-source-highlight/root --trust --port 8003 --port-tries 0
 # 小源码与目录页用仓库根：
-./target/release/mdview --root . --trust --port 8004 --port-tries 0
+./target/release/mirador --root . --trust --port 8004 --port-tries 0
 ```
 
 - 入口：`/big.rs`（分块源码）、`/wide.txt`（长行文本）、`/src/render.rs`（仓库根的小源码）、
@@ -36,7 +36,7 @@ cargo build --release
 3. 操作：点某一行行号（`#L123`）。
    预期：目标行仍高亮，行号 hover 仍变强调色。
 
-4. 操作：打开 `/`、`/search?__mdview=search`、`/src/render.rs`。
+4. 操作：打开 `/`、`/search?__mirador=search`、`/src/render.rs`。
    预期：目录、搜索、小源码页的主岛都没有投影，只留描边。
 
 5. 操作：看源码页右侧（窗口宽 ≥901px）。

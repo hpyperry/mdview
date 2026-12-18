@@ -8,8 +8,8 @@ const set = (id, text) => {
 set('module', `module: ${label}`);
 
 try {
-  sessionStorage.setItem('mdview-second-origin', 'ok');
-  set('storage', `storage: ${sessionStorage.getItem('mdview-second-origin')}`);
+  sessionStorage.setItem('mirador-second-origin', 'ok');
+  set('storage', `storage: ${sessionStorage.getItem('mirador-second-origin')}`);
 } catch (error) {
   set('storage', `storage: ${error.name}`);
 }

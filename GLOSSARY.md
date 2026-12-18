@@ -1,11 +1,13 @@
-# mdview
+# mirador
 
-一个把目录变成可浏览文档站的服务器。本术语表按 **Rust 重写分支**更新：Markdown
-语义以 comrak 为准（[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md)），
-正文视觉沿用 VS Code 的 markdown.css，裸 HTML 由 Trust 与 CSP 约束。
+单文件、离线、零外部请求的只读目录/工作区浏览服务器；Markdown 是一等渲染能力，
+不是唯一主题。本术语表描述当前 Rust 实现：Markdown 语义以 comrak 为准
+（[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md)），正文结构沿用
+VS Code 的 `markdown.css` 并叠加 Material 3 token，裸 HTML 由 Trust 与 CSP 约束。
 旧 Python 实现中已被取代的编码与 data URI 决策，见
 [ADR 0001](docs/architecture/adr/0001-markdown-target-encoding.md) 与
-[ADR 0003](docs/architecture/adr/0003-data-uri-images.md) 的状态说明。
+[ADR 0003](docs/architecture/adr/0003-data-uri-images.md) 的状态说明；旧发布说明、
+归档与 ADR 正文保留更名前的 `mdview` 名称。
 
 ## Markdown 语言
 
@@ -65,16 +67,17 @@ _Avoid_: 纯文本链接、自动链接
 
 **裸 URL 自动链接**：
 把裸 URL 变成 `<a>` 的能力。本站采用 **comrak autolink**：`https://…`、裸邮箱
-`a@b.com`（`mailto:`）与 `www.example.com` 都会链接。实体分号、尾部冒号、
-病态邮箱边界的文本范围跟随 comrak，与 VS Code/markdown-it 可能不同
-（comrak 行为，[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md)）。
+`a@b.com`（`mailto:`）与 `www.example.com` 都会链接；中文全角标点与 U+3000
+空白处按上文“句末标点”裁尾。实体分号、尾部冒号、病态邮箱边界的文本范围跟随
+comrak（[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md)）。
 与尖括号自动链接的区别在**输入形态**：一个要写成 `<>`，一个不用写任何标记。
 _Avoid_: 自动链接、URL 识别
 
 **句末标点**：
-URL 紧邻的、**归句子而不归 URL** 的字符。comrak autolink 把半角
-`.` `,` `:` `;` `!` `?` 与成对引号归句子；全角 `。，、；：！？` **属于 URL**。
-实体分号、尾部冒号等边界由 comrak 决定，不再对照 markdown-it（ADR 0040）。
+URL 紧邻的、**归句子而不归 URL** 的字符。半角 `.` `,` `:` `;` `!` `?` 与成对
+引号由 comrak 归句子；comrak 原始 autolink 会把全角 `。，、；：！？` 算进 URL，
+mirador 解析后在首个非 ASCII 空白或全角句末标点处裁掉尾部，句子尾巴留在链接外，
+URL 路径里的汉字保留。尖括号自动链接与显式链接不裁切。
 _Avoid_: 尾随字符、边界字符
 
 **尖括号目标**：
@@ -99,8 +102,9 @@ _Avoid_: 安全协议列表、scheme 列表、URL 过滤
 **硬边角（hard edge）**：
 linkify、reference definition、front matter、URL normalization 与图像 alt 的
 边角集合。这些不再算“偏差”：语义已按
-[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md) 交给 comrak，
-只保留 2 条 `vscode:` 链接服务器偏差。不属于安全边界。
+[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md) 交给 comrak（中文
+全角标点/U+3000 的 autolink 尾部裁切与 `vscode:` 链接拒绝是两条明确保留的
+服务器行为）。不属于安全边界。
 _Avoid_: 边角、长尾
 
 **数据 URI 图片（data URI image）**：
@@ -124,7 +128,8 @@ _Avoid_: 标题 id、页内锚点
 **front matter**：
 文档开头由 `---` 包裹的元数据块。本站启用 comrak 的 front matter 扩展，
 合法块被**消费/省略**；comrak 不渲染 `.frontmatter` 表格。
-空 `---\n---` 不被消费（comrak 行为）。
+空 `---\n---` 在 comrak 1.4 起也作为空 front matter 消费为空输出
+（旧 0.56 的两个 `<hr>` 行为已不适用，见 [ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md)）。
 _Avoid_: 前言、元数据头
 
 ## Trust 与安全
@@ -156,17 +161,20 @@ _Avoid_: 只读模式、沙箱模式
 **Strict CSP**：
 默认安全级别的响应头策略：`default-src 'none'`；图片/媒体/字体只允许本站、
 https 与 data；脚本**只允许带本次响应随机 nonce 的标签**，不使用 `'self'`；
-禁止 frame、form、base、object。裸 HTML 里的脚本与内联事件处理器因此不执行。
-它是 mdview 生成页面的策略；独立 HTML 原文（trusted 主 origin 或未信任的
+`frame-src 'none'`、`base-uri 'none'`、`object-src 'none'`；搜索表单
+`form-action 'self'`，导航/导出等前端请求 `connect-src 'self'`，Worker 使用
+`worker-src 'self'`。裸 HTML 里的脚本与内联事件处理器因此不执行。
+它是 mirador 生成页面的策略；独立 HTML 原文（trusted 主 origin 或未信任的
 HTML 第二 origin）不套这条 CSP，只有直开的 SVG 保留自己的 `sandbox` CSP。
 _Avoid_: 严格模式、默认 CSP
 
 ## 文档站外壳与搜索
 
 **文档站外壳（docs shell）**：
-所有页面共用的结构：顶部栏、内容面；全站导航是默认收起的浮层，不占正文列。
-Markdown 页在宽屏还有右侧 TOC 细轨，窄屏回落到正文顶部。目录页、源码页、
-搜索结果页、错误页与 Trust 拦截面使用同一外壳，但不显示 TOC 细轨。
+所有页面共用的结构：顶部栏、缝隙面包屑、主岛内容面；全站导航是默认收起的浮层，
+不占正文列。Markdown 页在宽屏还有右侧常驻 TOC 岛（1100–1279px 为 TOC 细轨），
+窄屏回落到正文顶部。目录页、源码页、搜索页、错误页与 Trust 拦截面使用同一外壳，
+但不显示 TOC 岛/细轨。
 _Avoid_: 页面模板、layout
 
 **岛（island）**：
@@ -204,16 +212,17 @@ _Avoid_: 搜索分页（无 JS 时类似分页，但有 JS 时是追加）、懒
 _Avoid_: 搜索框、命令面板
 
 **顶部栏**：
-外壳最上方的一行：产品名、全站导航开关、搜索图标与主题切换。页面路径不在顶栏，
-放在文档正文头部；宽屏滚动时保持可见。
+外壳最上方的一行：最左 home 首页按钮与全站导航开关，中间显示文档/源码文件名，
+右侧搜索与外观按钮；不放品牌标、面包屑或页面操作。
 _Avoid_: 导航栏、header（与页面内容标题混用）
 
 **页头（page head）**：
-内容区顶部的页面身份区，Markdown/源码/目录/搜索统一使用。桌面端是 sticky 独立岛：
-距主岛顶部 12px、左右各内缩 14px，带圆角、边框与阴影；面包屑、文件名/标题、元信息
-与操作都在页头内，长路径在页头内换行。顶栏只保留最左导航、右侧搜索和主题。顶栏、
-主岛、TOC 岛间距统一 24px。Markdown 页头的 H1 是文件名，正文自己的 H1 是文档标题。
-_Avoid_: 顶部栏（那是产品外壳）、header、把页面身份塞进全局顶栏
+搜索页使用的服务端 `PageHead` 内容区页头；错误页与 Trust 页保留专用面板。
+文档/源码/目录页不再使用内容区页头：文件名居中在顶栏，面包屑放在顶栏与主岛之间
+的缝隙，元信息与操作固定在主岛顶部 sticky 功能区（`.island-head`）。`PageHead`
+构建器仍统一生成文档/源码/目录页的元信息与操作结构，再按 `topbar_title`/`island`
+布局模式分发到上述位置。
+_Avoid_: 顶部栏（那是产品外壳）、header、把页面身份塞回内容区页头
 
 **全站导航**：
 从根目录开始的全站树，初始只预载有限层目录，更深目录按需展开；目录行只展开/
@@ -270,7 +279,7 @@ _Avoid_: 虚拟化源码、懒加载源码、分页源码、前 1000 行回退
 
 **自动语言探测**：
 highlight.js 在没有 `language-*` 时猜测语言并高亮整段代码。本服务**不使用**它：
-无语言/未知语言保持纯文本，与 VS Code Markdown 预览一致。
+无语言/未知语言保持纯文本（沿用历史 VS Code 预览口径）。
 _Avoid_: 自动高亮、语言猜测
 
 **内容面 / 阅读行**：
@@ -279,15 +288,17 @@ _Avoid_: 自动高亮、语言猜测
 _Avoid_: 正文宽度、页面宽度
 
 **正文与 TOC 两个岛**：
-Markdown 页在 ≥1280px 时为“正文岛 1fr + 间距 16 + TOC 岛
+Markdown 页在 ≥1280px 时为“主岛 1fr + 间距 32 + TOC 岛
 `clamp(160px, 13vw, 240px)`”，两岛外缘与顶栏对齐；1100–1279px 为
-“正文 1fr + 24px 细轨”；<1100px 单列，TOC 回正文顶部。分栏时正文阅读行不变，
-只收主岛右边缘并播放 `shell-split` 动画。全站导航不占网格列。
+“主岛 1fr + 24px 细轨”；<1100px 单列，TOC 回正文顶部。分栏时正文在主岛内居中、
+阅读行上限 1200px；两列轨道首帧就存在，TOC 岛挂载只播放淡入，不做
+`shell-split` 缩放动画。全站导航不占网格列。
 _Avoid_: 三栏、三列网格、侧栏列
 
 **阅读排版**：
-文档正文的字体、字号、行宽与行高，目标是长时间阅读舒适；与“VS Code 预览排版”分离。
-正文 16px、1.7 行高、阅读行上限 1000px。Markdown 语义与代码高亮仍以 VS Code 为基准。
+文档正文的字体、字号、行宽与行高，目标是长时间阅读舒适；与历史上的 VS Code
+排版已经分离。正文 16px、1.7 行高、阅读行上限 1200px。Markdown 语义以 comrak
+为准（ADR 0040），正文结构沿用 `assets/markdown.css`，配色由 Material 3 token 决定。
 _Avoid_: 主题、样式
 
 **文件大小显示**：
@@ -303,8 +314,9 @@ _Avoid_: B、KiB、原始字节数
 _Avoid_: 文件行、列表项
 
 **主题三态**：
-跟随系统 / 浅色 / 深色三种选择；默认跟随系统。点击循环切换，并在按钮旁短暂显示
-当前模式；状态以当前页面内存为准，持久化写入失败不影响继续切换。
+跟随系统 / 浅色 / 深色三种选择；默认跟随系统。在 Material 3 外观浮层中单选切换
+（风格固定为 Material 3），持久化写入 localStorage；状态以当前页面内存为准，
+写入失败不影响继续切换。按钮旁的状态提示短暂显示“看起来有没有生效”。
 _Avoid_: 暗色模式、夜间模式
 
 **文件名命中**：
@@ -341,7 +353,7 @@ _Avoid_: 表单提交、search form
 _Avoid_: HTML 预览（指独立文件时）、网页源码
 
 **HTML 原文模式**：
-把独立 `.html` 按字节顶层返回：`text/html`、无 mdview 外壳、无 sandbox、无 CSP；
+把独立 `.html` 按字节顶层返回：`text/html`、无 mirador 外壳、无 sandbox、无 CSP；
 脚本同源运行，链接、localStorage、下载与同源 fetch 都正常。trusted 根在主 origin
 直接这样返回；未信任根在 **HTML 第二 origin** 上得到同样的运行时行为。它对应
 Python 版的静态文件行为。它不参与文件编码检测或转码，编码由文档自己的 BOM/`meta
@@ -351,7 +363,7 @@ _Avoid_: HTML 预览、raw HTML（与 Markdown 裸 HTML 混淆）
 **HTML 第二 origin**：
 未信任根下承载独立 HTML 的只读静态镜像：默认在主端口 + 1（可用 `--html-port`
 覆盖，冲突时顺延）。主 origin 的 `/x.html` 302 到这里；整个服务根按真实 MIME
-原样返回，没有 mdview 外壳、导航、搜索或 `__mdview` 内部路由。不同端口是不同
+原样返回，没有 mirador 外壳、导航、搜索或 `__mirador` 内部路由。不同端口是不同
 origin，所以存储、Service Worker、module 与同源 fetch 正常工作，同时读不到主
 origin 的存储与接口。
 _Avoid_: 沙箱预览、独立站点、子站
@@ -417,7 +429,7 @@ Python、Node 或外部资源文件。源码本身可以分模块。
 _Avoid_: 单体程序、静态二进制（后者只说链接方式）
 
 **内部 URL**：
-mdview 自己的页面、接口与资产地址，必须带 `?__mdview=search|nav|asset` 查询标记；
+mirador 自己的页面、接口与资产地址，必须带 `?__mirador=search|nav|asset` 查询标记；
 不带标记的同路径是普通文件路径。标记只用于消歧，不是安全边界。
 _Avoid_: 保留路径、保留路由、内部路径（与虚拟包路径混用）
 
@@ -427,22 +439,22 @@ URL 路径末尾的 `/`，表示目录。目录缺少它返回 301；文件带�
 _Avoid_: trailing slash、结尾斜杠
 
 **检测编码（detected encoding）**：
-mdview 根据 BOM、UTF-8 校验、UTF-16 启发式与 chardetng 推断出的文件编码；
+mirador 根据 BOM、UTF-8 校验、UTF-16 启发式与 chardetng 推断出的文件编码；
 不是文件声明，也不保证等于真实编码。UI 显示编码名，BOM/替换字符作为后缀。
 _Avoid_: 实际编码、真实编码、自动编码
 
 **声明编码（declared encoding）**：
 HTML 文档通过 BOM 或 `<meta charset>` 自己声明的编码；HTML 原文模式由浏览器
-按它解码，mdview 不覆盖。
+按它解码，mirador 不覆盖。
 _Avoid_: 文件编码、Content-Type charset
 
 **UTF-8 输出管线**：
-mdview 生成页面统一 UTF-8；预览先按检测编码解码源字节，再输出 UTF-8。
+mirador 生成页面统一 UTF-8；预览先按检测编码解码源字节，再输出 UTF-8。
 下载与 raw 子资源仍发送原始字节。
 _Avoid_: 转码文件、改写源文件
 
 **编码标签**：
-Markdown 页头与源码页上的检测编码名称；BOM 追加 ` BOM`，解码出现替换字符时
+文档/源码页元信息功能区上的检测编码名称；BOM 追加 ` BOM`，解码出现替换字符时
 追加 `（有替换）`。
 _Avoid_: 编码徽章、字符集
 
@@ -466,8 +478,9 @@ _Avoid_: 源码模式、编辑器页
 本机 VS Code 1.142.0 的 Markdown 预览（markdown-it 14.3.2 + highlight.js +
 4 档安全级别）。历史上曾用作 Markdown 语义与视觉基准，现已被
 [ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md) 取代：语义交给 comrak，
-只保留 `assets/markdown.css`/`highlight.css` 的正文样式；页面外壳与阅读排版自
-[ADR 0008](docs/architecture/adr/0008-docs-shell-and-reading-typography.md) 起就是文档站风格。
+只保留 `assets/markdown.css`/`highlight.css` 的正文结构样式；页面外壳、阅读排版与
+配色自 [ADR 0008](docs/architecture/adr/0008-docs-shell-and-reading-typography.md) 与
+Material 3 系列 ADR 起就是文档站风格。安全级别的 4 档模型仍沿用。
 _Avoid_: 参考实现、标准
 
 **golden 快照**：
@@ -477,7 +490,7 @@ _Avoid_: 参考实现、标准
 _Avoid_: 快照测试、对拍
 
 **资产版本参数**：
-内嵌 CSS/JS 的内部 URL 带 `?__mdview=asset&v=<内容哈希>`（FNV-1a 64，16 位十六
+内嵌 CSS/JS 的内部 URL 带 `?__mirador=asset&v=<内容哈希>`（FNV-1a 64，16 位十六
 进制），响应 `Cache-Control: immutable`；资产内容变化时哈希变化，浏览器缓存自然
 失效。
 _Avoid_: 指纹、版本号

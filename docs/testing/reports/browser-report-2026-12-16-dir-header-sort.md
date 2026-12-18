@@ -13,7 +13,7 @@
 | 平台 | macOS 27.2.1 arm64 |
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 159.0.8154.60 |
-| 被测根 | `tests/fixtures/dir-sort/root`（`target/release/mdview --root ... --trust --port 8306`） |
+| 被测根 | `tests/fixtures/dir-sort/root`（`target/release/mirador --root ... --trust --port 8306`） |
 | 端口 | 8311（截图临时服务） |
 
 ## 自动套件

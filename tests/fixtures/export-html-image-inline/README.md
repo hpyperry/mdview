@@ -1,13 +1,13 @@
 # 导出 HTML 图片离线内嵌复测文档
 
-- 关联：Issue [#108](https://github.com/hpyperry/mdview/issues/108) / F-112
+- 关联：Issue [#108](https://github.com/hpyperry/mirador/issues/108) / F-112
 - 关联测试报告：[`docs/testing/reports/browser-report-2026-12-15-export-html-image-inline.md`](../../../docs/testing/reports/browser-report-2026-12-15-export-html-image-inline.md)
 - 夹具根：`tests/fixtures/export-html-image-inline/`（可直接作为 `--root`）
 - 启动：
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/export-html-image-inline --trust --port 8003 --port-tries 0
+./target/release/mirador --root tests/fixtures/export-html-image-inline --trust --port 8003 --port-tries 0
 ```
 
 - 入口：`/doc.md`、`/fallback.md`
@@ -34,7 +34,7 @@ cargo build --release
 
 ## 已知限制
 
-- 外链图片受浏览器 CORS 与 mdview 页面 Strict CSP（`connect-src 'self'`）限制：默认
+- 外链图片受浏览器 CORS 与 mirador 页面 Strict CSP（`connect-src 'self'`）限制：默认
   安全级别下外部 fetch 会被 CSP 拦截并保留绝对 URL；放宽到无 CSP 且外链允许 CORS
   时才可能内嵌。
 - 预算按最终 data URI 字符数计入，上限来自 `--export-max-bytes`（默认 50 MB，0 不限制）；

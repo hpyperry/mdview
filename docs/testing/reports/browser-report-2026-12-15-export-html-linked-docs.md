@@ -1,6 +1,6 @@
 # 单文件 HTML 链接文档递归内嵌与文件内导航测试报告（2026-12-15）
 
-- 关联：Issue [#110](https://github.com/hpyperry/mdview/issues/110) / F-114 / F-104 / F-112 / F-113
+- 关联：Issue [#110](https://github.com/hpyperry/mirador/issues/110) / F-114 / F-104 / F-112 / F-113
 - 夹具：[`tests/fixtures/export-html-linked-docs/README.md`](../../../tests/fixtures/export-html-linked-docs/README.md)
 - 类型：browser（含 server 单测、黑盒断言与 file:// 断网导航/视觉检查）
 
@@ -36,7 +36,7 @@ CSS `url()` 字体/图片、经典脚本执行与 DOMContentLoaded/load 回调�
 只内嵌前 200 篇、第 201 篇保持绝对 URL 并出现离线包提示；18 层链默认只内嵌到第
 16 层（根第 0 层），第 17 层保持绝对 URL 并提示；禁用 JS 根正文可读。
 
-服务端/黑盒新增：`?__mdview=export` 仅已信任且非 safe 根返回 Markdown 渲染页；
+服务端/黑盒新增：`?__mirador=export` 仅已信任且非 safe 根返回 Markdown 渲染页；
 `data-export-follow-links` trusted 为 `1`、untrusted 为 `0`；`export_markdown_render_requires_trusted_root` 单测。
 
 ## 复测步骤与证据
@@ -50,7 +50,7 @@ CSS `url()` 字体/图片、经典脚本执行与 DOMContentLoaded/load 回调�
 | F-114 | 经典预设 | 经典浅色导出打开 `#p2-section-a` | `data-style="classic"`、body 浅色、A 页正常 | 通过 | 脚本输出（见下） |
 | F-114 | 默认 200 篇上限/离线包提示 | `/many.md`（201 个链接）导出 | 前 200 篇内嵌，第 201 篇绝对 URL，toast 提示改用离线包 | 通过 | 探针输出（`PASS=535 FAIL=0`） |
 | F-114 | 默认 16 层深度上限 | `/deep.md`（18 层链）导出 | 第 16 层内嵌，第 17 层起绝对 URL，toast 提示 | 通过 | 探针输出 |
-| F-114 | 未信任根边界 | `--untrusted` 启动打开 `/doc.md` 令牌页 | `data-export-follow-links="0"`，导出不抓链接文档；`?__mdview=export` 404 | 通过 | `selftest-rust.sh` PASS=315 与 server 单测 |
+| F-114 | 未信任根边界 | `--untrusted` 启动打开 `/doc.md` 令牌页 | `data-export-follow-links="0"`，导出不抓链接文档；`?__mirador=export` 404 | 通过 | `selftest-rust.sh` PASS=315 与 server 单测 |
 
 离线断网脚本关键输出：
 
@@ -118,7 +118,7 @@ CSS `url()` 字体/图片、经典脚本执行与 DOMContentLoaded/load 回调�
 ## 发现
 
 - 浏览器 `fetch('/a.md')` 默认带 `Sec-Fetch-Dest: empty`，服务端按子资源返回原始
-  Markdown 文本；新增内部路由 `GET /<md>?__mdview=export` 仅在已信任且非 safe 根返回
+  Markdown 文本；新增内部路由 `GET /<md>?__mirador=export` 仅在已信任且非 safe 根返回
   已渲染页面，客户端解析 `.markdown-body` 复用 comrak 输出；未信任/安全模式返回 404。
 - 服务端渲染页面的代码块带 `span.src-line` 行定位标记，内嵌 Markdown 高亮前需移除这些
   span 再用 worker highlight.js 生成离线高亮；`prepareCodeBlocks` 重建代码栏与复制按钮。

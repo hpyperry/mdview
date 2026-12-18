@@ -1,5 +1,5 @@
 use clap::Parser;
-use mdview::{cli, server, trust};
+use mirador::{cli, server, trust};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

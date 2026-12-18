@@ -6,7 +6,7 @@
 夹具根：`tests/fixtures/doc-width-table/root`
 
 ```bash
-./target/release/mdview --root tests/fixtures/doc-width-table/root --trust --port 8619
+./target/release/mirador --root tests/fixtures/doc-width-table/root --trust --port 8619
 ```
 
 打开 `http://127.0.0.1:8619/wide.md`。

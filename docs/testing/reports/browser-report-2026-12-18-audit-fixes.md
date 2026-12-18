@@ -13,7 +13,7 @@
 | 平台 | macOS arm64 |
 | Rust / Node | rustc 1.96.0 / Node 22 |
 | 浏览器 | Google Chrome 159.0.8154.108（headless） |
-| 被测根 | `tests/fixtures/audit-fixes-2026-12-18/`，`target/release/mdview --trust` |
+| 被测根 | `tests/fixtures/audit-fixes-2026-12-18/`，`target/release/mirador --trust` |
 | 端口 | 8003 / 8004（第二 origin，自动） |
 
 ## 自动套件

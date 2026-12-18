@@ -2,7 +2,7 @@
 
 这段文档同时验证 Markdown 裸 HTML 的原始行为与代码块复制按钮。
 
-<script>window.__mdviewRawScript = 'raw-ok';</script>
+<script>window.__miradorRawScript = 'raw-ok';</script>
 
 <div id="raw-onclick" onclick="this.dataset.clicked='yes'">点我</div>
 
@@ -18,7 +18,7 @@
 def greet(name):
     return f"hello {name}"
 
-print(greet("mdview"))
+print(greet("mirador"))
 ```
 
 ## JavaScript 代码

@@ -32,7 +32,7 @@
 
 | 编号 | 场景 | 命令/操作 | 预期 | 结果 | 证据 |
 |---|---|---|---|---|---|
-| F-116 | 证书 + 私钥 HTTPS 启动 | `mdview --trust --port 8443 --tls-cert cert.pem --tls-key key.pem` | 横幅 `listen: https://127.0.0.1:8443`；HTTPS 200；同端口 HTTP 失败 | 通过 | 下方命令输出 |
+| F-116 | 证书 + 私钥 HTTPS 启动 | `mirador --trust --port 8443 --tls-cert cert.pem --tls-key key.pem` | 横幅 `listen: https://127.0.0.1:8443`；HTTPS 200；同端口 HTTP 失败 | 通过 | 下方命令输出 |
 | F-116 | 只给一个参数 | 分别只传 `--tls-cert` / `--tls-key` | 启动失败，提示必须同时指定 --tls-cert 和 --tls-key | 通过 | 下方命令输出 |
 | F-116 | 未信任根第二 origin HTTPS | `--untrusted --tls-cert ... --tls-key ... --html-port 8453` 访问 `/b.html` | 302 `location: https://127.0.0.1:8453/b.html`；第二 origin HTTPS 200 | 通过 | 下方命令输出 |
 | F-116 | 不传 TLS 参数 | 默认启动 | 保持 http 横幅与行为 | 通过 | 既有 selftest/探针回归 |

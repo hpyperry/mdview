@@ -4,7 +4,7 @@
 
 ```bash
 cargo build --release
-./target/release/mdview --root tests/fixtures/archives --trust --port 8002 --port-tries 0
+./target/release/mirador --root tests/fixtures/archives --trust --port 8002 --port-tries 0
 ```
 
 入口：
