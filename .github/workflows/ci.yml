@@ -122,7 +122,7 @@ jobs:
         run: node tests/perf-source.mjs
 
   baseline:
-    name: baseline (chromium 111/109)
+    name: baseline (chromium 111/109/105)
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
@@ -140,19 +140,23 @@ jobs:
             libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libxshmfence1 libglib2.0-0 \
             libx11-6 libxext6 libxi6 libxtst6 libxss1 libfontconfig1 libexpat1 \
             libgtk-3-0t64 libxcb1 libx11-xcb1
-      - name: Download pinned Chromium 111 and 109
+      - name: Download pinned Chromium 111, 109 and 105
         run: |
-          mkdir -p /tmp/chromium-111 /tmp/chromium-109
+          mkdir -p /tmp/chromium-111 /tmp/chromium-109 /tmp/chromium-105
           curl -sS -L --retry 3 --max-time 300 -o /tmp/chromium-111.zip \
             https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1048/chromium-linux.zip
           unzip -q /tmp/chromium-111.zip -d /tmp/chromium-111
           curl -sS -L --retry 3 --max-time 300 -o /tmp/chromium-109.zip \
             https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1041/chromium-linux.zip
           unzip -q /tmp/chromium-109.zip -d /tmp/chromium-109
-      - name: Baseline probe (111 gate + 109 fallback diagnostic)
+          curl -sS -L --retry 3 --max-time 300 -o /tmp/chromium-105.zip \
+            https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1019/chromium-linux.zip
+          unzip -q /tmp/chromium-105.zip -d /tmp/chromium-105
+      - name: Baseline probe (111 gate + 109/105 fallback diagnostic)
         run: |
           CHROME=/tmp/chromium-111/chrome-linux/chrome node tests/baseline-probe.mjs --profile=111
           CHROME=/tmp/chromium-109/chrome-linux/chrome node tests/baseline-probe.mjs --profile=109
+          CHROME=/tmp/chromium-105/chrome-linux/chrome node tests/baseline-probe.mjs --profile=105
 
   build:
     name: build (${{ matrix.target }})

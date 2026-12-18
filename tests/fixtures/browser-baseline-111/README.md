@@ -26,11 +26,17 @@ CHROME=/path/to/chromium-109 node tests/baseline-probe.mjs --profile=109
 CHROME=/path/to/chromium-105 node tests/baseline-probe.mjs --profile=105
 ```
 
-低版本 Chromium 快照可参考旧 88 报告里的 Linux x64 snapshot 路线（Playwright
-`chromium` revision 1048 = 111.0.5563.19；Chromium Dash milestone 111 revision
-1097615；109 = 1070088；105 = 1027018），或直接指向现场浏览器可执行文件。
-Linux 二进制在 Apple Silicon 上需要 Docker/qemu；Chromium 111 没有 Chrome for
-Testing（113 起才有），可用 Playwright 旧构建或 Chromium snapshot。
+固定版本来源（2026-12-19 实测通过）：
+
+| 版本 | Playwright revision | 实际引擎 |
+|---|---|---|
+| 111 | 1048 | Chromium 111.0.5563.19 |
+| 109 | 1041 | Chromium 109.0.5414.46 |
+| 105 | 1019 | Chromium 105.0.5195.19 |
+
+下载路径形如 `https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/<revision>/chromium-linux.zip`。
+Linux 二进制在 Apple Silicon 上用 Docker amd64 容器 + qemu 运行；本机验证结果：
+111 与 105 用 `--headless=new --no-sandbox --no-zygote --disable-gpu --disable-dev-shm-usage --disable-features=AudioServiceOutOfProcess --dump-dom file:///work/tests/fixtures/browser-baseline-111/probe.html`；109 在 qemu 下用旧 `--headless --no-sandbox --no-zygote --single-process --disable-gpu --disable-dev-shm-usage --dump-dom ...`（`--headless=new` 在 109 的 qemu 下会卡住）。原生 Linux/CI 上直接 `node tests/baseline-probe.mjs --profile=...`；Chromium 111 没有 Chrome for Testing（113 起才有），使用上述 Playwright 固定构建。
 
 ## 预期
 
@@ -44,6 +50,14 @@ Testing（113 起才有），可用 Playwright 旧构建或 Chromium snapshot。
 | 高于 111 的 `light-dark()` / `popover` / `@starting-style` | 最新浏览器支持但不使用；111 上预期不支持 | 只报告 | 只报告 |
 
 页面底部 `#verdict` 应显示 `PASS`；`#result` JSON 记录 UA、各特性支持与计算色。
+
+实测记录（2026-12-19，Ubuntu 24.04 amd64 Docker/qemu）：
+
+| 版本 | 结果 | 特性矩阵要点 |
+|---|---|---|
+| 111.0.5563.19 | PASS | colorMix=true container=true has=true dvh=true overflowClip=true lightDark=false allowDiscrete=false startViewTransition=true；计算色 `color(srgb ... / 0.1)`，dvh 高度 508px |
+| 109.0.5414.46 | PASS | colorMix=false（rgba 回退），dvh=true，container/has=true |
+| 105.0.5195.19 | PASS | colorMix=false（rgba 回退），dvh=false（vh 回退），container/has=true |
 
 ## 关联产品复测
 

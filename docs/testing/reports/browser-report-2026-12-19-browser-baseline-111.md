@@ -32,7 +32,7 @@
 | 浏览器探针 | `node tests/browser-probe.mjs` | **PASS=631 FAIL=0**（含缺失可选 API 降级模拟 4 项） |
 | 源码页性能 | `node tests/perf-source.mjs` | 4 项预算通过（259/126/192/92 ms） |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | **PASS=7 FAIL=0** |
-| 111 基线自检 | `node tests/baseline-probe.mjs --profile=111`；真实 111 用 Docker/qemu 跑 `probe.html --dump-dom` | **PASS**（本机 Chrome 159；真实 Chromium 111.0.5563.19 `color-mix`/`@container`/`:has()`/`dvh`/`overflow: clip`/`replaceChildren`/`AbortSignal.timeout` 全部支持，`light-dark()`/`@starting-style` 不支持，回退色与 `vh` 高度有效） |
+| 111/109/105 基线自检 | 本机 Chrome 159 + Docker/qemu 真实 111.0.5563.19 / 109.0.5414.46 / 105.0.5195.19 跑 `probe.html --dump-dom` | **全部 PASS**（111：colorMix/container/has/dvh/overflowClip 支持，lightDark/allowDiscrete 不支持；109：colorMix 回退，dvh 支持；105：colorMix/dvh 回退，container/has 支持；三者回退色与 vh 高度有效） |
 | 视觉巡览 | `node tests/visual-walkthrough.mjs` | **TOTAL=34 PASS=34 FAIL=0**；画册 [`../evidence/2026-12-19/walkthrough/index.html`](../evidence/2026-12-19/walkthrough/index.html) |
 | 本地全量 | `bash tests/run-all.sh` | **ALL LOCAL CHECKS PASSED**（`/tmp/mdview-run-all.log`） |
 
@@ -57,7 +57,7 @@
   - `tests/browser-probe.mjs` 增加 `CHROME_HEADLESS_FLAG` 以便旧版本 headless 启动；低版本真实引擎复测步骤见夹具 README（111 snapshot revision 1097615、109 = 1070088、105 = 1027018 备选）。
 - Docker 排查：Docker daemon 正常；最初失败原因是本地 `ubuntu:24.04` 只有 arm64 层，`--platform linux/amd64` 会触发远端拉取且当时网络超时，看起来像“连不上”。拉取 amd64 镜像换用 USTC apt 镜像并安装依赖后，容器可正常启动。
 - **真实 Chromium 111.0.5563.19 已实测通过**：在 Ubuntu 24.04 amd64（Docker/qemu）中用 `--headless=new --no-sandbox --no-zygote --disable-gpu --disable-dev-shm-usage --disable-features=AudioServiceOutOfProcess --dump-dom` 跑 `tests/fixtures/browser-baseline-111/probe.html`，结果 `PASS`；`colorMix=true container=true has=true dvh=true overflowClip=true lightDark=false allowDiscrete=false startViewTransition=true`，计算色 `color(srgb 0.309804 0.372549 0.45098 / 0.1)`，`dvhHeight=508px`，回退 token 与 vh 高度均正常。旧 `--headless` 单进程模式在 qemu 下崩溃，换 `--headless=new` 正常。
-- 109/105 真实引擎仍由 CI `baseline` job（109）与夹具 README（105 快照）执行；本机完成 111 自检页。
+- **109/105 真实引擎也已实测通过**：Chromium 109.0.5414.46（`--headless --no-zygote --single-process`）与 105.0.5195.19（`--headless=new`）在同一 Docker/qemu 容器跑 `probe.html --dump-dom` 均 PASS；109/105 的 `color-mix` 走静态 rgba 回退，105 的 `dvh` 走 `vh` 回退，`@container`/`:has()` 在 105/109 支持；CI `baseline` job 已把 105 加入固定下载与自检。
 
 ## 发现
 
@@ -68,7 +68,7 @@
 
 ## 覆盖缺口
 
-- 本机已完成真实 Chromium 111 自检页；本机未实际运行 Chromium 109/105 真实二进制；CI `baseline` job 已接入固定版本下载与 111/109 自检，首次 PR 需要观察其运行结果。
+- 本机已完成真实 Chromium 111/109/105 自检页（Docker/qemu）；完整 631 项浏览器探针在真实 111 上仍需 CI 或现场补跑；CI `baseline` job 已接入固定版本下载与 111/109/105 自检，首次 PR 需要观察其运行结果。
 - 未在 Chromium 111 上跑完整 631 项浏览器探针与视觉巡览截图对比；真实 111 目前覆盖基线能力与回退 token，后续可在 CI 或现场 Chrome 111 上补跑 `CHROME=... CHROME_HEADLESS_FLAG=--headless=new node tests/browser-probe.mjs`（qemu 下需上述 headless/new 参数）。
 - 未测试低于 105 的现场 360/UOS 内核（不在新承诺范围）。
 - 导出 PNG 在 111 SVG foreignObject 下使用 `color-mix()` 的行为仅由 Chrome 159 验证；111 首次实测时重点复核导出 PNG/单文件 HTML/离线包。
@@ -76,4 +76,4 @@
 ## 结论
 
 - 最新 Chrome 全量套件、CSS/JS 基线检查、缺失 API 降级模拟与导出/性能回归通过；真实 Chromium 111.0.5563.19 自检页通过；静态基线与测试夹具/ADR/功能矩阵已更新。
-- 新基线为 Chromium 111（ADR 0046）；109/105 仅作诊断与低成本回退。真实 111/109 门禁由新增 CI `baseline` job 执行，首次 PR 运行后把结果补进本报告或后续 CI run 链接。
+- 新基线为 Chromium 111（ADR 0046）；109/105 仅作诊断与低成本回退。本机已实测 111/109/105 自检页全通过；CI `baseline` job 会继续在每次 PR 运行固定版本 111/109/105 自检。

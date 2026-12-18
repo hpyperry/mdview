@@ -26,7 +26,7 @@
 | 格式 | `cargo fmt --all --check` | **通过** |
 | CSS 基线 | `node tests/check-css-baseline.mjs` | **通过**（Chromium 111 感知 + 深色色板同步） |
 | JS/构建基线 | `node tests/check-js-baseline.mjs` | **通过**（target chrome111，无未检测的 >111 API） |
-| 111 基线自检 | `node tests/baseline-probe.mjs --profile=111` | **PASS**（本机 Chrome 159；真实 Chromium 111.0.5563.19 via Docker/qemu 自检通过；109 由 CI `baseline` job 执行） |
+| 111/109/105 基线自检 | 本机 Chrome 159 + Docker/qemu 真实 111.0.5563.19 / 109.0.5414.46 / 105.0.5195.19 | **全部 PASS**（111 门禁 + 109/105 回退诊断；CI 同步固定版本执行） |
 | Web 类型 | `npm --prefix web run typecheck` | **通过** |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | **PASS=362 FAIL=0** |
 | 浏览器验收 | `node tests/browser-probe.mjs` | **PASS=631 FAIL=0**（含缺失可选 API 降级模拟） |
