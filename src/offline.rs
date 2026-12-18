@@ -1222,7 +1222,7 @@ mod tests {
         );
         std::fs::write(root.join("page.html"), &gbk_html).unwrap();
         std::fs::write(root.join("doc.md"), "# 文档\n\n[页面](page.html)\n").unwrap();
-        std::fs::write(root.join("<b>.md"), "# title\n").unwrap();
+        std::fs::write(root.join("rock&roll.md"), "# title\n").unwrap();
         let built = build_zip(root, "doc.md", true, "xcode", "light").unwrap();
         // Linked GBK HTML should be decoded, have links rewritten and carry a UTF-8 meta.
         let mut archive = zip::ZipArchive::new(std::fs::File::open(&built.temp).unwrap()).unwrap();
@@ -1240,14 +1240,18 @@ mod tests {
         let no_head = normalize_html_charset("<html><body>中文</body></html>");
         assert!(no_head.starts_with("<meta charset=\"utf-8\">"), "{no_head}");
 
-        let built_title = build_zip(root, "<b>.md", true, "xcode", "light").unwrap();
+        assert_eq!(
+            escape_html_attr("<b>\"'&.md"),
+            "&lt;b&gt;&quot;&#39;&amp;.md"
+        );
+        let built_title = build_zip(root, "rock&roll.md", true, "xcode", "light").unwrap();
         let mut archive =
             zip::ZipArchive::new(std::fs::File::open(&built_title.temp).unwrap()).unwrap();
         let mut index = String::new();
         std::io::Read::read_to_string(&mut archive.by_name("index.html").unwrap(), &mut index)
             .unwrap();
-        assert!(!index.contains("<title><b></title>"), "{index}");
-        assert!(index.contains("&lt;b&gt;.md"), "{index}");
+        assert!(index.contains("<title>rock&amp;roll.md</title>"), "{index}");
+        assert!(!index.contains("<title>rock&roll.md</title>"), "{index}");
     }
 
     #[test]

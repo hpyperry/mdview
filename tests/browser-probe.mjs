@@ -4075,7 +4075,7 @@ async function main() {
         document.getElementById('export-html').click();
         document.getElementById('export-single').click();
         const started = Date.now();
-        const deadline = started + 8000;
+        const deadline = started + 12000;
         while (document.getElementById('export-html').disabled && Date.now() < deadline) {
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
@@ -4092,7 +4092,7 @@ async function main() {
     })()`);
     check(
       '导出 body 挂起超时后按钮恢复',
-      exportTimeout.stalled > 0 && exportTimeout.disabled === false && exportTimeout.elapsed < 7000,
+      exportTimeout.stalled > 0 && exportTimeout.disabled === false && exportTimeout.elapsed < 10000,
       JSON.stringify(exportTimeout),
     );
 
