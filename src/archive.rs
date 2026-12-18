@@ -536,7 +536,7 @@ fn write_file(
         return Err(ArchiveError::too_large("压缩包解压后超过 1 GB 上限"));
     }
     if let Some(mtime) = mtime {
-        let _ = filetime::set_file_mtime(&target, filetime::FileTime::from_system_time(mtime));
+        let _ = file.set_times(fs::FileTimes::new().set_modified(mtime));
     }
     Ok(())
 }

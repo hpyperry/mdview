@@ -858,7 +858,6 @@ dependencies = [
  "comrak",
  "directories",
  "encoding_rs",
- "filetime",
  "flate2",
  "lzma-rust2",
  "mime_guess",
