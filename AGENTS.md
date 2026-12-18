@@ -252,18 +252,22 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
     无 BOM 中文 UTF-16 可能识别失败，检测标签必须如实写“检测编码”。
 22. **`.xhtml`/`.xht`/`.mf` 是文本源码页**：包内 EPUB 章节与 JAR 清单只进源码页，
     不扩展 HTML 的 Trust/MIME 路径；不要把 `.epub` 做成阅读器，也不执行 `.jar`/`.apk`。
-23. **CSS 基线是 Chromium 88 + Material 3 单一风格**：`web/src/styles/` 与
-    `assets/*.css` 不得使用 `light-dark()`、`color-mix()`、现代颜色函数、`:has`、
-    `@container`、CSS 嵌套、`accent-color`、`dvh` 等基线外语法（`inset`/`aspect-ratio`/
-    `:is`/`:where` 在 88 上可用）。色板只有一套 Material 3，统一采用低饱和雾蓝灰种子色
+23. **CSS 基线是 Chromium 111 + Material 3 单一风格**：`web/src/styles/` 与
+    `assets/*.css` 允许 111 以内语法（`color-mix()`、`@container`、`:has()`、`dvh`、
+    `overflow: clip` 等）；不得裸用高于 111 的 `light-dark()`、`text-wrap`、`subgrid`、
+    `@starting-style`、`@scope`、完整 CSS 嵌套、`field-sizing`、`anchor positioning`、
+    `interpolate-size`、`@view-transition` 等，必须按需 `@supports`/特性检测并留回退。
+    CSS 构建 target 固定 `chrome111`（`web/build.mjs`、`tools/build-assets`），JS/CSS
+    静态检查分别是 `node tests/check-css-baseline.mjs` 与 `node tests/check-js-baseline.mjs`
+    （已接入 `run-all.sh`）。色板只有一套 Material 3，统一采用低饱和雾蓝灰种子色
     `#5E6E82`（浅色 primary `#4F5F73`/背景 `#F8F9FB`/表面 `#FFFFFF`，深色 primary
     `#B9C8DD`/背景 `#121417`/表面 `#0D0F12`，中性色为蓝灰冷灰，错误红）：`prefers-color-scheme`
     与 `[data-theme="dark"]` 两份深色必须逐项一致；深色只在 `@media screen` 生效，
-    打印/导出回落到浅色 token；
-    不再有 `data-style` / `data-style="classic"` / `mdview-style`。半透明层次用
+    打印/导出回落到浅色 token；`color-mix()` 派生 token 放在 `@supports` 中，静态 rgba
+    旧值保留给低于 111 的内核，`dvh` 前保留 `vh`。不再有 `data-style` /
+    `data-style="classic"` / `mdview-style`。半透明层次用
     `--topbar-bg`/`--surface-translucent`/`--accent-wash`/`--hover`。
-    改样式后跑 `node tests/check-css-baseline.mjs`（已接入 `run-all.sh`）；详见
-    [ADR 0024](docs/architecture/adr/0024-browser-baseline-chromium-88.md) 与
+    详见 [ADR 0046](docs/architecture/adr/0046-browser-baseline-chromium-111.md) 与
     [ADR 0042](docs/architecture/adr/0042-material-design-system.md) 与 [ADR 0045](docs/architecture/adr/0045-unified-material-3-language.md)。
 
 24. **资源加载与压缩**：highlight.js/highlight.css 只在源码页与含 `<pre>` 的文档

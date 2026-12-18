@@ -9,8 +9,8 @@
 
 | 项 | 值 |
 |---|---|
-| 日期 | 2026-12-18 |
-| 分支 | `release/3.3.0` |
+| 日期 | 2026-12-19 |
+| 分支 | `feat/browser-baseline-111` |
 | 平台 | macOS 27.2.1 arm64 |
 | Rust | 1.96（edition 2024，`rust-version = 1.93`） |
 | 产物 | `target/release/mdview`，约 **14 MB**（LTO + strip，内嵌 highlight.js、岛屿前端、Material Symbols Rounded 5.2 MB、Roboto/Roboto Mono 与压缩包解码器） |
@@ -24,11 +24,13 @@
 | 渲染兼容 | `cargo test --test render_compat` | **138 passed** |
 | 静态检查 | `cargo clippy --all-targets -- -D warnings` | **通过** |
 | 格式 | `cargo fmt --all --check` | **通过** |
-| CSS 基线 | `node tests/check-css-baseline.mjs` | **通过**（Chromium 88 黑名单 + 深色色板同步） |
+| CSS 基线 | `node tests/check-css-baseline.mjs` | **通过**（Chromium 111 感知 + 深色色板同步） |
+| JS/构建基线 | `node tests/check-js-baseline.mjs` | **通过**（target chrome111，无未检测的 >111 API） |
+| 111 基线自检 | `node tests/baseline-probe.mjs --profile=111` | **PASS**（本机 Chrome 159；真实 Chromium 111.0.5563.19 via Docker/qemu 自检通过；109 由 CI `baseline` job 执行） |
 | Web 类型 | `npm --prefix web run typecheck` | **通过** |
 | 黑盒 HTTP | `bash tests/selftest-rust.sh` | **PASS=362 FAIL=0** |
-| 浏览器验收 | `node tests/browser-probe.mjs` | **PASS=627 FAIL=0** |
-| 视觉巡览 | `node tests/visual-walkthrough.mjs` | **34 状态 / 34 通过**（截图画廊在 `evidence/2026-12-18/walkthrough/index.html`） |
+| 浏览器验收 | `node tests/browser-probe.mjs` | **PASS=631 FAIL=0**（含缺失可选 API 降级模拟） |
+| 视觉巡览 | `node tests/visual-walkthrough.mjs` | **34 状态 / 34 通过**（截图画廊在 `evidence/2026-12-19/walkthrough/index.html`） |
 | 源码页性能 | `node tests/perf-source.mjs` | **4 项预算通过** |
 | TTY 信任 | `bash tests/trust-tty.sh` | **PASS=10 FAIL=0** |
 | artifact 冒烟 | `bash tests/smoke-artifact.sh target/release/mdview` | **PASS=7 FAIL=0** |

@@ -25,6 +25,9 @@ node tests/check-doc-links.mjs
 section "css baseline"
 node tests/check-css-baseline.mjs
 
+section "js baseline"
+node tests/check-js-baseline.mjs
+
 section "black-box HTTP"
 bash tests/selftest-rust.sh
 

@@ -47,6 +47,17 @@ export function copyText(text: string): Promise<void> {
   return legacyCopy(text);
 }
 
+/// AbortSignal.timeout() ships in Chromium 103 (inside our 111 baseline);
+/// keep a controller fallback for older/vendor kernels.
+export function abortAfter(ms: number): { signal: AbortSignal; cancel: () => void } {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return { signal: AbortSignal.timeout(ms), cancel: () => undefined };
+  }
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), ms);
+  return { signal: controller.signal, cancel: () => window.clearTimeout(timer) };
+}
+
 export function showToast(message: string, duration = 2400): void {
   document.getElementById('mdview-toast')?.remove();
   const toast = document.createElement('div');

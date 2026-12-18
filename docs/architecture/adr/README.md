@@ -31,7 +31,7 @@
 | [0021](0021-archive-format-expansion.md) | 压缩包格式扩展：tar 家族与 ZIP 容器 | accepted | 2026-10-26 |
 | [0022](0022-browser-baseline-chromium-86.md) | 浏览器兼容基线：Chromium 86 与静态色板 | superseded by [0024](0024-browser-baseline-chromium-88.md) | 2026-11-04 |
 | [0023](0023-dev-build-artifact-size.md) | 开发构建体积：`debug = 1` 与清理纪律 | accepted | 2026-10-31 |
-| [0024](0024-browser-baseline-chromium-88.md) | 浏览器兼容基线：Chromium 88 | accepted | 2026-11-04 |
+| [0024](0024-browser-baseline-chromium-88.md) | 浏览器兼容基线：Chromium 88 | superseded by [0046](0046-browser-baseline-chromium-111.md) | 2026-11-04 |
 | [0025](0025-html-second-origin.md) | 未信任 HTML：第二 origin 静态镜像 | accepted（部分被 [0006](0006-html-trust-and-csp.md) 取代） | 2026-11-06 |
 | [0026](0026-toc-island-layout.md) | 右侧 TOC：常驻目录岛 + 折叠细轨 | accepted | 2026-11-06 |
 | [0027](0027-page-head-component.md) | 四类页面共用服务端 PageHead 构建器 | accepted | 2026-11-06 |
@@ -53,3 +53,4 @@
 | [0043](0043-home-icon-no-brand-mark.md) | 顶栏首页入口改用 home 图标，移除品牌标与 favicon | accepted | 2026-12-17 |
 | [0044](0044-oversized-preview-lite-source.md) | 超大文件取消自动下载，源码切换轻量模式 | accepted | 2026-12-17 |
 | [0045](0045-unified-material-3-language.md) | 统一 Material 3 设计语言：低饱和雾蓝灰单一种子色与统一文件图标 | accepted | 2026-12-18 |
+| [0046](0046-browser-baseline-chromium-111.md) | 浏览器兼容基线：Chromium 111 | accepted | 2026-12-19 |

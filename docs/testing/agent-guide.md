@@ -73,6 +73,8 @@ npm --prefix web run typecheck
 
 ```bash
 node tests/check-doc-links.mjs
+node tests/check-css-baseline.mjs
+node tests/check-js-baseline.mjs
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all --check
@@ -81,6 +83,14 @@ bash tests/trust-tty.sh
 node tests/browser-probe.mjs
 node tests/perf-source.mjs
 bash tests/smoke-artifact.sh target/release/mdview
+```
+
+Chromium 111 基线自检（需要对应版本浏览器二进制；111 为门禁，109/105 为低版本诊断）：
+
+```bash
+node tests/baseline-probe.mjs --profile=111
+CHROME=/path/to/chromium-109 node tests/baseline-probe.mjs --profile=109
+CHROME=/path/to/chromium-105 node tests/baseline-probe.mjs --profile=105
 ```
 
 或直接：

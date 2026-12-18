@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-// Enforce the browser CSS baseline: Chromium 88 (ADR 0024).
+// Enforce the browser CSS baseline: Chromium 111 (ADR 0046).
 //
-// The browser probe runs the newest headless Chrome, so it can never see a
-// feature that old enterprise Chromium silently drops. This check is the
-// only automatic guard: it rejects baseline-breaking syntax in the shipped
-// stylesheets and keeps the two dark palettes in app.css in sync.
+// ≤111 syntax (color-mix/@container/:has/dvh/overflow: clip/...) is allowed
+// directly. Features newer than 111 must be gated or omitted so 111 kernels
+// never silently drop a whole declaration/rule.
 //
 // Usage: node tests/check-css-baseline.mjs
 
@@ -12,26 +11,23 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const ROOT = process.cwd();
-const BASELINE = 88;
+const BASELINE = 111;
 const STYLE_DIRS = ['web/src/styles', 'assets'];
 
 // Minimum Chromium version for each syntax. Later entries need a newer engine
-// than BASELINE, so their presence is a bug. Keep the version in the message so
-// raising the baseline is a matter of deleting a line here.
+// than BASELINE, so their presence is a bug unless explicitly gated. Keep the
+// version in the message so raising the baseline is a matter of deleting a line.
 const FORBIDDEN = [
   { needle: /light-dark\(/g, min: 123, label: 'light-dark()' },
-  { needle: /color-mix\(/g, min: 111, label: 'color-mix()' },
-  { needle: /\b(?:oklch|oklab|lab|lch|color|hwb)\(/g, min: 111, label: 'modern color function' },
-  { needle: /@layer\b/g, min: 99, label: '@layer' },
-  { needle: /@container\b/g, min: 105, label: '@container' },
-  { needle: /:has\(/g, min: 105, label: ':has()' },
-  { needle: /\b(?:dvh|svh|lvh|dvw|svw)\b/g, min: 108, label: 'dynamic viewport unit' },
   { needle: /text-wrap\s*:/g, min: 114, label: 'text-wrap' },
-  { needle: /scrollbar-gutter\s*:/g, min: 94, label: 'scrollbar-gutter' },
   { needle: /\bsubgrid\b/g, min: 117, label: 'subgrid' },
-  { needle: /overflow\s*:\s*clip/g, min: 90, label: 'overflow: clip' },
-  { needle: /\baccent-color\s*:/g, min: 93, label: 'accent-color' },
+  { needle: /@starting-style\b/g, min: 117, label: '@starting-style' },
+  { needle: /@scope\b/g, min: 118, label: '@scope' },
   { needle: /^\s*&/gm, min: 120, label: 'CSS nesting' },
+  { needle: /\bfield-sizing\s*:/g, min: 123, label: 'field-sizing' },
+  { needle: /\binterpolate-size\s*:/g, min: 129, label: 'interpolate-size' },
+  { needle: /@view-transition\b/g, min: 126, label: '@view-transition' },
+  { needle: /\bposition-anchor\s*:|\banchor-name\s*:/g, min: 125, label: 'CSS anchor positioning' },
 ];
 
 function styleFiles() {
@@ -76,8 +72,8 @@ for (const file of styleFiles()) {
 const appCss = readFileSync(join(ROOT, 'web/src/styles/app.css'), 'utf8');
 
 // content-visibility: auto without intrinsic sizing collapses skipped chunks
-// to a zero-size placeholder. The intrinsic longhands need Chromium 95/98, so
-// the optimization must stay behind an @supports gate for the 86 baseline.
+// to a zero-size placeholder. Chromium 111 supports the intrinsic longhands,
+// but keep the @supports gate as a cheap vendor-kernel/older-engine fallback.
 const appCssText = stripComments(appCss);
 if (/content-visibility\s*:\s*auto/.test(appCssText)) {
   const gate =
@@ -87,7 +83,7 @@ if (/content-visibility\s*:\s*auto/.test(appCssText)) {
       file: 'web/src/styles/app.css',
       line: 1,
       message:
-        'content-visibility: auto must be gated by @supports (contain-intrinsic-width: none) and (contain-intrinsic-height: 1px) for Chromium 86–97',
+        'content-visibility: auto must be gated by @supports (contain-intrinsic-width: none) and (contain-intrinsic-height: 1px)',
     });
   }
 }

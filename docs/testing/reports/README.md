@@ -64,3 +64,4 @@
 | 2026-12-18 | 审计发现修复（安全/压缩包/导出/交互/测试） | [browser-report-2026-12-18-audit-fixes.md](browser-report-2026-12-18-audit-fixes.md) | [`../evidence/2026-12-18/walkthrough/`](../evidence/2026-12-18/walkthrough/) | F-29 / F-122 等 |
 | 2026-12-18 | Material 3 统一设计语言原型画廊 | [browser-report-2026-12-18-material-unified.md](browser-report-2026-12-18-material-unified.md) | [`../evidence/2026-12-18/material-unified/`](../evidence/2026-12-18/material-unified/) | F-121 |
 | 2026-12-18 | Material 3 统一设计语言生产开发 | [browser-report-2026-12-18-material-unified-production.md](browser-report-2026-12-18-material-unified-production.md) | [`../evidence/2026-12-18/material-unified-production/`](../evidence/2026-12-18/material-unified-production/) | F-121 |
+| 2026-12-19 | Chromium 111 基线升级 | [browser-report-2026-12-19-browser-baseline-111.md](browser-report-2026-12-19-browser-baseline-111.md) | [`../evidence/2026-12-19/`](../evidence/2026-12-19/) | F-93 / F-31 / F-121 / F-102 / F-104 / F-115 |

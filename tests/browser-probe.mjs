@@ -142,8 +142,9 @@ class CDP {
 }
 
 function launchChrome(chrome, profile) {
+  const headless = process.env.CHROME_HEADLESS_FLAG || '--headless=new';
   const args = [
-    '--headless=new',
+    headless,
     '--disable-gpu',
     '--no-sandbox',
     '--disable-dev-shm-usage',
@@ -843,7 +844,7 @@ async function main() {
       };
     })()`);
     check('默认不是全屏覆盖', shell.smaller === true && parseFloat(shell.radius) > 0, JSON.stringify(shell));
-    check('面板半透明', /rgba\([^)]*0?\.\d+\)/.test(shell.alpha), JSON.stringify(shell));
+    check('面板半透明', /(?:rgba\([^)]*|color\(srgb [^)]*\/ )[0-9]*\.\d+\)?/.test(shell.alpha), JSON.stringify(shell));
     const openAnim = await evaluate(`(async () => {
       document.querySelector('[data-media=close]').click();
       await new Promise((resolve) => setTimeout(resolve, 400));
@@ -872,7 +873,7 @@ async function main() {
       delete root.dataset.theme;
       return { light, dark };
     })()`);
-    check('面板跟随明暗主题', themeColors.light !== themeColors.dark && /rgba/.test(themeColors.light) && /rgba/.test(themeColors.dark), JSON.stringify(themeColors));
+    check('面板跟随明暗主题', themeColors.light !== themeColors.dark && /rgba\(|color\(srgb /.test(themeColors.light) && /rgba\(|color\(srgb /.test(themeColors.dark), JSON.stringify(themeColors));
     const webFull = await evaluate(`(async () => {
       const dialog = document.querySelector('dialog.media-viewer');
       document.querySelector('[data-media=webfull]').click();
@@ -2997,6 +2998,27 @@ async function main() {
       await waitFor('document.querySelector(".source-chunk .gutter a")?.textContent === "1"', 3000),
     );
     await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: noReplaceChildren.identifier });
+    const degradedApis = await page.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `delete Element.prototype.replaceChildren;
+        delete window.ResizeObserver;
+        delete window.IntersectionObserver;
+        delete window.requestIdleCallback;
+        delete HTMLDialogElement.prototype.showModal;
+        try { Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }); } catch (error) {}`,
+    });
+    await goto('/big.txt');
+    check(
+      '缺失可选 API 时源码页仍挂载',
+      await waitFor('document.querySelector(".source-chunk .gutter a")?.textContent === "1" && window.__mdviewIslands?.mounted.includes("source")', 3000),
+    );
+    check('缺失可选 API 时源码页无岛屿错误', (await evaluate('(window.__mdviewIslands?.errors || []).length')) === 0);
+    await goto('/page.md');
+    check(
+      '缺失可选 API 时文档页仍可用',
+      await waitFor('window.__mdviewIslands?.mounted.includes("toc") && document.querySelectorAll(".toc-link").length > 0', 3000),
+    );
+    check('缺失可选 API 时文档页无岛屿错误', (await evaluate('(window.__mdviewIslands?.errors || []).length')) === 0);
+    await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: degradedApis.identifier });
     await goto('/big.txt');
     await scrollContentToBottom();
     check('源码滚动到末行', await waitFor('!!document.getElementById("L15001")', 3000));

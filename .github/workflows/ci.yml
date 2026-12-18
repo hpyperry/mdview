@@ -73,6 +73,8 @@ jobs:
         run: node tests/check-doc-links.mjs
       - name: CSS baseline
         run: node tests/check-css-baseline.mjs
+      - name: JS baseline
+        run: node tests/check-js-baseline.mjs
       - name: Install expect (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -118,6 +120,39 @@ jobs:
       - name: Source page performance
         if: runner.os == 'Linux'
         run: node tests/perf-source.mjs
+
+  baseline:
+    name: baseline (chromium 111/109)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chromium runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 \
+            libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+            libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libxshmfence1 libglib2.0-0 \
+            libx11-6 libxext6 libxi6 libxtst6 libxss1 libfontconfig1 libexpat1 \
+            libgtk-3-0t64 libxcb1 libx11-xcb1
+      - name: Download pinned Chromium 111 and 109
+        run: |
+          mkdir -p /tmp/chromium-111 /tmp/chromium-109
+          curl -sS -L --retry 3 --max-time 300 -o /tmp/chromium-111.zip \
+            https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1048/chromium-linux.zip
+          unzip -q /tmp/chromium-111.zip -d /tmp/chromium-111
+          curl -sS -L --retry 3 --max-time 300 -o /tmp/chromium-109.zip \
+            https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1041/chromium-linux.zip
+          unzip -q /tmp/chromium-109.zip -d /tmp/chromium-109
+      - name: Baseline probe (111 gate + 109 fallback diagnostic)
+        run: |
+          CHROME=/tmp/chromium-111/chrome-linux/chrome node tests/baseline-probe.mjs --profile=111
+          CHROME=/tmp/chromium-109/chrome-linux/chrome node tests/baseline-probe.mjs --profile=109
 
   build:
     name: build (${{ matrix.target }})
@@ -227,7 +262,7 @@ jobs:
 
   ci:
     name: ci
-    needs: [changes, docs, test, build, audit]
+    needs: [changes, docs, test, baseline, build, audit]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -237,6 +272,7 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           TEST_RESULT: ${{ needs.test.result }}
+          BASELINE_RESULT: ${{ needs.baseline.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           AUDIT_RESULT: ${{ needs.audit.result }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
@@ -253,7 +289,7 @@ jobs:
             echo "docs-only change; code jobs intentionally skipped"
             exit 0
           fi
-          for pair in "test:$TEST_RESULT" "build:$BUILD_RESULT" "audit:$AUDIT_RESULT"; do
+          for pair in "test:$TEST_RESULT" "baseline:$BASELINE_RESULT" "build:$BUILD_RESULT" "audit:$AUDIT_RESULT"; do
             name="${pair%%:*}"
             result="${pair#*:}"
             if [ "$result" != "success" ]; then
