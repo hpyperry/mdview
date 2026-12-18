@@ -30,6 +30,21 @@ function clearMarks(root: HTMLElement): void {
   }
 }
 
+function headerCharset(response: Response): string {
+  const contentType = response.headers.get('content-type') || '';
+  const match = /charset\s*=\s*"?([^;"\s]+)/i.exec(contentType);
+  return match ? match[1] : '';
+}
+
+function decodeCopiedBytes(buffer: ArrayBuffer, charset: string): string {
+  const label = charset || 'utf-8';
+  try {
+    return new TextDecoder(label).decode(buffer);
+  } catch {
+    return new TextDecoder('utf-8').decode(buffer);
+  }
+}
+
 function mountCopy(button: HTMLElement | null): void {
   if (!button) return;
   let timer = 0;
@@ -40,7 +55,9 @@ function mountCopy(button: HTMLElement | null): void {
           credentials: 'same-origin',
         });
         if (!res.ok) throw new Error(`status ${res.status}`);
-        await copyText(await res.text());
+        const charset = headerCharset(res) || button.dataset.charset || 'utf-8';
+        const buffer = await res.arrayBuffer();
+        await copyText(decodeCopiedBytes(buffer, charset));
         button.classList.add('is-done');
         button.dataset.tip = '已复制';
       } catch {
@@ -54,6 +71,37 @@ function mountCopy(button: HTMLElement | null): void {
       }, 1500);
     })();
   });
+}
+
+function foldedNeedle(text: string): string {
+  let out = '';
+  for (const ch of text) out += ch.toLowerCase();
+  return out;
+}
+
+interface FoldedText {
+  folded: string;
+  starts: number[];
+  ends: number[];
+}
+
+function foldWithOffsets(text: string): FoldedText {
+  let folded = '';
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let index = 0;
+  while (index < text.length) {
+    const code = text.codePointAt(index)!;
+    const ch = String.fromCodePoint(code);
+    const lower = ch.toLowerCase();
+    for (let i = 0; i < lower.length; i += 1) {
+      starts.push(index);
+      ends.push(index + ch.length);
+    }
+    folded += lower;
+    index += ch.length;
+  }
+  return { folded, starts, ends };
 }
 
 function mountFind(): void {
@@ -97,13 +145,13 @@ function mountFind(): void {
       paintCount();
       return;
     }
-    const needle = query.toLowerCase();
+    const needle = foldedNeedle(query);
     const nodes: Text[] = [];
     const walker = document.createTreeWalker(root!, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const node = walker.currentNode as Text;
       const value = node.nodeValue || '';
-      if (!value.toLowerCase().includes(needle) || ignoredNode(node)) continue;
+      if (!foldWithOffsets(value).folded.includes(needle) || ignoredNode(node)) continue;
       nodes.push(node);
     }
     const limit = 2000;
@@ -111,20 +159,21 @@ function mountFind(): void {
     for (const node of nodes) {
       if (total >= limit) break;
       const value = node.nodeValue || '';
-      const lower = value.toLowerCase();
-      const offsets: number[] = [];
+      const { folded, starts, ends } = foldWithOffsets(value);
+      const ranges: Array<[number, number]> = [];
       let from = 0;
-      while (offsets.length < limit) {
-        const index = lower.indexOf(needle, from);
+      while (ranges.length < limit) {
+        const index = folded.indexOf(needle, from);
         if (index < 0) break;
-        offsets.push(index);
+        const last = index + needle.length - 1;
+        ranges.push([starts[index], ends[last]]);
         from = index + needle.length;
       }
-      const allowed = Math.min(offsets.length, limit - total);
+      const allowed = Math.min(ranges.length, limit - total);
       for (let i = allowed - 1; i >= 0; i--) {
         const scheme = document.createRange();
-        scheme.setStart(node, offsets[i]);
-        scheme.setEnd(node, offsets[i] + needle.length);
+        scheme.setStart(node, ranges[i][0]);
+        scheme.setEnd(node, ranges[i][1]);
         const mark = document.createElement('mark');
         mark.className = 'find-hit';
         scheme.surroundContents(mark);

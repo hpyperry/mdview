@@ -170,7 +170,7 @@ async function writeTourFixture(root) {
   await copyFile(join(REPO, 'tests', 'fixtures', 'export-artifact', 'pic.png'), join(root, 'diagram.png'));
   await writeFile(
     join(root, 'large.svg'),
-    '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 2400 1600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0969da"/><stop offset="1" stop-color="#bd93f9"/></linearGradient></defs><rect width="2400" height="1600" fill="url(#g)"/><text x="1200" y="840" text-anchor="middle" font-family="sans-serif" font-size="120" fill="#ffffff">Large Image 2400 x 1600</text></svg>\n',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 2400 1600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4F5F73"/><stop offset="1" stop-color="#B9C8DD"/></linearGradient></defs><rect width="2400" height="1600" fill="url(#g)"/><text x="1200" y="840" text-anchor="middle" font-family="sans-serif" font-size="120" fill="#ffffff">Large Image 2400 x 1600</text></svg>\n',
   );
   await writeFile(join(root, 'large-image.md'), '# 大图预览\n\n![large](large.svg)\n');
   await writeFile(
@@ -181,14 +181,14 @@ async function writeTourFixture(root) {
 
 ## 颜色与主题
 
-浅色采用 GitHub 配色，深色采用 Dracula 配色。可见链接：[子文档](sub/child.md) · [源码](small.rs) · [压缩包](sample.zip/) · [HTML 页面](demo.html)。
+浅色与深色使用同一低饱和雾蓝灰种子色（#5E6E82）的 Material 3 tonal roles。可见链接：[子文档](sub/child.md) · [源码](small.rs) · [压缩包](sample.zip/) · [HTML 页面](demo.html)。
 
 | 角色 | 浅色 | 深色 |
 |---|---|---|
-| 背景 | #f6f8fa | #282a36 |
-| 主色 | #0969da | #bd93f9 |
-| 容器 | #ddf4ff | #44475a |
-| 错误 | #cf222e | #ff5555 |
+| 背景 | #F8F9FB | #121417 |
+| 主色 | #4F5F73 | #B9C8DD |
+| 容器 | #DDE5F0 | #37475A |
+| 错误 | #B3261E | #F2B8B5 |
 
 ## 宽表格与短列
 
@@ -200,7 +200,7 @@ async function writeTourFixture(root) {
 
 \`\`\`rust
 fn main() {
-    let theme = "GitHub / Dracula";
+    let theme = "Fog Blue / Material 3";
     println!("{theme}");
 }
 \`\`\`
@@ -526,9 +526,9 @@ async function main() {
       await setTheme('light');
     }, { waitFor: 'document.querySelectorAll(".dir-row").length >= 8' });
 
-    await step('directory-dark', '目录页（深色 Dracula）', async () => {
+    await step('directory-dark', '目录页（深色雾蓝灰）', async () => {
       await setTheme('dark');
-    }, { waitFor: 'getComputedStyle(document.body).backgroundColor === "rgb(40, 42, 54)"' });
+    }, { waitFor: 'getComputedStyle(document.body).backgroundColor === "rgb(18, 20, 23)"' });
 
     await step('directory-nav-open', '目录页：全站导航浮层', async () => {
       await setTheme('light');
@@ -545,10 +545,10 @@ async function main() {
       await evaluate('document.getElementById("appearance-toggle").click()');
     }, { waitFor: '!document.getElementById("appearance-pop").hidden' });
 
-    await step('directory-row-more', '目录页：文件行更多菜单', async () => {
+    await step('directory-row-action', '目录页：文件行源码入口', async () => {
       await goto('/');
-      await evaluate('document.querySelector(\'.dir-row[data-file="demo.html"] .more-btn\')?.click()');
-    }, { waitFor: '!document.querySelector(".row-more:not([hidden]) .more-panel")?.hidden' });
+      await evaluate('document.querySelector(\'.dir-row[data-file="demo.html"] a[href*="?raw=1"]\')?.focus()');
+    }, { waitFor: 'document.activeElement?.matches(\'.dir-row[data-file="demo.html"] a[href*="?raw=1"]\') === true' });
 
     await step('directory-media-preview', '目录页：图片媒体预览弹层', async () => {
       await goto('/');
@@ -570,9 +570,9 @@ async function main() {
       await setTheme('light');
     }, { waitFor: 'document.getElementById("toc-island") !== null && document.querySelectorAll(".idx, .toc-link").length > 0' });
 
-    await step('doc-dark', 'Markdown 文档页（深色 Dracula）', async () => {
+    await step('doc-dark', 'Markdown 文档页（深色雾蓝灰）', async () => {
       await setTheme('dark');
-    }, { waitFor: 'getComputedStyle(document.body).backgroundColor === "rgb(40, 42, 54)"' });
+    }, { waitFor: 'getComputedStyle(document.body).backgroundColor === "rgb(18, 20, 23)"' });
 
     await step('doc-code-copied', '文档页：代码块复制反馈', async () => {
       await setTheme('light');
@@ -589,12 +589,12 @@ async function main() {
           input.dispatchEvent(new Event('input', { bubbles: true }));
         }
       })()`);
-    }, { waitFor: '!document.getElementById("find-panel")?.hidden && document.getElementById("find-count")?.textContent !== "0/0"' });
+    }, { waitFor: '(() => { const panel = document.getElementById("find-panel"); const count = document.getElementById("find-count"); return !!panel && !panel.hidden && !!count && count.textContent !== "0/0"; })()' });
 
     await step('doc-export-menu', '文档页：导出菜单', async () => {
       await goto('/README.md');
       await evaluate('document.getElementById("export-html")?.click()');
-    }, { waitFor: '!document.getElementById("export-menu")?.hidden' });
+    }, { waitFor: '(() => { const menu = document.getElementById("export-menu"); return !!menu && !menu.hidden; })()' });
 
     await step('doc-media-dialog', '文档页：图片放大预览', async () => {
       await goto('/README.md');
@@ -682,19 +682,19 @@ async function main() {
       await setTheme('light');
     }, { waitFor: 'document.querySelector(".empty-state") !== null' });
 
-    await step('search-dark', '搜索页：深色 Dracula', async () => {
+    await step('search-dark', '搜索页：深色雾蓝灰', async () => {
       await goto('/search?__mdview=search&q=Material');
       await setTheme('dark');
-    }, { waitFor: 'document.querySelectorAll(".result-group").length >= 2 && getComputedStyle(document.body).backgroundColor === "rgb(40, 42, 54)"' });
+    }, { waitFor: 'document.querySelectorAll(".result-group").length >= 2 && getComputedStyle(document.body).backgroundColor === "rgb(18, 20, 23)"' });
 
     await step('source-light', '源码页：Rust + minimap（浅色）', async () => {
       await goto('/small.rs');
       await setTheme('light');
     }, { waitFor: 'document.querySelector(".minimap") !== null && window.__mdviewIslands?.mounted.includes("minimap")' });
 
-    await step('source-dark', '源码页：深色 Dracula', async () => {
+    await step('source-dark', '源码页：深色雾蓝灰', async () => {
       await setTheme('dark');
-    }, { waitFor: 'getComputedStyle(document.body).backgroundColor === "rgb(40, 42, 54)"' });
+    }, { waitFor: 'getComputedStyle(document.body).backgroundColor === "rgb(18, 20, 23)"' });
 
     await step('source-find', '源码页：页内查找命中', async () => {
       await goto('/small.rs');
@@ -707,7 +707,7 @@ async function main() {
           input.dispatchEvent(new Event('input', { bubbles: true }));
         }
       })()`);
-    }, { waitFor: 'document.getElementById("find-count")?.textContent !== "0/0"' });
+    }, { waitFor: '(() => { const count = document.getElementById("find-count"); return !!count && count.textContent !== "0/0"; })()' });
 
     await step('source-large', '大源码页：260 行分块/滚动容器', async () => {
       await goto('/big.rs');

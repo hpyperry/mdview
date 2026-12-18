@@ -1,7 +1,11 @@
 # 图标与字体接入方案（原型 → 生产）
 
-关联：[项目梳理](material-design-audit.md) · [ADR 0042](../architecture/adr/0042-material-design-system.md) ·
+关联：[项目梳理](material-design-audit.md) · [ADR 0045](../architecture/adr/0045-unified-material-3-language.md) ·
 原型图标目录：`docs/prototypes/material/pages/icons.html`
+
+> 2026-12-18 更新：生产文件图标已改为 40 个 Material Design Icons（Pictogrammers，
+> 单色 `currentColor`）+ 统一中性 40px 底块，见 ADR 0045；本文下方为 2026-12-17
+> 接入时的历史记录，保留供追溯。
 
 ## 目标
 

@@ -24,6 +24,9 @@ fn main() {
         "web/package.json",
         "web/package-lock.json",
         "web/tsconfig.json",
+        "assets/highlight.min.js",
+        "assets/markdown.css",
+        "assets/highlight.css",
     ] {
         println!("cargo:rerun-if-changed={path}");
     }

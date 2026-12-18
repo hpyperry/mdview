@@ -69,6 +69,10 @@ jobs:
       - name: Typecheck web
         working-directory: web
         run: npm run typecheck
+      - name: Documentation links
+        run: node tests/check-doc-links.mjs
+      - name: CSS baseline
+        run: node tests/check-css-baseline.mjs
       - name: Install expect (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -108,6 +112,9 @@ jobs:
       - name: Browser acceptance probe
         if: runner.os != 'Windows'
         run: node tests/browser-probe.mjs
+      - name: Visual walkthrough
+        if: runner.os != 'Windows'
+        run: node tests/visual-walkthrough.mjs
       - name: Source page performance
         if: runner.os == 'Linux'
         run: node tests/perf-source.mjs

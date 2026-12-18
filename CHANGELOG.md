@@ -1,5 +1,42 @@
 # Changelog
 
+## 3.3.0（2026-12-18）
+
+### 新增
+
+- **统一 Material 3 设计语言（F-121，ADR 0045）**：色彩收敛为低饱和雾蓝灰单一种子色
+  `#5E6E82`：浅色 primary `#4F5F73`/background `#F8F9FB`/container-lowest `#FFFFFF`，
+  深色 primary `#B9C8DD`/background `#121417`/container-lowest `#0D0F12`，系统深色与
+  手动深色逐项一致；28px 圆角、40px 圆形图标按钮、tonal 元信息 chips、统一按钮/
+  菜单/搜索条/对话框/错误页状态层与 ripple，继续遵守 Chromium 88 基线；源码页行号
+  透明底、M3 条形 minimap、搜索高亮统一 primary 色系；新增评审原型
+  `docs/prototypes/material-unified/` 与 ADR 0045。
+- **文件类型图标（F-120/F-121）**：目录改用 40 个 Material Design Icons 7.4.47
+  （Pictogrammers，Apache-2.0）单色 SVG，`fill="currentColor"` 覆盖各编程语言与
+  常见格式；所有文件与文件夹统一放在 40px 中性 `surface-container-highest` 圆角
+  底块内，不按类别区分底色；未知/无后缀回退 Material Symbols `draft`，文件夹用
+  `folder`；新增 `assets/file-icons/LICENSE-material-design-icons.txt` 并更新许可。
+- **导出改进**：单文件 HTML 内嵌同源目录列表页，离线包生成 `<目录>/index.html`
+  并改写链接；离线 ZIP 使用 Deflate；导出字体按文档实际使用按需内嵌（正体必选，
+  斜体与等宽字体按需）。
+
+### 修复
+
+- TOC 滚动到底自动激活最后一项，修复短页面尾部标题首次点击无法保持选中的问题。
+- 审计修复：64 KiB UTF-8 边界、离线包 GBK HTML 解码与转义、tar `./` 根目录项、
+  7z 大字典拒绝、目录 zip 前缀与归档子目录、未信任 HTML 子资源不绕过第二 origin、
+  TLS 空闲连接不阻塞 308、Trust 非 TTY 不落盘、token 配额、日志脱敏等。
+- 依赖升级：`comrak` 1.4（空 front matter 按新语义消费为空输出）、`sevenz-rust2`
+  0.28、`lzma-rust2` 0.26、`rand` 0.10、`toml` 1、`tower-http` 0.7、`walkdir` 3 等。
+
+### 维护
+
+- CI 增加文档链接、CSS 基线与视觉巡览；更新 ADR 0045、AGENTS 协作流程、F-120/
+  F-121、复测夹具、测试报告与截图证据。
+- 本地验收：140 单元/集成 + 138 渲染兼容 + 32 golden、黑盒 362、TTY 10、浏览器
+  探针 627、视觉巡览 34/34、artifact 7、源码页性能 4 项预算，`tests/run-all.sh`
+  全绿。发布说明见 `docs/releases/3.3.0.md`。
+
 ## 3.2.0（2026-12-17）
 
 ### 新增

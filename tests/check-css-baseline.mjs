@@ -96,7 +96,7 @@ const palettes = [
   {
     label: 'Material',
     system: /@media\s*screen\s*and\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*html:not\(\[data-theme="light"\]\)\s*\{([\s\S]*?)\}\s*\}/,
-    manual: /html\[data-theme="dark"\]\s*\{([\s\S]*?)\}/,
+    manual: /@media\s*screen\s*\{\s*html\[data-theme="dark"\]\s*\{([\s\S]*?)\}\s*\}/,
   },
 ];
 

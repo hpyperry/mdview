@@ -30,10 +30,16 @@ bash tests/run-all.sh
 [`docs/guides/build-hygiene.md`](docs/guides/build-hygiene.md)，取舍见
 [ADR 0023](docs/architecture/adr/0023-dev-build-artifact-size.md)。
 
-必须全绿：`cargo test`（121 单元 + 137 渲染兼容 + golden 语料）、360 项黑盒 HTTP、
-9 项 pty 信任测试、603 项 headless Chrome 验收、4 项源码页性能预算。
+必须全绿：`cargo test`（140 单元 + 138 渲染兼容 + 32 golden 语料）、362 项黑盒 HTTP、
+10 项 pty 信任测试、627 项 headless Chrome 验收、4 项源码页性能预算。
 
 ## 协作流程
+
+### 交互式开发节奏（每轮开发必须遵守）
+
+1. **先确认方案**：收到开发点后，先用整体方案、改动范围和验证方式回复用户，不改代码；用户明确允许后再继续。用户不满意就修改方案，直到确认。
+2. **局部验证并交付预览**：实现完成后只跑与本轮改动直接相关的测试；没有对应测试时先构建并启动服务，用浏览器让用户看到实际效果。能启动才交付预览，启动不了先修复。预览阶段不跑全量测试。
+3. **用户确认后再全量测试**：等用户明确表示对效果满意后，才更新必要断言/夹具/报告/证据并运行 `tests/run-all.sh` 全量验收。
 
 1. **需求先建 Issue**：写清目标、范围与验收标准；Issue 是需求的唯一入口。
 2. **从 main 拉分支**：分支名用 `feat/…`、`fix/…`、`docs/…`、`chore/…` 或
@@ -249,13 +255,16 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 23. **CSS 基线是 Chromium 88 + Material 3 单一风格**：`web/src/styles/` 与
     `assets/*.css` 不得使用 `light-dark()`、`color-mix()`、现代颜色函数、`:has`、
     `@container`、CSS 嵌套、`accent-color`、`dvh` 等基线外语法（`inset`/`aspect-ratio`/
-    `:is`/`:where` 在 88 上可用）。色板只有一套 Material 3，但浅色与深色各用一套取色（浅色 GitHub 风格 `#f6f8fa`/`#ffffff`/`#0969da`，深色 Dracula 风格 `#282a36`/`#44475a`/`#bd93f9`，错误红）：`prefers-color-scheme` 与 `[data-theme="dark"]` 两份深色
-    必须逐项一致；深色只在 `@media screen` 生效，打印/导出回落到浅色 token；
+    `:is`/`:where` 在 88 上可用）。色板只有一套 Material 3，统一采用低饱和雾蓝灰种子色
+    `#5E6E82`（浅色 primary `#4F5F73`/背景 `#F8F9FB`/表面 `#FFFFFF`，深色 primary
+    `#B9C8DD`/背景 `#121417`/表面 `#0D0F12`，中性色为蓝灰冷灰，错误红）：`prefers-color-scheme`
+    与 `[data-theme="dark"]` 两份深色必须逐项一致；深色只在 `@media screen` 生效，
+    打印/导出回落到浅色 token；
     不再有 `data-style` / `data-style="classic"` / `mdview-style`。半透明层次用
     `--topbar-bg`/`--surface-translucent`/`--accent-wash`/`--hover`。
     改样式后跑 `node tests/check-css-baseline.mjs`（已接入 `run-all.sh`）；详见
     [ADR 0024](docs/architecture/adr/0024-browser-baseline-chromium-88.md) 与
-    [ADR 0042](docs/architecture/adr/0042-material-design-system.md)。
+    [ADR 0042](docs/architecture/adr/0042-material-design-system.md) 与 [ADR 0045](docs/architecture/adr/0045-unified-material-3-language.md)。
 
 24. **资源加载与压缩**：highlight.js/highlight.css 只在源码页与含 `<pre>` 的文档
     加载，无代码页面不加载；文本响应走 gzip/br（tower-http），二进制不压缩并保留
@@ -270,9 +279,12 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
     版本（源码用 `https://mdview.invalid` 占位主机避免 esbuild 尝试打包字体）。
     界面图标统一用 `.icon.material-symbols-rounded[data-icon]` + `::before` 连字
     （保持按钮 `textContent` 干净），服务端 `src/server.rs::icon()` 与
-    `web/src/icons.tsx` 只做旧名→Symbols 名映射；`assets/file-icons/` 的 40 个
-    彩色 Material 文件类型图标保留。产品内不新增图标目录路由，原型里的图标目录
-    仅用于评审。单文件 HTML 导出与离线包内嵌 Roboto / Roboto Mono（data URI），
+    `web/src/icons.tsx` 只做旧名→Symbols 名映射；目录文件类型按后缀/文件名显示
+    内嵌的 40 个单色 Material Design Icons（Pictogrammers，`currentColor`）文件
+    图标（`src/file_icons.rs` 的 `file_icon_for`，统一放在 40px 中性
+    `surface-container-highest` 底块内，不按类型区分底色；未知回退单色 `draft`；
+    文件夹用 Material Symbols `folder` 且共用同一底块），其余界面图标仍统一
+    Material Symbols Rounded。产品内不新增图标目录路由，原型里的图标目录仅用于评审。单文件 HTML 导出与离线包内嵌 Roboto / Roboto Mono（data URI），
     不嵌入 5.2 MB 的 Material Symbols；离线包 `offline.rs` 会剥离站点 `@font-face`
     再写入内嵌字体。状态层/ripple 见 `web/src/app.ts` 与 `app.css` 的 M3 视觉层，
     `prefers-reduced-motion` 下关闭动画；不要把 `.totop` 等 fixed 元素塞进
@@ -342,7 +354,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 - **表格对齐**：必须输出 `style="text-align:…"`，不是 `align="…"`。
 - **`<s>` 不是 `<del>`**。
 - **被拒链接**只渲染标签文本，不产出 `href`；被拒图片只渲染 alt 文本。
-- **front matter 空块** `---\n---` 不是 front matter，会输出两个 `<hr>`。
+- **front matter 空块** `---\n---` 按 comrak 1.4 作为空 front matter 消费，输出空串；不要恢复 0.56 的两个 `<hr>`。
 - **尖括号引用定义** `[r]: <a b.md>` 是 accepted comrak deviation，不要加预扫描。
 - **搜索正文**只扫 Markdown 文档（`.md`/`.markdown`）与按文本处理的文件，跳过隐藏
   目录、`node_modules` 等；超过 `--max-preview` 的文件跳过。Markdown 内容行链接到

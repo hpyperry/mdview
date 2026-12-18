@@ -61,3 +61,6 @@
 | 2026-12-17 | Material 3 可交互原型与全量图标目录 | [browser-report-2026-12-17-material-prototype.md](browser-report-2026-12-17-material-prototype.md) | [`../evidence/2026-12-17/`](../evidence/2026-12-17/) | F-121 |
 | 2026-12-17 | Material 3 生产迁移（样式/图标字体/导出内嵌） | [browser-report-2026-12-17-material-design-migration.md](browser-report-2026-12-17-material-design-migration.md) | [`../evidence/2026-12-17/`](../evidence/2026-12-17/) | F-121 |
 | 2026-12-17 | 超大文件轻量源码（取消自动下载） | [test-report-2026-12-17-large-file-lite.md](test-report-2026-12-17-large-file-lite.md) | [`../evidence/2026-12-17/`](../evidence/2026-12-17/) | F-05 / F-122 |
+| 2026-12-18 | 审计发现修复（安全/压缩包/导出/交互/测试） | [browser-report-2026-12-18-audit-fixes.md](browser-report-2026-12-18-audit-fixes.md) | [`../evidence/2026-12-18/walkthrough/`](../evidence/2026-12-18/walkthrough/) | F-29 / F-122 等 |
+| 2026-12-18 | Material 3 统一设计语言原型画廊 | [browser-report-2026-12-18-material-unified.md](browser-report-2026-12-18-material-unified.md) | [`../evidence/2026-12-18/material-unified/`](../evidence/2026-12-18/material-unified/) | F-121 |
+| 2026-12-18 | Material 3 统一设计语言生产开发 | [browser-report-2026-12-18-material-unified-production.md](browser-report-2026-12-18-material-unified-production.md) | [`../evidence/2026-12-18/material-unified-production/`](../evidence/2026-12-18/material-unified-production/) | F-121 |

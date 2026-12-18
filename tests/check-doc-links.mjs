@@ -50,10 +50,10 @@ const missing = [];
 let checked = 0;
 for (const file of walk(ROOT)) {
   const text = stripCode(readFileSync(file, 'utf8'));
-  const link = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+  const link = /!?\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g;
   let match;
   while ((match = link.exec(text))) {
-    const target = match[1];
+    const target = (match[1] ?? match[2] ?? '').trim();
     if (shouldSkip(target)) continue;
     const resolved = resolveTarget(file, target);
     if (!resolved) continue;

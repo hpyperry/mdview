@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Material 3 统一设计原型画廊 · mdview Material 3 统一原型</title>
+  <link rel="icon" href="data:,">
+  <script>(function(){try{var d=document.documentElement;var p=new URLSearchParams(location.search).get('theme');var k='mdview-unified-theme';if(p==='light'||p==='dark'||p==='system'){if(p==='system')localStorage.removeItem(k);else localStorage.setItem(k,p);}var t=(p==='light'||p==='dark'||p==='system')?p:localStorage.getItem(k);if(t==='light'||t==='dark')d.setAttribute('data-theme',t);else d.removeAttribute('data-theme');}catch(e){}})();</script>
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/material.css">
+  <link rel="stylesheet" href="styles/prototype.css">
+  
+  <script src="assets/prototype.js" defer></script>
+</head>
+<body class="gallery-body">
+    <header class="gallery-top">
+      <a class="gallery-brand" href="index.html">
+        <span class="brand-mark"><span class="icon icon-24" data-icon="palette" aria-hidden="true"></span></span>
+        <strong>mdview · Unified Material 3</strong>
+      </a>
+      <div class="gallery-actions">
+        <a class="btn btn-text btn-sm" href="viewer.html?src=pages/doc.html&w=390&title=Markdown%20%E6%96%87%E6%A1%A3%E9%A1%B5"><span class="icon icon-18" data-icon="mobile" aria-hidden="true"></span>390px 预览</a>
+        <button class="icon-btn" type="button" data-proto-toggle-theme aria-label="切换浅色/深色" data-tip="切换明暗"><span class="icon icon-24" data-icon="dark_mode" aria-hidden="true"></span></button>
+      </div>
+    </header>
+    <main class="gallery-main">
+      <section class="gallery-hero">
+        <span class="chip chip-primary hero-eyebrow"><span class="icon icon-16" data-icon="palette" aria-hidden="true"></span>Material 3 · 统一设计语言原型</span>
+        <h1>一套色彩、一套字体、一套组件，贯穿整个 mdview。</h1>
+        <p>保留岛状布局与功能位置，去掉旧设计语言的残留：所有颜色来自同一颗雾蓝灰种子色的 tonal roles，明暗主题只切换色阶；文字与图标有固定角色和光学尺寸；按钮、菜单、列表、chips、对话框与状态层遵循同一套 Material 3 规则。</p>
+        <div class="gallery-chips">
+          <span class="chip chip-tonal"><span class="icon icon-16" data-icon="palette" aria-hidden="true"></span>单一雾蓝灰种子色</span>
+          <span class="chip chip-tonal"><span class="icon icon-16" data-icon="contrast" aria-hidden="true"></span>明暗同色相 tonal roles</span>
+          <span class="chip chip-tonal"><span class="icon icon-16" data-icon="font_download" aria-hidden="true"></span>Roboto + Roboto Mono + 中文回退</span>
+          <span class="chip chip-tonal"><span class="icon icon-16" data-icon="apps" aria-hidden="true"></span>统一 Material Symbols Rounded</span>
+          <span class="chip chip-tonal"><span class="icon icon-16" data-icon="layers" aria-hidden="true"></span>filled tonal 容器 + 状态层</span>
+          <span class="chip chip-tonal"><span class="icon icon-16" data-icon="devices" aria-hidden="true"></span>Chromium 88 基线</span>
+        </div>
+        <div class="color-rail" aria-hidden="true">
+          <i style="background:var(--md-sys-color-primary)"></i>
+          <i style="background:var(--md-sys-color-primary-container)"></i>
+          <i style="background:var(--md-sys-color-secondary-container)"></i>
+          <i style="background:var(--md-sys-color-tertiary-container)"></i>
+          <i style="background:var(--md-sys-color-surface-container-high)"></i>
+          <i style="background:var(--md-sys-color-surface-container)"></i>
+          <i style="background:var(--md-sys-color-outline-variant)"></i>
+          <i style="background:var(--md-sys-color-error)"></i>
+        </div>
+      </section>
+
+      <section class="gallery-section">
+        <div class="gallery-section-head"><h2>页面原型</h2><p>全部页面类型 · 桌面与 390px 布局 · 浅色 / 深色共用同一套色相</p></div>
+        <div class="page-grid"><article class="page-card">
+          <img class="thumb" src="assets/thumbs/directory.png" alt="目录页原型截图" loading="lazy">
+          <div class="card-body">
+            <h3 class="card-title"><span class="icon icon-24" data-icon="folder" aria-hidden="true"></span>目录页</h3>
+            <p>统一 tonal 图标容器、M3 列表行与固定列布局；行操作、更多菜单与导航抽屉保持原位置。</p>
+            <div class="card-actions">
+              <a class="btn btn-filled btn-sm" href="pages/directory.html">打开原型</a>
+              <a class="btn btn-text btn-sm" href="viewer.html?src=pages/directory.html&w=390&title=%E7%9B%AE%E5%BD%95%E9%A1%B5"><span class="icon icon-16" data-icon="mobile" aria-hidden="true"></span>390px</a>
+            </div>
+          </div>
+        </article>
+<article class="page-card">
+          <img class="thumb" src="assets/thumbs/archive.png" alt="压缩包目录页原型截图" loading="lazy">
+          <div class="card-body">
+            <h3 class="card-title"><span class="icon icon-24" data-icon="folder_zip" aria-hidden="true"></span>压缩包目录页</h3>
+            <p>压缩包信息横幅、下载按钮与虚拟目录列表，颜色与主岛层级一致。</p>
+            <div class="card-actions">
+              <a class="btn btn-filled btn-sm" href="pages/archive.html">打开原型</a>
+              <a class="btn btn-text btn-sm" href="viewer.html?src=pages/archive.html&w=390&title=%E5%8E%8B%E7%BC%A9%E5%8C%85%E7%9B%AE%E5%BD%95%E9%A1%B5"><span class="icon icon-16" data-icon="mobile" aria-hidden="true"></span>390px</a>
+            </div>
+          </div>
+        </article>
+<article class="page-card">
+          <img class="thumb" src="assets/thumbs/doc.png" alt="Markdown 文档页原型截图" loading="lazy">
+          <div class="card-body">
+            <h3 class="card-title"><span class="icon icon-24" data-icon="description" aria-hidden="true"></span>Markdown 文档页</h3>
+            <p>统一正文排版、M3 标题/提示块/表格/代码块；元信息改为带图标的 assist chips，右侧 TOC 岛与主岛同高。</p>
+            <div class="card-actions">
+              <a class="btn btn-filled btn-sm" href="pages/doc.html">打开原型</a>
+              <a class="btn btn-text btn-sm" href="viewer.html?src=pages/doc.html&w=390&title=Markdown%20%E6%96%87%E6%A1%A3%E9%A1%B5"><span class="icon icon-16" data-icon="mobile" aria-hidden="true"></span>390px</a>
+            </div>
+          </div>
+        </article>
+<article class="page-card">
+          <img class="thumb" src="assets/thumbs/source.png" alt="源码页原型截图" loading="lazy">
+          <div class="card-body">
+            <h3 class="card-title"><span class="icon icon-24" data-icon="code" aria-hidden="true"></span>源码页</h3>
+            <p>Roboto Mono 行号、源码、minimap 与状态条统一用 tonal surface；查找面板为 M3 搜索条。</p>
+            <div class="card-actions">
+              <a class="btn btn-filled btn-sm" href="pages/source.html">打开原型</a>
+              <a class="btn btn-text btn-sm" href="viewer.html?src=pages/source.html&w=390&title=%E6%BA%90%E7%A0%81%E9%A1%B5"><span class="icon icon-16" data-icon="mobile" aria-hidden="true"></span>390px</a>
+            </div>
+          </div>
+        </article>
+<article class="page-card">
+          <img class="thumb" src="assets/thumbs/source-html.png" alt="HTML 源码页原型截图" loading="lazy">
+          <div class="card-body">
+            <h3 class="card-title"><span class="icon icon-24" data-icon="html" aria-hidden="true"></span>HTML 源码页</h3>
+            <p>M3 分段按钮切换预览说明/源码，源码视图与 Trust 说明使用同一套容器。</p>
+            <div class="card-actions">
+              <a class="btn btn-filled btn-sm" href="pages/source-html.html">打开原型</a>
+              <a class="btn btn-text btn-sm" href="viewer.html?src=pages/source-html.html&w=390&title=HTML%20%E6%BA%90%E7%A0%81%E9%A1%B5"><span class="icon icon-16" data-icon="mobile" aria-hidden="true"></span>390px</a>
+            </div>
+          </div>
+        </article>
+<article class="page-card">
+          <img class="thumb" src="assets/thumbs/search.png" alt="搜索页原型截图" loading="lazy">
+          <div class="card-body">
+            <h3 class="card-title"><span class="icon icon-24" data-icon="search" aria-hidden="true"></span>搜索页</h3>
+            <p>M3 大搜索条、结果分组 tonal 容器、mark 高亮与继续搜索按钮。</p>
+            <div class="card-actions">
+              <a class="btn btn-filled btn-sm" href="pages/search.html">打开原型</a>
+              <a class="btn btn-text btn-sm" href="viewer.html?src=pages/search.html&w=390&title=%E6%90%9C%E7%B4%A2%E9%A1%B5"><span class="icon icon-16" data-icon="mobile" aria-hidden="true"></span>390px</a>
+            </div>
+          </div>
+        </article>
+<article class="page-card">
+          <img class="thumb" src="assets/thumbs/trust.png" alt="未信任中断页原型截图" loading="lazy">
+          <div class="card-body">
+            <h3 class="card-title"><span class="icon icon-24" data-icon="lock" aria-hidden="true"></span>未信任中断页</h3>
+            <p>圆形 tonal 图标、居中面板、filled / outlined 操作按钮。</p>
+            <div class="card-actions">
+              <a class="btn btn-filled btn-sm" href="pages/trust.html">打开原型</a>
+              <a class="btn btn-text btn-sm" href="viewer.html?src=pages/trust.html&w=390&title=%E6%9C%AA%E4%BF%A1%E4%BB%BB%E4%B8%AD%E6%96%AD%E9%A1%B5"><span class="icon icon-16" data-icon="mobile" aria-hidden="true"></span>390px</a>
+            </div>
+          </div>
+        </article>
+<article class="page-card">
+          <img class="thumb" src="assets/thumbs/error.png" alt="错误页原型截图" loading="lazy">
+          <div class="card-body">
+            <h3 class="card-title"><span class="icon icon-24" data-icon="error" aria-hidden="true"></span>错误页</h3>
+            <p>与 Trust 页共用空态组件；错误色角色与清晰操作路径。</p>
+            <div class="card-actions">
+              <a class="btn btn-filled btn-sm" href="pages/error.html">打开原型</a>
+              <a class="btn btn-text btn-sm" href="viewer.html?src=pages/error.html&w=390&title=%E9%94%99%E8%AF%AF%E9%A1%B5"><span class="icon icon-16" data-icon="mobile" aria-hidden="true"></span>390px</a>
+            </div>
+          </div>
+        </article>
+<article class="page-card">
+          <img class="thumb" src="assets/thumbs/icons.png" alt="图标目录原型截图" loading="lazy">
+          <div class="card-body">
+            <h3 class="card-title"><span class="icon icon-24" data-icon="apps" aria-hidden="true"></span>图标目录</h3>
+            <p>全量 3,949 个 Material Symbols Rounded，可搜索、点击复制图标名。</p>
+            <div class="card-actions">
+              <a class="btn btn-filled btn-sm" href="pages/icons.html">打开原型</a>
+              <a class="btn btn-text btn-sm" href="viewer.html?src=pages/icons.html&w=390&title=%E5%9B%BE%E6%A0%87%E7%9B%AE%E5%BD%95"><span class="icon icon-16" data-icon="mobile" aria-hidden="true"></span>390px</a>
+            </div>
+          </div>
+        </article></div>
+      </section>
+
+      <section class="gallery-section">
+        <div class="gallery-section-head"><h2>设计基础</h2><p>新的统一规则：不再混用旧风格 token，也不再用局部覆盖修补组件</p></div>
+        <div class="foundation-grid">
+          <div class="foundation-card">
+            <h3><span class="icon icon-24" data-icon="palette" aria-hidden="true"></span>颜色：单一种子 tonal system</h3>
+            <p>浅色与深色由同一雾蓝灰色相派生，容器层级靠 surface-container 色阶表达；成功/警告/错误各有一套容器角色。</p>
+            <div class="swatches"><span class="swatch"><i style="background:var(--md-sys-color-primary)"></i><span>primary / #4F5F73</span></span>
+<span class="swatch"><i style="background:var(--md-sys-color-primary-container)"></i><span>primary-container</span></span>
+<span class="swatch"><i style="background:var(--md-sys-color-secondary-container)"></i><span>secondary-container</span></span>
+<span class="swatch"><i style="background:var(--md-sys-color-tertiary-container)"></i><span>tertiary-container</span></span>
+<span class="swatch"><i style="background:var(--md-sys-color-surface-container-lowest)"></i><span>surface-container-lowest</span></span>
+<span class="swatch"><i style="background:var(--md-sys-color-surface-container-low)"></i><span>surface-container-low</span></span>
+<span class="swatch"><i style="background:var(--md-sys-color-surface-container-high)"></i><span>surface-container-high</span></span>
+<span class="swatch"><i style="background:var(--md-sys-color-outline-variant)"></i><span>outline-variant</span></span>
+<span class="swatch"><i style="background:var(--md-sys-color-error)"></i><span>error</span></span></div>
+          </div>
+          <div class="foundation-card">
+            <h3><span class="icon icon-24" data-icon="text_fields" aria-hidden="true"></span>排版：固定角色与字重</h3>
+            <p>只使用 Roboto 可变字体与系统中文回退；标题 / 标签 500，强调 600，避免多套字号与随意字重。</p>
+            <div class="type-stack">
+              <div class="type-row"><span style="font:var(--md-sys-typescale-display-small)">Display Small</span><small>36 / 44 · 400</small></div>
+              <div class="type-row"><span style="font:var(--md-sys-typescale-title-large)">Title Large</span><small>22 / 28 · 500</small></div>
+              <div class="type-row"><span style="font:var(--md-sys-typescale-title-medium)">Title Medium</span><small>16 / 24 · 500</small></div>
+              <div class="type-row"><span style="font:var(--md-sys-typescale-body-large)">Body Large 正文与段落</span><small>16 / 24 · 400</small></div>
+              <div class="type-row"><span style="font:var(--md-sys-typescale-label-large)">Label Large 按钮与标签</span><small>14 / 20 · 500</small></div>
+              <div class="type-row"><span style="font:var(--md-sys-typescale-label-medium)">Label Medium 元信息</span><small>13 / 18 · 500</small></div>
+            </div>
+          </div>
+          <div class="foundation-card">
+            <h3><span class="icon icon-24" data-icon="apps" aria-hidden="true"></span>图标：一套 Material Symbols Rounded</h3>
+            <p>统一 20px 默认尺寸、500 字重、光学尺寸随字号自适应；文件类型不再用异质彩色贴纸，改为单色符号 + tonal 容器。</p>
+            <div class="icon-preview">
+              <span class="icon-cell"><span class="icon icon-24" data-icon="home" aria-hidden="true"></span><span>home</span></span>
+              <span class="icon-cell"><span class="icon icon-24" data-icon="search" aria-hidden="true"></span><span>search</span></span>
+              <span class="icon-cell"><span class="icon icon-24" data-icon="description" aria-hidden="true"></span><span>description</span></span>
+              <span class="icon-cell"><span class="icon icon-24" data-icon="folder_zip" aria-hidden="true"></span><span>folder_zip</span></span>
+              <span class="icon-cell"><span class="icon icon-24" data-icon="ios_share" aria-hidden="true"></span><span>ios_share</span></span>
+              <span class="icon-cell"><span class="icon icon-24" data-icon="palette" aria-hidden="true"></span><span>palette</span></span>
+            </div>
+          </div>
+          <div class="foundation-card">
+            <h3><span class="icon icon-24" data-icon="widgets" aria-hidden="true"></span>组件：同一套形态与状态</h3>
+            <p>filled / tonal / outlined / text 按钮、chips、segmented、icon button、菜单、对话框、Snackbar 与工具提示全部复用同一套状态层与 ripple。</p>
+            <div class="component-row">
+              <button class="btn btn-filled btn-sm" type="button"><span class="icon icon-18" data-icon="check" aria-hidden="true"></span>主要操作</button>
+              <button class="btn btn-tonal btn-sm" type="button">次要操作</button>
+              <button class="btn btn-outlined btn-sm" type="button">描边按钮</button>
+              <button class="btn btn-text btn-sm" type="button">文字按钮</button>
+            </div>
+            <div class="component-row">
+              <span class="meta-chip meta-chip--primary"><span class="icon icon-16" data-icon="description" aria-hidden="true"></span>Markdown</span>
+              <span class="meta-chip"><span class="icon icon-16" data-icon="database" aria-hidden="true"></span>12.4 KB</span>
+              <span class="meta-chip"><span class="icon icon-16" data-icon="translate" aria-hidden="true"></span>UTF-8</span>
+              <span class="badge badge-primary">6 个文件</span>
+              <div class="segmented"><button type="button" aria-pressed="true">源码</button><button type="button" aria-pressed="false">预览</button></div>
+            </div>
+            <div class="component-row">
+              <span class="chip chip-tonal"><span class="icon icon-16" data-icon="palette" aria-hidden="true"></span>Tonal chip</span>
+              <span class="chip chip-outlined"><span class="icon icon-16" data-icon="tune" aria-hidden="true"></span>Outlined chip</span>
+            </div>
+          </div>
+          <div class="foundation-card">
+            <h3><span class="icon icon-24" data-icon="view_quilt" aria-hidden="true"></span>布局：岛保持位置</h3>
+            <p>顶栏、面包屑缝隙、主岛、TOC 岛、sticky 操作栏与浮层入口保持原位置；只把表面、层级和内部组件换成统一 M3 形态。</p>
+            <div class="foundation-card" style="padding:14px;background:var(--md-sys-color-surface-container-lowest);border-radius:var(--md-sys-shape-corner-medium);display:flex;flex-direction:column;gap:8px">
+              <div style="height:28px;border-radius:999px;background:var(--md-sys-color-surface-container)"></div>
+              <div style="height:14px;width:36%;border-radius:999px;background:var(--md-sys-color-surface-container-high)"></div>
+              <div style="display:flex;gap:8px"><div style="height:72px;flex:1;border-radius:16px;background:var(--md-sys-color-surface-container-low)"></div><div style="width:54px;height:72px;border-radius:16px;background:var(--md-sys-color-surface-container-low)"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <nav class="proto-bar" aria-label="原型工具条">
+      <a class="proto-home" href="index.html"><span class="icon icon-18" data-icon="dashboard" aria-hidden="true"></span><span class="label">画廊</span></a>
+      <button class="proto-btn proto-theme" type="button" data-proto-toggle-theme aria-label="切换浅色/深色"><span class="icon icon-18" data-icon="dark_mode" aria-hidden="true"></span></button>
+      <a class="proto-btn" href="pages/icons.html"><span class="icon icon-18" data-icon="apps" aria-hidden="true"></span><span>图标目录</span></a>
+    </nav>
+  </body>
+</html>

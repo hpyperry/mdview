@@ -191,7 +191,7 @@ async function writeFixture(root) {
   const filler = Array.from({ length: 120 }, (_, i) => `第 ${i + 1} 段，用来把页面撑到可滚动。`).join('\n\n');
   await writeFile(
     join(root, 'page.md'),
-    `# Probe\n\n中文 **粗体**。\n\n## Section A\n\n\`\`\`python\ndef f():\n    return 1\n\`\`\`\n\n\`\`\`\nplain fence text\n\`\`\`\n\n### Sub\n\n![图](img.png)\n\n[目录](/)\n\n#### Detail\n\n细节段落。\n\n##### Note\n\n注释段落。\n\n###### Tiny\n\n最小段落。\n\n## Section B\n\n末尾段落。\n\n| 列 | 值 |\n|---|---|\n| a | 1 |\n\n- [ ] todo\n- [x] done\n\n> [!NOTE]\n> alert body\n\nterm\n: definition\n\n==hl== ++ins++ ||spoiler|| :smile: ref[^1]\n\n[^1]: note body\n\n${filler}\n`,
+    `# Probe\n\n中文 **粗体**。\n\n## Section A\n\n\`\`\`python\ndef f():\n    return 1\n\`\`\`\n\n\`\`\`\nplain fence text\n\`\`\`\n\n### Sub\n\n![图](img.png)\n\n[目录](/)\n\n#### Detail\n\n细节 Probe 段落。\n\n##### Note\n\n注释段落。\n\n###### Tiny\n\n最小段落。\n\n## Section B\n\n末尾段落。\n\n| 列 | 值 |\n|---|---|\n| a | 1 |\n\n- [ ] todo\n- [x] done\n\n> [!NOTE]\n> alert body\n\nterm\n: definition\n\n==hl== ++ins++ ||spoiler|| :smile: ref[^1]\n\n[^1]: note body\n\n${filler}\n`,
   );
   const longSections = Array.from(
     { length: 60 },
@@ -203,6 +203,8 @@ async function writeFixture(root) {
     '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 2400 1600"><rect width="2400" height="1600" fill="#0969da"/><rect x="400" y="300" width="1600" height="1000" rx="48" fill="#ddf4ff"/><circle cx="1200" cy="800" r="320" fill="#bd93f9"/></svg>\n',
   );
   await writeFile(join(root, 'large-image.md'), '# Large Image\n\n![large](large.svg)\n');
+  await writeFile(join(root, 'italic-export.md'), '# Italic Export\n\n*斜体文字* 与 `code`。\n');
+  await writeFile(join(root, 'export-dir.md'), '# 目录导出\n\n[进入子目录](sub/)\n');
   await writeFile(
     join(root, 'table-columns.md'),
     '# 表格列宽\n\n| 名称 | 状态 | 说明 |\n| --- | --- | --- |\n| alpha | OK | ' + 'https://example.com/' + 'a'.repeat(120) + ' |\n',
@@ -298,6 +300,7 @@ async function writeFixture(root) {
     await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', name), join(root, name));
   }
   await copyFile(join(REPO, 'tests', 'fixtures', 'toc-all-levels', 'root', 'multi-h1.md'), join(root, 'multi-h1.md'));
+  await writeFile(join(root, 'toc-tail.md'), `# Tail Document\n\n${Array.from({ length: 34 }, (_, i) => `Tail filler paragraph ${i + 1} to make the page scrollable.`).join('\n\n')}\n\n## 已知限制\n\n尾部短段落。\n\n## 清理\n\n结束。\n`);
   const encodingFixtures = join(REPO, 'tests', 'fixtures', 'encodings');
   for (const name of await readdir(encodingFixtures)) {
     if (name === 'README.md') continue;
@@ -557,6 +560,14 @@ async function main() {
     await sleep(350);
     const findCount = (await evaluate('document.getElementById("find-count")?.textContent')) || '';
     check('查找有结果', findCount !== '0/0', findCount);
+    const findMarkStyle = await evaluate(`(() => {
+      const mark = document.querySelector('mark.find-hit:not(.is-active)');
+      const active = document.querySelector('mark.find-hit.is-active');
+      const style = mark ? getComputedStyle(mark) : null;
+      const activeStyle = active ? getComputedStyle(active) : null;
+      return { bg: style?.backgroundColor || '', active: activeStyle?.backgroundColor || '' };
+    })()`);
+    check('页内查找高亮统一使用 primary 色系', findMarkStyle.bg === 'rgb(221, 229, 240)' && findMarkStyle.active === 'rgb(79, 95, 115)', JSON.stringify(findMarkStyle));
     await evaluate('document.getElementById("find-open").click()');
     check('再次点击查找按钮收起', (await evaluate('document.getElementById("find-panel")?.hidden')) === true);
     check('收起后保留查询', (await evaluate('document.getElementById("find-input")?.value')) === 'Probe');
@@ -574,7 +585,7 @@ async function main() {
         thBg: getComputedStyle(th).backgroundColor,
       };
     })()`);
-    check('表格单元格有竖线', tableGrid.left === '1px' && tableGrid.right === '1px', JSON.stringify(tableGrid));
+    check('表格单元格无竖线仅保留横向分隔', tableGrid.left === '0px' && tableGrid.right === '0px', JSON.stringify(tableGrid));
     check('表头有浅底', tableGrid.thBg !== 'rgba(0, 0, 0, 0)', JSON.stringify(tableGrid));
     const tasks = await evaluate(`(() => [...document.querySelectorAll('.markdown-body .task-list-item')].map((li) => {
       const box = li.querySelector('input[type=checkbox]');
@@ -647,7 +658,7 @@ async function main() {
       const iconCentered = iconCenters.every((point, index) =>
         Math.abs(point[0] - centers[index][0]) < 0.01 && Math.abs(point[1] - centers[index][1]) < 0.01);
       return {
-        ok: sizes.every(([w, h]) => w === 32 && h === 32) &&
+        ok: sizes.every(([w, h]) => w === 40 && h === 40) &&
           sameY && iconCentered && Math.abs(leftGap - rightGap) < 0.01 && leftGap === 4,
         sizes, centers, iconCenters, leftGap, rightGap, sameY, iconCentered,
       };
@@ -1210,7 +1221,7 @@ async function main() {
     check('导出 HTML 下载文件', htmlExport.ok === true && String(htmlExport.download).endsWith('.html'), JSON.stringify(htmlExport));
     check('导出 HTML 是完整文档', htmlExport.doctype === true && htmlExport.body === true, JSON.stringify(htmlExport));
     check('导出 HTML 内嵌样式', htmlExport.css === true, JSON.stringify(htmlExport));
-    check('导出 HTML 内嵌 Roboto 与 Roboto Mono', htmlExport.fontFaces === true && htmlExport.embeddedFonts === 3 && htmlExport.remoteFont === false, JSON.stringify(htmlExport));
+    check('导出 HTML 只内嵌用到的 Roboto 与 Roboto Mono', htmlExport.fontFaces === true && htmlExport.embeddedFonts === 2 && htmlExport.remoteFont === false, JSON.stringify(htmlExport));
     check('导出 HTML 剪掉外壳样式', htmlExport.cssShell === false, JSON.stringify(htmlExport));
     check('导出 HTML 只留当前主题色板', htmlExport.cssThemeOnly === true, JSON.stringify(htmlExport));
     check('导出 HTML 保留主题变量', htmlExport.cssVars === true, JSON.stringify(htmlExport));
@@ -1249,16 +1260,19 @@ async function main() {
         cssDark: css.includes('[data-theme="dark"]'),
         cssLightOnly: !css.includes('html[data-theme="light"]'),
         cssClassicOnly: !css.includes('html[data-style="classic"]'),
-        bodyDark: css.includes('--md-sys-color-surface: #282a36') || css.includes('--md-sys-color-surface:#282a36'),
+        bodyDark: css.includes('--md-sys-color-surface: #121417') || css.includes('--md-sys-color-surface:#121417'),
+        screenScoped: /@media screen\\s*\\{[\\s\\S]*?html\\[data-theme="dark"\\]/.test(css),
+        printLight: css.includes('@media print') && css.includes('background: #ffffff !important') && css.includes('color-scheme: light'),
         embeddedFonts: text.split('data:font/woff2;base64,').length - 1,
         remoteFont: css.includes('/_assets/'),
       };
     })()`);
     check('深色导出 HTML 跟随主题', darkHtmlExport.ok === true && darkHtmlExport.theme === 'dark', JSON.stringify(darkHtmlExport));
     check('深色导出保留深色色板', darkHtmlExport.cssDark === true && darkHtmlExport.cssLightOnly === true, JSON.stringify(darkHtmlExport));
+    check('深色导出色板只在屏幕生效且打印强制浅色', darkHtmlExport.screenScoped === true && darkHtmlExport.printLight === true, JSON.stringify(darkHtmlExport));
     check('深色导出不再保留旧风格预设', darkHtmlExport.cssClassicOnly === true, JSON.stringify(darkHtmlExport));
     check('深色导出不再保留浅色色板', darkHtmlExport.bodyDark === true, JSON.stringify(darkHtmlExport));
-    check('深色导出同样内嵌字体', darkHtmlExport.embeddedFonts === 3 && darkHtmlExport.remoteFont === false, JSON.stringify(darkHtmlExport));
+    check('深色导出同样按需内嵌字体', darkHtmlExport.embeddedFonts === 2 && darkHtmlExport.remoteFont === false, JSON.stringify(darkHtmlExport));
     await sleep(650);
     const offlineExport = await evaluate(`(async () => {
       const originalClick = HTMLAnchorElement.prototype.click;
@@ -1313,12 +1327,13 @@ async function main() {
       topbar: getComputedStyle(document.querySelector('.topbar')).display,
       head: getComputedStyle(document.querySelector('.topbar')).display,
       background: getComputedStyle(document.body).backgroundColor,
+      color: getComputedStyle(document.body).color,
       maxWidth: getComputedStyle(document.querySelector('.markdown-body')).maxWidth,
     }))()`);
     await evaluate('delete document.documentElement.dataset.theme');
     await page.send('Emulation.setEmulatedMedia', { media: '' });
     check('打印隐藏顶栏与页头', printState.topbar === 'none' && printState.head === 'none', JSON.stringify(printState));
-    check('打印强制浅色', printState.background === 'rgb(255, 255, 255)', JSON.stringify(printState));
+    check('打印强制浅色', printState.background === 'rgb(255, 255, 255)' && printState.color === 'rgb(27, 28, 30)', JSON.stringify(printState));
     check('打印正文不限宽', printState.maxWidth === 'none', JSON.stringify(printState));
     await goto('/wide-table.md');
     await page.send('Emulation.setEmulatedMedia', { media: 'print' });
@@ -1834,7 +1849,7 @@ async function main() {
       && linkedCheck.bState.links['external'] === 'https://example.com/', JSON.stringify(linkedCheck.bState.links));
     check('从 HTML 页切回 Markdown 恢复样式与复制', linkedCheck.backMarkdown.heading === 'A 文档'
       && linkedCheck.backMarkdown.copyCount === 1
-      && linkedCheck.backMarkdown.bodyBg === 'rgb(255, 255, 255)'
+      && linkedCheck.backMarkdown.bodyBg === 'rgb(248, 249, 251)'
       && linkedCheck.backMarkdown.hasHtmlHeading === false, JSON.stringify(linkedCheck.backMarkdown));
     check('内嵌 HTML 的 head 与 body 脚本都执行', linkedCheck.cState.heading === 'C 内嵌页'
       && linkedCheck.cState.headScript === 'c-ok'
@@ -1847,6 +1862,58 @@ async function main() {
     })`);
     check('链接内嵌导出无 JS 根正文可读', linkedNoJsState.rootReadable && linkedNoJsState.noJsClass, JSON.stringify(linkedNoJsState));
     await linkedNoJs.close();
+
+    await goto('/export-dir.md');
+    const dirExport = await evaluate(`(async () => {
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let captured = null;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
+      document.getElementById('export-html').click();
+      document.getElementById('export-single').click();
+      const deadline = Date.now() + 10000;
+      while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      HTMLAnchorElement.prototype.click = originalClick;
+      URL.createObjectURL = originalCreate;
+      if (!captured || !blob) return { ok: false };
+      const text = await blob.text();
+      const prefix = 'var __MDVIEW_PAGES_LIST = ';
+      const start = text.indexOf(prefix) + prefix.length;
+      const end = text.indexOf(';\\n(function () {', start);
+      if (start < prefix.length || end < 0) return { ok: false, reason: 'runtime pages missing' };
+      const pages = JSON.parse(text.slice(start, end));
+      const dirPage = pages.find((page) => page.id > 1 && page.html.includes('<h1>sub/</h1>'));
+      const rootHtml = pages.find((page) => page.id === 1)?.html || '';
+      const dirLinks = dirPage ? [...dirPage.html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]).filter((href) => href.startsWith('#')) : [];
+      return { ok: true, pageCount: pages.length, hasDir: Boolean(dirPage), dirLinks, rootHasDirLink: /href="#p\\d+"/.test(text) };
+    })()`);
+    check('导出目录链接内嵌为目录页', dirExport.ok === true && dirExport.hasDir === true && dirExport.dirLinks.length > 0 && dirExport.rootHasDirLink === true, JSON.stringify(dirExport));
+
+    await goto('/italic-export.md');
+    const italicExport = await evaluate(`(async () => {
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let captured = null;
+      let blob = null;
+      URL.createObjectURL = (value) => { blob = value; return originalCreate.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () { captured = { download: this.download }; };
+      document.getElementById('export-html').click();
+      document.getElementById('export-single').click();
+      const deadline = Date.now() + 8000;
+      while ((!captured || !blob) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+      HTMLAnchorElement.prototype.click = originalClick;
+      URL.createObjectURL = originalCreate;
+      if (!captured || !blob) return { ok: false };
+      const text = await blob.text();
+      return {
+        ok: true,
+        italicFaces: text.includes('font-style: italic') ? 1 : 0,
+        fonts: text.split('data:font/woff2;base64,').length - 1,
+      };
+    })()`);
+    check('含斜体与代码的文档内嵌三套字体', italicExport.ok === true && italicExport.italicFaces === 1 && italicExport.fonts === 3, JSON.stringify(italicExport));
 
     console.log('== export linked limits ==');
     await goto('/many.md');
@@ -1940,7 +2007,7 @@ async function main() {
         style: document.documentElement.dataset.style || '',
       };
     })()`);
-    check('Material 3 GitHub 浅色色板', materialPalette.bg === '#f6f8fa' && materialPalette.surface === '#ffffff' && materialPalette.accent === '#0969da' && materialPalette.style === '', JSON.stringify(materialPalette));
+    check('Material 3 雾蓝灰浅色色板', materialPalette.bg === '#F8F9FB' && materialPalette.surface === '#F8F9FB' && materialPalette.accent === '#4F5F73' && materialPalette.style === '', JSON.stringify(materialPalette));
     const draculaPalette = await evaluate(`(() => {
       document.documentElement.dataset.theme = 'dark';
       const root = getComputedStyle(document.documentElement);
@@ -1953,7 +2020,7 @@ async function main() {
       delete document.documentElement.dataset.theme;
       return result;
     })()`);
-    check('Material 3 Dracula 深色色板', draculaPalette.bg === '#282a36' && draculaPalette.surface === '#282a36' && draculaPalette.accent === '#bd93f9' && draculaPalette.container === '#44475a', JSON.stringify(draculaPalette));
+    check('Material 3 雾蓝灰深色色板', draculaPalette.bg === '#121417' && draculaPalette.surface === '#121417' && draculaPalette.accent === '#B9C8DD' && draculaPalette.container === '#343840', JSON.stringify(draculaPalette));
     const resilientPrefs = await evaluate(`(() => {
       const original = Storage.prototype.setItem;
       Storage.prototype.setItem = () => { throw new Error('blocked'); };
@@ -2086,7 +2153,7 @@ async function main() {
       const icon = row?.querySelector('.file-icon svg');
       const rect = icon?.getBoundingClientRect();
       return document.documentElement.scrollWidth <= innerWidth + 1 &&
-        Boolean(rect) && Math.round(rect.width) === 18 &&
+        Boolean(rect) && Math.round(rect.width) === 22 &&
         Math.round(rect.left) >= 0 && Math.round(rect.right) <= innerWidth;
     })()`)) === true);
     await goto('/page.md');
@@ -2391,7 +2458,7 @@ async function main() {
     check('TOC 面板无标题噪声', (await evaluate('document.querySelector(".toc-pop-head")?.textContent.trim() === ""')) === true);
     check(
       'TOC 面板当前项使用选中底色',
-      (await evaluate('getComputedStyle(document.querySelector(".toc-pop .toc-link.active")).backgroundColor')) === 'rgb(221, 244, 255)',
+      (await evaluate('getComputedStyle(document.querySelector(".toc-pop .toc-link.active")).backgroundColor')) === 'rgb(225, 230, 238)',
     );
     await evaluate('document.querySelectorAll(".toc-pop .toc-link")[3].focus()');
     check(
@@ -2479,7 +2546,7 @@ async function main() {
     );
     check(
       '1600 当前项使用选中底色',
-      (await evaluate('getComputedStyle(document.querySelector("#toc-island .toc-link.active")).backgroundColor')) === 'rgb(221, 244, 255)',
+      (await evaluate('getComputedStyle(document.querySelector("#toc-island .toc-link.active")).backgroundColor')) === 'rgb(225, 230, 238)',
     );
     await scrollContentToBottom();
     await evaluate('document.querySelector("#toc-island .toc-link").click()');
@@ -2534,6 +2601,15 @@ async function main() {
         3000,
       ),
     );
+    await goto('/toc-tail.md');
+    await scrollContentToBottom();
+    await sleep(200);
+    check('尾部标题滚到底部时最后一项激活', await waitFor('document.querySelector("#toc-island .toc-link.active")?.textContent === "清理"', 2000));
+    await scrollContentTo(0);
+    await evaluate('document.querySelectorAll("#toc-island .toc-link")[1].click()');
+    await sleep(250);
+    check('尾部标题第一次点击保持激活', (await evaluate('document.querySelector("#toc-island .toc-link.active")?.textContent')) === '已知限制');
+
     await goto('/long.md');
     check(
       '1600 长文档目录岛可滚动',
@@ -3040,6 +3116,12 @@ async function main() {
     check('搜索 Enter 提交', await waitFor('document.body?.dataset.page === "search"', 5000));
     check('搜索命中分组', (await evaluate('document.querySelectorAll(".result-group").length')) > 0);
     check('搜索词高亮', await waitFor('document.querySelectorAll(".hit-snippet mark").length > 0', 3000));
+    const searchMarkStyle = await evaluate(`(() => {
+      const mark = document.querySelector('.hit-snippet mark');
+      const style = mark ? getComputedStyle(mark) : null;
+      return { bg: style?.backgroundColor || '', color: style?.color || '' };
+    })()`);
+    check('搜索命中高亮统一使用 primary-container', searchMarkStyle.bg === 'rgb(221, 229, 240)' && searchMarkStyle.color === 'rgb(27, 39, 54)', JSON.stringify(searchMarkStyle));
     check('搜索页有独立表单', (await evaluate('!!document.querySelector(".search-page-form input")')) === true);
     check('搜索页面包屑完整', await crumbsComplete('.gap-crumb .crumbs', '搜索'));
     check('搜索页头显示查询', (await evaluate('document.querySelector(".search-head h1")?.textContent')) === '搜索 “Probe”');
@@ -3179,14 +3261,18 @@ async function main() {
     await goto('/icon-test/');
     const iconRows = await evaluate(`(() => [...document.querySelectorAll('.dir-row[data-file]')].map((row) => {
       const svg = row.querySelector('.file-icon svg');
-      const fontIcon = row.querySelector('.file-icon .icon.material-symbols-rounded');
-      const mark = svg || fontIcon;
+      const box = row.querySelector('.file-icon');
       const painted = svg?.querySelector('[fill]:not([fill="none"])');
+      const fontIcon = svg ? null : row.querySelector('.file-icon .icon.material-symbols-rounded');
+      const mark = svg || fontIcon;
       return {
         file: row.dataset.file,
         cls: mark?.getAttribute('class') || '',
         icon: fontIcon?.dataset.icon || '',
+        boxCls: box?.className || '',
         fill: painted ? getComputedStyle(painted).fill : (fontIcon ? 'font' : ''),
+        bg: box ? getComputedStyle(box).backgroundColor : '',
+        fg: box ? getComputedStyle(box).color : '',
         box: Math.round(mark?.getBoundingClientRect().width || 0),
         external: Boolean(svg?.querySelector('image, script')),
         source: Boolean(row.querySelector('a[href*="?raw=1"]')),
@@ -3239,32 +3325,38 @@ async function main() {
     const byFile = Object.fromEntries(iconRows.map((row) => [row.file, row]));
     const wrongIcons = Object.entries(expectedIcons).filter(([file, icon]) => {
       const row = byFile[file];
-      return !row || !row.cls.split(/\s+/).includes(`file-type-icon-${icon}`) || row.box !== 18;
+      return !row || !row.cls.split(/\s+/).includes(`file-type-icon-${icon}`) || row.box !== 22;
     });
     check('代表后缀显示对应类型图标', wrongIcons.length === 0 && Object.entries(expectedIcons).every(([file, icon]) => byFile[file]?.cls.includes(`file-type-icon-${icon}`)), JSON.stringify(wrongIcons));
-    check('类型图标内联无外链且保留填充色', iconRows.filter((row) => expectedIcons[row.file]).every((row) => !row.external && row.fill !== '' && row.fill !== 'none' && row.fill !== 'rgba(0, 0, 0, 0)'), JSON.stringify(iconRows.filter((row) => row.fill === '' || row.fill === 'none')));
+    const tileBg = byFile['note.md']?.bg;
+    const tileFg = byFile['note.md']?.fg;
+    const wrongTiles = iconRows.filter((row) => row.bg !== tileBg || row.fg !== tileFg);
+    check('文件图标使用统一中性容器', tileBg === 'rgb(224, 227, 232)' && Boolean(tileFg) && wrongTiles.length === 0, JSON.stringify({ tileBg, tileFg, wrongTiles }));
+    check('类型图标内联无外链且保留填充色', iconRows.filter((row) => expectedIcons[row.file]).every((row) => !row.external && row.fill !== '' && row.fill !== 'none' && row.fill !== 'rgba(0, 0, 0, 0)'), JSON.stringify(iconRows.filter((row) => expectedIcons[row.file] && (row.external || row.fill === '' || row.fill === 'none'))));
     check('未知与无后缀回退通用图标', ['unknown.xyz', 'README'].every((file) => {
       const row = byFile[file];
-      return row && row.cls.split(/\s+/).includes('icon') && row.icon === 'draft' && !row.cls.includes('file-type-icon') && row.box === 16;
+      return row && row.cls.split(/\s+/).includes('icon') && row.icon === 'draft' && !row.cls.includes('file-type-icon') && row.box === 22;
     }), JSON.stringify([byFile['unknown.xyz'], byFile['README']]));
     check('类型图标保留目录行行为', byFile['page.html']?.source === true && byFile['photo.png']?.media === 'image' && byFile['clip.mp4']?.media === 'video' && byFile['song.mp3']?.media === 'audio');
     const folderIcon = await evaluate(`(() => {
       const row = document.querySelector('.dir-row[data-kind="dir"]');
       const icon = row?.querySelector('.file-icon');
       const svg = icon?.querySelector('svg');
-      return { folder: icon?.classList.contains('folder'), colored: Boolean(svg?.classList.contains('file-type-icon')), link: Boolean(row?.querySelector('a[data-zip]')) };
+      const symbol = icon?.querySelector('.icon.material-symbols-rounded');
+      return { folder: icon?.classList.contains('folder'), symbol: symbol?.dataset.icon, colored: Boolean(svg), link: Boolean(row?.querySelector('a[data-zip]')), bg: getComputedStyle(icon).backgroundColor, fg: getComputedStyle(icon).color };
     })()`);
-    check('文件夹图标保持线性样式', folderIcon.folder === true && folderIcon.colored === false && folderIcon.link === true, JSON.stringify(folderIcon));
+    check('文件夹图标保持线性样式', folderIcon.folder === true && folderIcon.symbol === 'folder' && folderIcon.colored === false && folderIcon.link === true, JSON.stringify(folderIcon));
+    check('文件夹与文件图标共用中性容器', folderIcon.bg === tileBg && folderIcon.fg === tileFg, JSON.stringify({ folderIcon, tileBg, tileFg }));
     const darkIcon = await evaluate(`(() => {
       document.documentElement.dataset.theme = 'dark';
       const row = document.querySelector('.dir-row[data-file="lib.rs"]');
-      const path = row.querySelector('[fill]:not([fill="none"])');
+      const path = row.querySelector('.file-icon svg [fill]:not([fill="none"])');
       const box = row.querySelector('.file-icon');
       const result = { fill: getComputedStyle(path).fill, bg: getComputedStyle(box).backgroundColor };
-      delete document.documentElement.dataset.theme;
+      document.documentElement.dataset.theme = 'light';
       return result;
     })()`);
-    check('深色主题保留彩色类型图标填充色', darkIcon.fill !== 'none' && darkIcon.fill !== 'rgba(0, 0, 0, 0)' && darkIcon.fill !== darkIcon.bg, JSON.stringify(darkIcon));
+    check('深色主题保留中性图标对比', darkIcon.bg === 'rgb(52, 56, 64)' && darkIcon.fill !== 'none' && darkIcon.fill !== 'rgba(0, 0, 0, 0)' && darkIcon.fill !== darkIcon.bg, JSON.stringify(darkIcon));
 
     console.log('== directory header and sorting ==');
     await goto('/sort-test/');
@@ -3388,7 +3480,7 @@ async function main() {
     check('源码页类型标签', (await evaluate('document.querySelector(".source-kind")?.textContent.trim()')) === 'Markdown');
     check('源码页信息标签', (await evaluate('(() => { const text = document.querySelector(".island-meta")?.textContent || ""; return text.includes("KB") && text.includes("行") && !text.includes("更新于"); })()')) === true);
     check('源码页预览按钮', (await evaluate(`(() => { const link = [...document.querySelectorAll('.island-actions .action')].find((a) => a.getAttribute('data-tip') === '预览'); return link?.getAttribute('href')?.includes('page.md') === true; })()`)) === true);
-    check('源码页有下载按钮', (await evaluate(`document.querySelectorAll('.island-actions a.action[href*="?download=1"]').length`)) === 1);
+    check('源码页无下载按钮', (await evaluate(`document.querySelectorAll('.island-actions a.action[href*="?download=1"]').length`)) === 0);
     check('源码页功能区为 sticky 顶栏', (await evaluate(`(() => {
       const cardEl = document.querySelector('.content-card');
       const card = cardEl.getBoundingClientRect();
@@ -3841,6 +3933,183 @@ async function main() {
       return { image: image.ok && image.headers.get('content-type') === 'image/png', video: video.ok && video.headers.get('content-type') === 'video/mp4' };
     })()`);
     check('媒体 URL 仍返回原字节', rawMedia.image === true && rawMedia.video === true, JSON.stringify(rawMedia));
+
+    console.log('== audit fixes ==');
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await goto('/page.md');
+    const topbarBg = await evaluate(`getComputedStyle(document.querySelector('.topbar')).backgroundColor`);
+    check('顶栏背景使用已定义 token', topbarBg !== 'rgba(0, 0, 0, 0)' && topbarBg !== 'transparent', topbarBg);
+
+    const captureCopyText = () => evaluate(`(async () => {
+      const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+      let copied = '';
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: (text) => { copied = text; return Promise.resolve(); } },
+      });
+      try {
+        document.getElementById('copy-file').click();
+        const deadline = Date.now() + 2500;
+        while (!copied && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 30));
+      } finally {
+        if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor);
+        else delete navigator.clipboard;
+      }
+      return copied;
+    })()`);
+    await goto('/gbk.txt');
+    check('GBK 源码页复制入口就绪', await waitFor('window.__mdviewIslands?.mounted.includes("filetools")', 3000));
+    const gbkCopied = await captureCopyText();
+    check('复制 GBK 全文按检测编码解码', gbkCopied.includes('编码测试 GBK 文本'), JSON.stringify(gbkCopied));
+    await goto('/utf16le.txt');
+    check('UTF-16 源码页复制入口就绪', await waitFor('window.__mdviewIslands?.mounted.includes("filetools")', 3000));
+    const utf16Copied = await captureCopyText();
+    check('复制 UTF-16 全文正确解码', utf16Copied.includes('UTF-16LE 文本'), JSON.stringify(utf16Copied));
+
+    await goto('/page.md');
+    check('查找 Unicode 夹具就绪', await waitFor('window.__mdviewIslands?.mounted.includes("filetools")', 3000));
+    await evaluate(`(() => {
+      const p = document.createElement('p');
+      p.id = 'probe-unicode';
+      p.textContent = 'İstanbul Probe';
+      document.querySelector('.markdown-body').appendChild(p);
+      document.getElementById('find-open').click();
+      const input = document.getElementById('find-input');
+      input.value = 'Probe';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    const findUnicode = await waitFor(
+      `document.querySelector('#probe-unicode mark.find-hit')?.textContent === 'Probe' && document.getElementById('find-count')?.textContent !== '0/0'`,
+      3000,
+    );
+    check('查找 İ 变长折叠不错位', findUnicode, await evaluate('document.getElementById("find-count")?.textContent || ""'));
+    await evaluate('document.querySelector(".find-close")?.click()');
+
+    await goto('/page.md');
+    await evaluate('document.getElementById("nav-toggle").click()');
+    await waitFor('document.documentElement.dataset.navOpen === "1"', 2000);
+    await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))`);
+    check('导航打开时搜索框可聚焦', await waitFor('!document.getElementById("search-pop").hidden && document.activeElement?.id === "search-input"', 2000));
+    const searchFocus = await evaluate(`(() => {
+      document.getElementById('search-input').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      return { active: document.activeElement?.id, navOpen: document.documentElement.dataset.navOpen };
+    })()`);
+    check('点搜索框不被导航抢回焦点', searchFocus.active === 'search-input' && searchFocus.navOpen === '0', JSON.stringify(searchFocus));
+    await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await goto('/page.md');
+    await waitFor('window.__mdviewIslands?.mounted.includes("toc")', 3000);
+    await scrollContentTo(0);
+    await sleep(120);
+    const initialToc = await evaluate('document.querySelector(".toc-tick.is-active")?.getAttribute("data-target") || ""');
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+    await evaluate(`(() => {
+      const card = document.querySelector('.content-card');
+      const headings = document.querySelectorAll('.markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6');
+      const last = headings[6];
+      const head = document.querySelector('.island-head');
+      card.scrollTop += last.getBoundingClientRect().top - card.getBoundingClientRect().top - (head ? head.getBoundingClientRect().height : 0) - 10;
+    })()`);
+    const tocRebound = await waitFor(
+      `document.querySelector('.toc-tick.is-active')?.getAttribute('data-target') === document.querySelectorAll('.markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6')[6].id`,
+      3000,
+    );
+    check('跨 900px 后 TOC 仍跟随滚动', tocRebound && initialToc !== '', JSON.stringify({ initialToc }));
+
+    await goto('/page.md');
+    check('文档滚动条就绪', await waitFor('document.querySelector(".card-scrollbar-thumb") !== null', 3000));
+    const railBefore = await evaluate(`(() => {
+      const card = document.querySelector('.content-card');
+      card.scrollTop = 0;
+      const thumb = document.querySelector('.card-scrollbar-thumb');
+      return { height: thumb?.style.height || '', hidden: thumb?.hidden === true, scrollHeight: card.scrollHeight };
+    })()`);
+    await evaluate(`(() => {
+      const div = document.createElement('div');
+      div.id = 'probe-scroll-grow';
+      div.style.height = '2400px';
+      document.querySelector('.markdown-body').appendChild(div);
+    })()`);
+    await sleep(350);
+    const railAfter = await evaluate(`(() => {
+      const thumb = document.querySelector('.card-scrollbar-thumb');
+      const card = document.querySelector('.content-card');
+      return { height: thumb?.style.height || '', hidden: thumb?.hidden === true, scrollHeight: card.scrollHeight };
+    })()`);
+    check(
+      '内容增高后滚动条 thumb 更新',
+      railAfter.scrollHeight > railBefore.scrollHeight + 1000 && railAfter.height !== railBefore.height && railAfter.hidden === false,
+      JSON.stringify({ railBefore, railAfter }),
+    );
+
+    await goto('/doc.md');
+    check('导出超时夹具就绪', await waitFor('window.__mdviewIslands?.mounted.includes("export")', 3000));
+    const exportTimeout = await evaluate(`(async () => {
+      const originalFetch = window.fetch;
+      const originalClick = HTMLAnchorElement.prototype.click;
+      const originalCreate = URL.createObjectURL;
+      let stalled = 0;
+      URL.createObjectURL = (value) => value;
+      HTMLAnchorElement.prototype.click = function () {};
+      window.fetch = (input, init) => {
+        const url = typeof input === 'string' ? input : input.url;
+        if (url.includes('__mdview=export')) {
+          stalled += 1;
+          return new Promise((resolve) => {
+            const stream = new ReadableStream({
+              start(controller) {
+                const signal = init?.signal;
+                const fail = () => controller.error(new DOMException('Aborted', 'AbortError'));
+                if (signal?.aborted) fail();
+                else signal?.addEventListener('abort', fail, { once: true });
+              },
+            });
+            resolve(new Response(stream, { status: 200, headers: { 'Content-Type': 'text/html' } }));
+          });
+        }
+        return originalFetch(input, init);
+      };
+      try {
+        document.getElementById('export-html').click();
+        document.getElementById('export-single').click();
+        const started = Date.now();
+        const deadline = started + 8000;
+        while (document.getElementById('export-html').disabled && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        return {
+          stalled,
+          disabled: document.getElementById('export-html').disabled,
+          elapsed: Date.now() - started,
+        };
+      } finally {
+        window.fetch = originalFetch;
+        HTMLAnchorElement.prototype.click = originalClick;
+        URL.createObjectURL = originalCreate;
+      }
+    })()`);
+    check(
+      '导出 body 挂起超时后按钮恢复',
+      exportTimeout.stalled > 0 && exportTimeout.disabled === false && exportTimeout.elapsed < 7000,
+      JSON.stringify(exportTimeout),
+    );
+
+    await goto('/');
+    await waitFor('window.__mdviewIslands?.mounted.includes("media")', 3000);
+    await evaluate(`[...document.querySelectorAll('.dir-row[data-media="video"] .nm')][0].click()`);
+    await waitFor('document.querySelector("dialog.media-viewer")?.open === true', 2000);
+    await evaluate('document.querySelector("[data-media=close]").focus()');
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: ' ', code: 'Space', text: ' ', unmodifiedText: ' ',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: ' ', code: 'Space',
+      windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32,
+    });
+    check('音视频工具栏按钮空格可激活关闭', await waitFor('document.querySelector("dialog.media-viewer")?.open === false', 2000));
 
     console.log('== no-JS baseline ==');
     await page.send('Emulation.setScriptExecutionDisabled', { value: true });

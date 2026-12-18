@@ -201,16 +201,29 @@ async function main() {
         label: '10 MB text',
         complete: 'document.querySelector(".source-chunk:last-child .code")?.textContent.includes("last-line-marker")',
       },
-      { path: '/big-1m.rs', selector: '.source-chunk', budget: 1500, label: '1 MB Rust' },
+      {
+        path: '/big-1m.rs',
+        selector: '.source-chunk',
+        budget: 1500,
+        label: '1 MB Rust',
+        expectHighlight: true,
+      },
     ];
     for (const item of cases) {
       const started = Date.now();
       await page('Page.navigate', { url: base + item.path });
+      const highlightReady = item.expectHighlight
+        ? 'document.querySelector(".source-chunk .code code.hljs") !== null'
+        : 'document.querySelectorAll(".source-chunk[data-highlight-queued]").length === 0';
+      const readyExpr = [
+        'document.readyState === "complete"',
+        `document.querySelector(${JSON.stringify(item.selector)}) !== null`,
+        highlightReady,
+        item.complete || 'true',
+      ].join(' && ');
       let ready = false;
       while (Date.now() - started < 15000) {
-        if (await evaluate(
-          `document.readyState === 'complete' && document.querySelector(${JSON.stringify(item.selector)}) !== null`,
-        ).catch(() => false)) {
+        if (await evaluate(`(() => (${readyExpr}))()`).catch(() => false)) {
           ready = true;
           break;
         }

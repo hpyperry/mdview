@@ -48,6 +48,7 @@ function MediaViewer() {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     openGeneration.current += 1;
     closingRef.current = false;
+    drag.current = null;
     dialogRef.current?.classList.remove('is-closing');
     panelRef.current?.classList.remove('is-closing');
     setScale(1);
@@ -61,6 +62,7 @@ function MediaViewer() {
     const dialog = dialogRef.current;
     const focus = item?.lastFocus;
     closingRef.current = false;
+    drag.current = null;
     dialogRef.current?.classList.remove('is-closing');
     panelRef.current?.classList.remove('is-closing');
     setItem(null);
@@ -74,6 +76,7 @@ function MediaViewer() {
   function close(restoreFocus = false): void {
     if (closingRef.current) return;
     closingRef.current = true;
+    drag.current = null;
     const generation = openGeneration.current;
     const dialog = dialogRef.current;
     const panel = panelRef.current;
@@ -283,6 +286,15 @@ function MediaViewer() {
         return;
       }
       if (event.key === ' ' && item.kind !== 'image') {
+        // 工具栏按钮和表单控件优先：空格应激活获得焦点的按钮（关闭/全屏等）。
+        const target = event.target as Element | null;
+        if (
+          target?.closest(
+            'button, a, input, select, textarea, [role="button"], [contenteditable="true"]',
+          )
+        ) {
+          return;
+        }
         // 空格作用于音视频本身：切换播放/暂停，不让页面或焦点按钮截走。
         const media = dialogRef.current?.querySelector<HTMLMediaElement>('.media-video, .media-audio');
         if (!media) return;
@@ -389,6 +401,10 @@ function MediaViewer() {
   function onPointerMove(event: PointerEvent): void {
     const state = drag.current;
     if (!state) return;
+    if (event.pointerType === 'mouse' && (event.buttons & 1) === 0) {
+      drag.current = null;
+      return;
+    }
     setOffset({ x: state.tx + event.clientX - state.x, y: state.ty + event.clientY - state.y });
   }
 

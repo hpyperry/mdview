@@ -5,14 +5,11 @@ const BOTTOM_GAP = 8;
 const SCROLLBAR_WIDTH = 10;
 const SCROLLBAR_GAP = 8;
 const SCROLL_MIN = 24;
-const LINE_HEIGHT = 2;
-const CHAR_WIDTH = 1;
-const GLYPH_HEIGHT = 2;
-const MAX_COLUMNS = 120;
+const LINE_HEIGHT = 4;
+const BAR_HEIGHT = 2;
+const MAX_COLUMNS = 80;
 const TILE_LINES = 1024;
 const MAX_TILES = 8;
-let glyphFont = '';
-const glyphAtlases = new Map<string, Uint8Array[]>();
 const MIN_SLIDER = 24;
 const SCROLL_FADE_MS = 900;
 const COLOR_REFRESH_MS = 80;
@@ -184,113 +181,48 @@ export function mountMinimap(): void {
     return undefined;
   }
 
-  // Mirrors VS Code's minimap char renderer: rasterize bold ASCII at 10x16,
-  // downsample to `scale x 2*scale` device pixels with weighted coverage,
-  // normalize to the brightest glyph, then soften slightly.
-  function glyphAtlas(scale: number, rows: number): Uint8Array[] {
-    const key = `${scale}x${rows}`;
-    const cached = glyphAtlases.get(key);
-    if (cached) return cached;
-    const count = 95;
-    const sampleWidth = 10;
-    const sampleHeight = 16;
-    const canvas = document.createElement('canvas');
-    canvas.width = sampleWidth * count;
-    canvas.height = sampleHeight;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    const empty = new Uint8Array(scale * rows);
-    const fallback = new Array<Uint8Array>(count).fill(empty);
-    if (!context) return fallback;
-    context.font = `bold ${sampleHeight}px ${glyphFont || 'monospace'}`;
-    context.textBaseline = 'middle';
-    context.fillStyle = '#fff';
-    for (let index = 0; index < count; index += 1) {
-      context.fillText(String.fromCharCode(32 + index), index * sampleWidth, sampleHeight / 2);
-    }
-    const data = context.getImageData(0, 0, canvas.width, sampleHeight).data;
-    const masks: Uint8Array[] = [];
-    let brightest = 0;
-    for (let index = 0; index < count; index += 1) {
-      const mask = new Uint8Array(scale * rows);
-      let offset = 0;
-      for (let y = 0; y < rows; y += 1) {
-        const sourceY1 = (y / rows) * sampleHeight;
-        const sourceY2 = ((y + 1) / rows) * sampleHeight;
-        for (let x = 0; x < scale; x += 1) {
-          const sourceX1 = (x / scale) * sampleWidth;
-          const sourceX2 = ((x + 1) / scale) * sampleWidth;
-          let value = 0;
-          let samples = 0;
-          for (let sy = sourceY1; sy < sourceY2; sy += 1) {
-            const rowOffset = index * sampleWidth + Math.floor(sy) * canvas.width;
-            const yBalance = 1 - (sy - Math.floor(sy));
-            for (let sx = sourceX1; sx < sourceX2; sx += 1) {
-              const xBalance = 1 - (sx - Math.floor(sx));
-              const weight = xBalance * yBalance;
-              samples += weight;
-              value += data[(rowOffset + Math.floor(sx)) * 4 + 3] * weight;
-            }
-          }
-          const coverage = samples > 0 ? value / samples : 0;
-          if (coverage > brightest) brightest = coverage;
-          mask[offset++] = coverage;
+  function lineMetrics(line: SourceLine): { indent: number; width: number; color: string } {
+    let column = 0;
+    let indent = 0;
+    let endColumn = 0;
+    let color = '';
+    let seenContent = false;
+    for (const run of line) {
+      for (const char of run.text) {
+        const codePoint = char.codePointAt(0) ?? 0;
+        const width = char === '\t' ? 4 - (column % 4) : (isWide(codePoint) ? 2 : 1);
+        if (!seenContent && (char === ' ' || char === '\t')) {
+          indent += width;
+        } else if (!seenContent) {
+          seenContent = true;
+          color = run.color;
         }
+        column += width;
       }
-      masks.push(mask);
+      if (run.text.trim() !== '') endColumn = column;
     }
-    if (brightest > 0) {
-      const adjust = (255 / brightest) * 0.8;
-      for (const mask of masks) {
-        for (let i = 0; i < mask.length; i += 1) mask[i] = Math.min(255, mask[i] * adjust);
-      }
-    }
-    glyphAtlases.set(key, masks);
-    return masks;
+    if (!seenContent || endColumn <= 0) return { indent: 0, width: 0, color: '' };
+    const fallback = getComputedStyle(document.documentElement)
+      .getPropertyValue('--md-sys-color-outline')
+      .trim() || '#79747e';
+    return {
+      indent,
+      width: Math.max(2, endColumn - indent),
+      color: color || fallback,
+    };
   }
 
   function drawLine(target: CanvasRenderingContext2D, line: SourceLine, y: number): void {
-    const columns = Math.max(1, Math.min(3, Math.round(dpr)));
-    const rows = columns * 2;
-    const atlas = glyphAtlas(columns, rows);
-    const step = 1 / dpr;
-    let column = 0;
-    for (const run of line) {
-      target.fillStyle = run.color;
-      for (const char of run.text) {
-        if (column >= MAX_COLUMNS) return;
-        if (char === '\t') {
-          column += 4 - (column % 4);
-          continue;
-        }
-        if (char === ' ') {
-          column += 1;
-          continue;
-        }
-        const codePoint = char.codePointAt(0) ?? 0;
-        // VS Code renders unknown/code-point glyphs with a deterministic ASCII
-        // stand-in at small scales; full-width characters repeat it twice.
-        const glyph = codePoint >= 32 && codePoint <= 126
-          ? codePoint - 32
-          : (codePoint + 64) % 95;
-        const copies = isWide(codePoint) ? 2 : 1;
-        const mask = atlas[glyph];
-        for (let copy = 0; copy < copies; copy += 1) {
-          const x = column + copy;
-          for (let bit = 0; bit < mask.length; bit += 1) {
-            const coverage = mask[bit];
-            if (!coverage) continue;
-            target.globalAlpha = coverage / 255;
-            target.fillRect(
-              x + (bit % columns) * step,
-              y + Math.floor(bit / columns) * step,
-              step,
-              step,
-            );
-          }
-        }
-        column += copies;
-      }
-    }
+    const metrics = lineMetrics(line);
+    if (!metrics.width) return;
+    const unit = Math.max(0.35, (viewWidth - 16) / MAX_COLUMNS);
+    const startColumn = Math.min(metrics.indent, MAX_COLUMNS - 4);
+    const span = Math.min(metrics.width, MAX_COLUMNS - startColumn);
+    const x = 8 + startColumn * unit;
+    const width = Math.max(4, Math.min(span * unit, viewWidth - 8 - x));
+    target.fillStyle = metrics.color;
+    target.globalAlpha = 0.62;
+    target.fillRect(x, y + 1, width, BAR_HEIGHT);
     target.globalAlpha = 1;
   }
 
@@ -422,12 +354,6 @@ export function mountMinimap(): void {
     const codeElement = document.querySelector<HTMLElement>('.source .code code, .source-chunk .code code');
     const lineHeight = codeElement ? Number.parseFloat(getComputedStyle(codeElement).lineHeight) : 21;
     editorLineHeight = Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : 21;
-    const family = codeElement ? getComputedStyle(codeElement).fontFamily : 'monospace';
-    if (glyphFont && glyphFont !== family) {
-      glyphAtlases.clear();
-      tiles.clear();
-    }
-    glyphFont = family;
     const bodyTop = Math.round(cardTop + card!.clientTop + headHeight);
     const bodyHeight = Math.round(Math.max(0, card!.clientHeight - headHeight - BOTTOM_GAP));
     host.style.width = `${width}px`;

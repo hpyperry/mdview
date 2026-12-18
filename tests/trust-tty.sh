@@ -109,6 +109,11 @@ PIDS+=("$!")
 wait_http "$PORT3" || { bad "非交互启动"; cat "$TMP/third.log"; exit 1; }
 chk "非交互默认 untrusted" "$(cat "$TMP/third.log")" "trust:       untrusted"
 chk "非交互出现拦截面" "$(curl -s "http://127.0.0.1:$PORT3/a.md")" "仍要打开"
+if [ -z "$(find "$HOME2" -name trust.toml -type f 2>/dev/null)" ]; then
+  ok "非交互默认不持久化"
+else
+  bad "非交互默认不持久化"
+fi
 
 echo
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

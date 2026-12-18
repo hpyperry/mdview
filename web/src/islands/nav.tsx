@@ -245,14 +245,14 @@ function NavApp({ panel, toggle, rootName, currentPath, currentIsDir }: NavProps
   const pendingRef = useRef<Map<string, Promise<void>>>(new Map());
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  function applyOpen(next: boolean): void {
+  function applyOpen(next: boolean, restoreFocus = true): void {
     openRef.current = next;
     setOpen(next);
     document.documentElement.dataset.navOpen = next ? '1' : '0';
     toggle.setAttribute('aria-expanded', String(next));
     panel.setAttribute('aria-hidden', String(!next));
     if (next) window.requestAnimationFrame(() => closeRef.current?.focus());
-    else toggle.focus();
+    else if (restoreFocus) toggle.focus();
   }
 
   function applyExpanded(next: Set<string>): void {
@@ -371,7 +371,9 @@ function NavApp({ panel, toggle, rootName, currentPath, currentIsDir }: NavProps
     function onPointer(event: MouseEvent): void {
       const target = event.target as Element | null;
       if (!target) return;
-      if (!target.closest('#nav-panel') && !target.closest('#nav-toggle')) applyOpen(false);
+      if (!target.closest('#nav-panel') && !target.closest('#nav-toggle')) {
+        applyOpen(false, false);
+      }
     }
     const scrim = document.getElementById('nav-scrim');
     scrim?.addEventListener('click', close);

@@ -1,6 +1,6 @@
 # Material 3 视觉系统：GitHub 浅色 + Dracula 深色、单一风格、内嵌字体与全量图标
 
-- Status: accepted（已落地：原型、生产样式/页面/岛屿/导出/图标与字体迁移全部完成，ADR 0039 标为 superseded）
+- Status: accepted（已落地；2026-12-18 起色彩体系与文件图标部分被 [ADR 0045](0045-unified-material-3-language.md) 取代）
 - Date: 2026-12-17
 
 ## 背景

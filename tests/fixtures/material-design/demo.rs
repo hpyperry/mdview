@@ -1,4 +1,4 @@
-// Material 3 源码页夹具
+// Material 3 统一源码页夹具
 pub struct Theme {
     pub name: &'static str,
 }

@@ -346,34 +346,51 @@ function keepExportRule(selectorText: string, filter: CssFilter): boolean {
   });
 }
 
-let exportFontFaces: Promise<string> | null = null;
+const exportFontCache = new Map<string, Promise<string | null>>();
 
-async function embeddedExportFontFaces(): Promise<string> {
-  if (exportFontFaces) return exportFontFaces;
-  exportFontFaces = (async () => {
-    const fontUrl = (name: string): string => `/_assets/${name}?__mdview=asset`;
-    const toData = async (name: string): Promise<string> => {
-      const response = await fetch(fontUrl(name), { credentials: 'same-origin' });
-      if (!response.ok) throw new Error(`font ${name}: ${response.status}`);
-      const blob = new Blob([await response.arrayBuffer()], { type: 'font/woff2' });
-      return blobToDataUrl(blob);
-    };
+function loadExportFontData(name: string): Promise<string | null> {
+  const cached = exportFontCache.get(name);
+  if (cached) return cached;
+  const task = (async () => {
     try {
-      const [normal, italic, mono] = await Promise.all([
-        toData('roboto-latin-wght-normal.woff2'),
-        toData('roboto-latin-wght-italic.woff2'),
-        toData('roboto-mono-latin-wght-normal.woff2'),
-      ]);
-      return [
-        `@font-face { font-family: "Roboto"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("${normal}") format("woff2"); }`,
-        `@font-face { font-family: "Roboto"; font-style: italic; font-weight: 100 900; font-display: swap; src: url("${italic}") format("woff2"); }`,
-        `@font-face { font-family: "Roboto Mono"; font-style: normal; font-weight: 100 700; font-display: swap; src: url("${mono}") format("woff2"); }`,
-      ].join('\n');
+      const response = await fetch(`/_assets/${name}?__mdview=asset`, { credentials: 'same-origin' });
+      if (!response.ok) return null;
+      return await blobToDataUrl(await response.blob());
     } catch {
-      return '';
+      return null;
     }
   })();
-  return exportFontFaces;
+  exportFontCache.set(name, task);
+  return task;
+}
+
+/// 只内嵌导出文档实际会用到的字体：正体总是需要；斜体按 em/i 等元素决定；
+/// Roboto Mono 仅在出现代码块/行内代码等元素时内嵌，减小导出体积。
+async function embeddedExportFontFaces(needItalic: boolean, needMono: boolean): Promise<string> {
+  const [normal, italic, mono] = await Promise.all([
+    loadExportFontData('roboto-latin-wght-normal.woff2'),
+    needItalic ? loadExportFontData('roboto-latin-wght-italic.woff2') : Promise.resolve(null),
+    needMono ? loadExportFontData('roboto-mono-latin-wght-normal.woff2') : Promise.resolve(null),
+  ]);
+  if (!normal) return '';
+  const faces = [
+    `@font-face { font-family: "Roboto"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("${normal}") format("woff2"); }`,
+  ];
+  if (italic) {
+    faces.push(`@font-face { font-family: "Roboto"; font-style: italic; font-weight: 100 900; font-display: swap; src: url("${italic}") format("woff2"); }`);
+  }
+  if (mono) {
+    faces.push(`@font-face { font-family: "Roboto Mono"; font-style: normal; font-weight: 100 700; font-display: swap; src: url("${mono}") format("woff2"); }`);
+  }
+  return faces.join('\n');
+}
+
+function needsItalicFont(root: ParentNode): boolean {
+  return root.querySelector('em, i, cite, var, dfn') !== null;
+}
+
+function needsMonoFont(root: ParentNode): boolean {
+  return root.querySelector('code, pre, kbd, samp') !== null;
 }
 
 /// 导出 HTML 用的样式：跳过 `@media print`，并按导出正文与当前主题裁剪规则。
@@ -737,6 +754,7 @@ interface BuildResult {
 }
 
 type ExportDocKind = 'markdown' | 'html';
+type ExportLinkKind = ExportDocKind | 'directory';
 
 interface ExportDoc {
   id: number;
@@ -749,7 +767,7 @@ interface ExportDoc {
 }
 
 interface ParsedDocLink {
-  kind: 'keep' | 'anchor' | 'doc' | 'url';
+  kind: 'keep' | 'anchor' | 'doc' | 'directory' | 'url';
   url?: string;
   key?: string;
   docKind?: ExportDocKind;
@@ -799,7 +817,22 @@ function parseDocLink(rawHref: string, docBase: string): ParsedDocLink {
   if (url.origin !== window.location.origin) return { kind: 'url', url: url.href };
   if (isInternalDocQuery(url)) return { kind: 'url', url: url.href };
   const docKind = docKindFromPath(url.pathname);
-  if (!docKind) return { kind: 'url', url: url.href };
+  if (!docKind) {
+    const segments = url.pathname.split('/');
+    const last = segments[segments.length - 1] || '';
+    // Same-origin extensionless/relative links can be directories (`sub/` or
+    // rewritten `/sub`). Keep `/` itself out to avoid following whole roots.
+    if (url.pathname !== '/' && (url.pathname.endsWith('/') || !last.includes('.'))) {
+      const keyPath = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`;
+      return {
+        kind: 'directory',
+        url: url.href,
+        key: normalizeDocKey(keyPath),
+        fragment: url.hash ? url.hash.slice(1) : '',
+      };
+    }
+    return { kind: 'url', url: url.href };
+  }
   return {
     kind: 'doc',
     url: url.href,
@@ -820,19 +853,26 @@ function pageHash(pageId: number, fragment = ''): string {
   return `#p${pageId}-${encodeURIComponent(anchor)}`;
 }
 
-function collectDocLinks(root: ParentNode, docBase: string): Array<{ key: string; kind: ExportDocKind; url: string; base: string }> {
-  const found: Array<{ key: string; kind: ExportDocKind; url: string; base: string }> = [];
+function collectDocLinks(root: ParentNode, docBase: string): Array<{ key: string; kind: ExportLinkKind; url: string; base: string }> {
+  const found: Array<{ key: string; kind: ExportLinkKind; url: string; base: string }> = [];
   const seen = new Set<string>();
   for (const anchor of Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href]'))) {
     const raw = anchor.getAttribute('href');
     if (!raw) continue;
     const parsed = parseDocLink(raw, docBase);
-    if (parsed.kind !== 'doc' || !parsed.key || !parsed.docKind || !parsed.url) continue;
+    if (parsed.kind !== 'doc' && parsed.kind !== 'directory') continue;
+    if (!parsed.key || !parsed.url) continue;
+    if (parsed.kind === 'doc' && !parsed.docKind) continue;
     if (seen.has(parsed.key)) continue;
     seen.add(parsed.key);
     const fetchUrl = new URL(parsed.url);
     fetchUrl.hash = '';
-    found.push({ key: parsed.key, kind: parsed.docKind, url: fetchUrl.href, base: fetchUrl.href });
+    found.push({
+      key: parsed.key,
+      kind: parsed.kind === 'directory' ? 'directory' : parsed.docKind!,
+      url: fetchUrl.href,
+      base: fetchUrl.href,
+    });
   }
   return found;
 }
@@ -844,7 +884,7 @@ function rewriteDocLinks(root: ParentNode, docBase: string, currentId: number, p
     const parsed = parseDocLink(raw, docBase);
     if (parsed.kind === 'anchor') {
       anchor.setAttribute('href', pageHash(currentId, parsed.fragment || ''));
-    } else if (parsed.kind === 'doc' && parsed.key) {
+    } else if ((parsed.kind === 'doc' || parsed.kind === 'directory') && parsed.key) {
       const targetId = pageIds.get(parsed.key);
       if (targetId !== undefined) anchor.setAttribute('href', pageHash(targetId, parsed.fragment || ''));
       else if (parsed.url) anchor.setAttribute('href', parsed.url);
@@ -854,14 +894,25 @@ function rewriteDocLinks(root: ParentNode, docBase: string, currentId: number, p
   }
 }
 
-async function fetchWithTimeout(url: string): Promise<Response> {
+async function withExportTimeout<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), EXPORT_FETCH_TIMEOUT_MS);
   try {
-    return await fetch(url, { credentials: 'same-origin', signal: controller.signal });
+    return await run(controller.signal);
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+function reserveCssResult(budget: ExportBudget, before: number, css: string): boolean {
+  const alreadyReserved = Math.max(0, budget.used - before);
+  const total = new TextEncoder().encode(css).length;
+  const extra = Math.max(0, total - alreadyReserved);
+  if (!reserveExportBytes(budget, extra)) {
+    budget.used = before;
+    return false;
+  }
+  return true;
 }
 
 const RESOURCE_EXTENSION_MIME: Record<string, string> = {
@@ -899,9 +950,11 @@ function resourceMimeFromUrl(url: string): string {
 
 async function fetchResourceAsDataUri(url: string, budget: ExportBudget, fallbackMime = ''): Promise<string | null> {
   try {
-    const response = await fetchWithTimeout(url);
-    if (!response.ok) return null;
-    const rawBlob = await response.blob();
+    const rawBlob = await withExportTimeout(async (signal) => {
+      const response = await fetch(url, { credentials: 'same-origin', signal });
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      return await response.blob();
+    });
     const mime = normalizeResourceMime(rawBlob.type) || resourceMimeFromUrl(url) || fallbackMime;
     if (!mime) return null;
     const prefix = `data:${mime};base64,`;
@@ -944,9 +997,11 @@ function resolveHttpUrl(raw: string, base: string): string | null {
 
 async function fetchStylesheetText(url: string): Promise<string | null> {
   try {
-    const response = await fetchWithTimeout(url);
-    if (!response.ok) return null;
-    return await response.text();
+    return await withExportTimeout(async (signal) => {
+      const response = await fetch(url, { credentials: 'same-origin', signal });
+      if (!response.ok) return null;
+      return await response.text();
+    });
   } catch {
     return null;
   }
@@ -984,13 +1039,12 @@ async function rewriteCssText(
         result += `@import url("${absolute}")${item.media ? ` ${item.media}` : ''};`;
       } else {
         stack.add(absolute);
+        const before = budget.used;
         const rewritten = await rewriteCssText(imported, absolute, budget, stack);
         stack.delete(absolute);
-        const before = budget.used;
-        if (reserveExportBytes(budget, new TextEncoder().encode(rewritten).length)) {
+        if (reserveCssResult(budget, before, rewritten)) {
           result += item.media ? `@media ${item.media} {\n${rewritten}\n}` : rewritten;
         } else {
-          budget.used = before;
           result += `@import url("${absolute}")${item.media ? ` ${item.media}` : ''};`;
         }
       }
@@ -1039,8 +1093,7 @@ async function embedStylesheets(doc: Document, base: string, budget: ExportBudge
     }
     const before = budget.used;
     const rewritten = await rewriteCssText(text, absolute, budget, new Set<string>([absolute]));
-    if (!reserveExportBytes(budget, new TextEncoder().encode(rewritten).length)) {
-      budget.used = before;
+    if (!reserveCssResult(budget, before, rewritten)) {
       link.setAttribute('href', absolute);
       continue;
     }
@@ -1067,12 +1120,15 @@ async function embedScripts(doc: Document, base: string, budget: ExportBudget): 
       continue;
     }
     try {
-      const response = await fetchWithTimeout(absolute);
-      if (!response.ok) {
+      const code = await withExportTimeout(async (signal) => {
+        const response = await fetch(absolute, { credentials: 'same-origin', signal });
+        if (!response.ok) throw new Error(`status ${response.status}`);
+        return await response.text();
+      }).catch(() => null);
+      if (code === null) {
         script.setAttribute('src', absolute);
         continue;
       }
-      const code = await response.text();
       const before = budget.used;
       if (!reserveExportBytes(budget, new TextEncoder().encode(code).length)) {
         budget.used = before;
@@ -1106,7 +1162,11 @@ async function rewriteStyleAttributes(root: ParentNode, base: string, budget: Ex
   for (const element of Array.from(root.querySelectorAll<HTMLElement>('[style*="url("]'))) {
     const style = element.getAttribute('style');
     if (!style) continue;
-    element.setAttribute('style', await rewriteCssText(style, base, budget, new Set()));
+    const before = budget.used;
+    const rewritten = await rewriteCssText(style, base, budget, new Set());
+    if (reserveCssResult(budget, before, rewritten)) {
+      element.setAttribute('style', rewritten);
+    }
   }
 }
 
@@ -1143,8 +1203,52 @@ function serializeHtmlDocument(doc: Document): string {
   return `${doctype}${doc.documentElement.outerHTML}`;
 }
 
+function buildDirectoryArticle(source: Document, targetUrl: string): HTMLElement | null {
+  const rows = Array.from(source.querySelectorAll<HTMLElement>('.dir-row'));
+  const article = document.createElement('article');
+  article.className = 'markdown-body';
+  const url = new URL(targetUrl);
+  const rawSegment = url.pathname.replace(/\/+$/, '').split('/').pop() || '目录';
+  let dirName = rawSegment;
+  try {
+    dirName = decodeURIComponent(rawSegment);
+  } catch {
+    // keep raw when percent-encoding is malformed
+  }
+  const heading = document.createElement('h1');
+  heading.textContent = url.pathname.endsWith('/') ? `${dirName}/` : dirName;
+  article.appendChild(heading);
+  if (rows.length === 0) {
+    const empty = document.createElement('p');
+    empty.textContent = '这个目录是空的。';
+    article.appendChild(empty);
+    return article;
+  }
+  const list = document.createElement('ul');
+  for (const row of rows) {
+    const nameLink = row.querySelector<HTMLAnchorElement>('a.nm');
+    if (!nameLink) continue;
+    const li = document.createElement('li');
+    const link = document.createElement('a');
+    link.setAttribute('href', nameLink.getAttribute('href') || '');
+    link.textContent = nameLink.textContent || '';
+    li.appendChild(link);
+    const size = row.querySelector('.meta-size')?.textContent?.trim() || '';
+    const time = row.querySelector('.meta-time')?.textContent?.trim() || '';
+    const meta = [size, time].filter(Boolean).join(' · ');
+    if (meta) {
+      const span = document.createElement('span');
+      span.textContent = ` — ${meta}`;
+      li.appendChild(span);
+    }
+    list.appendChild(li);
+  }
+  article.appendChild(list);
+  return article;
+}
+
 async function fetchLinkedDoc(
-  link: { key: string; kind: ExportDocKind; url: string; base: string },
+  link: { key: string; kind: ExportLinkKind; url: string; base: string },
   budget: ExportBudget,
 ): Promise<{ markdown?: HTMLElement; htmlDoc?: Document; base: string } | null> {
   try {
@@ -1152,10 +1256,13 @@ async function fetchLinkedDoc(
     if (link.kind === 'markdown' && !requestUrl.searchParams.has('__mdview')) {
       requestUrl.searchParams.set('__mdview', 'export');
     }
-    const response = await fetchWithTimeout(requestUrl.href);
-    if (!response.ok) return null;
-    const text = await response.text();
-    const parsed = new DOMParser().parseFromString(text, 'text/html');
+    const fetched = await withExportTimeout(async (signal) => {
+      const response = await fetch(requestUrl.href, { credentials: 'same-origin', signal });
+      if (!response.ok) return null;
+      return { text: await response.text(), url: response.url || requestUrl.href };
+    });
+    if (!fetched) return null;
+    const parsed = new DOMParser().parseFromString(fetched.text, 'text/html');
     if (link.kind === 'markdown') {
       const article = parsed.querySelector('.markdown-body');
       if (!article) return null;
@@ -1164,7 +1271,18 @@ async function fetchLinkedDoc(
       if (!reserveExportBytes(budget, new TextEncoder().encode(clone.outerHTML).length)) return null;
       return { markdown: clone, base: link.base };
     }
-    if (!reserveExportBytes(budget, new TextEncoder().encode(text).length)) return null;
+    if (link.kind === 'directory') {
+      if (parsed.body?.dataset.page !== 'dir') return null;
+      const finalUrl = new URL(fetched.url);
+      if (!finalUrl.pathname.endsWith('/')) finalUrl.pathname += '/';
+      finalUrl.search = '';
+      finalUrl.hash = '';
+      const article = buildDirectoryArticle(parsed, finalUrl.href);
+      if (!article) return null;
+      if (!reserveExportBytes(budget, new TextEncoder().encode(article.outerHTML).length)) return null;
+      return { markdown: article, base: finalUrl.href };
+    }
+    if (!reserveExportBytes(budget, new TextEncoder().encode(fetched.text).length)) return null;
     return { htmlDoc: parsed, base: link.base };
   } catch {
     return null;
@@ -1226,7 +1344,7 @@ async function buildStandaloneHtml(
       const entry: ExportDoc = {
         id: nextId,
         key: link.key,
-        kind: link.kind,
+        kind: link.kind === 'html' ? 'html' : 'markdown',
         base: fetched.base,
         depth: nextDepth,
         markdown: fetched.markdown,
@@ -1288,7 +1406,7 @@ async function buildStandaloneHtml(
     if (page.kind === 'markdown') cssScope.appendChild(page.markdown!.cloneNode(true));
   }
   const css = collectExportCss({ root: cssScope, theme });
-  const fontFaces = await embeddedExportFontFaces();
+  const fontFaces = await embeddedExportFontFaces(needsItalicFont(cssScope), needsMonoFont(cssScope));
 
   const extra = `
 ${fontFaces}
@@ -1300,6 +1418,8 @@ body > .doc-prose { padding: 0 16px 48px; }
 html.no-export-js .copy-btn { display: none; }
 @media print {
   @page { margin: 16mm 14mm; }
+  html { color-scheme: light; }
+  html, body { background: #ffffff !important; color: var(--fg) !important; }
   .code-bar, .copy-btn { display: none; }
   body > .doc-prose { padding: 0; }
   .doc-prose .markdown-body { max-width: none; padding: 0; }
@@ -1482,7 +1602,7 @@ async function renderCanvas(
   }
 
   progress(0.16, '收集样式');
-  const fontFaces = await embeddedExportFontFaces();
+  const fontFaces = await embeddedExportFontFaces(needsItalicFont(article), needsMonoFont(article));
   const style = document.createElement('style');
   style.textContent = `${fontFaces}\n${collectCss()}`;
 
