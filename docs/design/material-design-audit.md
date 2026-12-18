@@ -3,6 +3,7 @@
 关联设计原型：[`docs/prototypes/material/`](../prototypes/material/README.md) ·
 ADR：[0042](../architecture/adr/0042-material-design-system.md) ·
 后续阶段测试报告见 [`docs/testing/reports/browser-report-2026-12-17-material-prototype.md`](../testing/reports/browser-report-2026-12-17-material-prototype.md)。
+2026-12-18 起色彩与文件图标改以 [ADR 0045](../architecture/adr/0045-unified-material-3-language.md) 为准（低饱和雾蓝灰单一种子色 + MDI 单色文件图标与统一中性底块），本文历史分析保留。
 
 ## 技术栈事实
 

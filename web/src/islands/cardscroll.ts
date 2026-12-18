@@ -143,11 +143,33 @@ export function mountCardScrollbar(): void {
     { passive: true },
   );
   window.addEventListener('resize', scheduleLayout);
-  if (typeof ResizeObserver === 'function') {
-    const observer = new ResizeObserver(scheduleLayout);
-    observer.observe(card);
-    const head = card.querySelector<HTMLElement>('.island-head');
-    if (head) observer.observe(head);
+  document.addEventListener('load', scheduleLayout, true);
+  const resizeObserver = typeof ResizeObserver === 'function'
+    ? new ResizeObserver(scheduleLayout)
+    : null;
+  const observed = new Set<Element>();
+  function observeContents(): void {
+    if (!resizeObserver) return;
+    for (const element of Array.from(observed)) {
+      if (!card!.contains(element)) {
+        resizeObserver.unobserve(element);
+        observed.delete(element);
+      }
+    }
+    const targets = [card!, ...Array.from(card!.children)];
+    for (const element of targets) {
+      if (observed.has(element)) continue;
+      observed.add(element);
+      resizeObserver.observe(element);
+    }
+  }
+  observeContents();
+  if (typeof MutationObserver === 'function') {
+    const mutationObserver = new MutationObserver(() => {
+      observeContents();
+      scheduleLayout();
+    });
+    mutationObserver.observe(card, { childList: true, subtree: true });
   }
 
   layout();

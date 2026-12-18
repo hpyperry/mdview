@@ -74,10 +74,10 @@ pub fn has_utf16_bom(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF])
 }
 
-/// UTF-32 is out of preview scope. BOM is authoritative; the NUL pattern guard
-/// catches BOM-less UTF-32 of mostly-ASCII text without guessing a decoder.
+/// UTF-32 is out of preview scope. Per ADR 0019 only an explicit UTF-32 BOM
+/// is recognized; BOM-less UTF-32 is not guessed.
 pub fn is_unsupported_utf32(bytes: &[u8]) -> bool {
-    is_utf32_bom(bytes) || looks_like_utf32(bytes)
+    is_utf32_bom(bytes)
 }
 
 /// Detect an encoding, or `None` for unsupported UTF-32 input.
@@ -129,9 +129,23 @@ pub fn decode(bytes: &[u8], allow_utf16_heuristic: bool) -> Option<Decoded> {
 }
 
 /// Decode a prefix for streaming `Content-Type` charset selection. The bytes
-/// themselves are not rewritten.
-pub fn detect_prefix(bytes: &[u8], allow_utf16_heuristic: bool) -> Option<Detected> {
-    detect(bytes, allow_utf16_heuristic)
+/// themselves are not rewritten. When `truncated` is true the final byte slice
+/// may cut a UTF-8 character in half; trim that incomplete tail before testing
+/// UTF-8 validity so a multibyte character straddling the read window is not
+/// misdetected as a legacy encoding.
+pub fn detect_prefix(
+    bytes: &[u8],
+    allow_utf16_heuristic: bool,
+    truncated: bool,
+) -> Option<Detected> {
+    let mut candidate = bytes;
+    if truncated
+        && let Err(error) = std::str::from_utf8(bytes)
+        && error.error_len().is_none()
+    {
+        candidate = &bytes[..error.valid_up_to()];
+    }
+    detect(candidate, allow_utf16_heuristic)
 }
 
 fn detection_sample(bytes: &[u8]) -> &[u8] {
@@ -175,30 +189,6 @@ fn utf16_without_bom(bytes: &[u8]) -> Option<&'static Encoding> {
     } else {
         None
     }
-}
-
-/// UTF-32LE/BE without a BOM: most 4-byte groups have their high two bytes as
-/// NUL and form a valid Unicode scalar. Require a strong ratio so UTF-16
-/// (two-byte code units) does not match.
-fn looks_like_utf32(bytes: &[u8]) -> bool {
-    let len = bytes.len().min(512);
-    let groups = len / 4;
-    if groups < 2 {
-        return false;
-    }
-    let mut le = 0usize;
-    let mut be = 0usize;
-    for chunk in bytes[..groups * 4].chunks(4) {
-        let le_cp = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
-        if chunk[2] == 0 && chunk[3] == 0 && le_cp <= 0x10FFFF {
-            le += 1;
-        }
-        let be_cp = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
-        if chunk[0] == 0 && chunk[1] == 0 && be_cp <= 0x10FFFF {
-            be += 1;
-        }
-    }
-    le * 5 >= groups * 4 || be * 5 >= groups * 4
 }
 
 #[cfg(test)]
@@ -273,15 +263,24 @@ mod tests {
         assert!(is_utf32_bom(b"\xFF\xFE\x00\x00"));
         assert!(is_unsupported_utf32(b"\xFF\xFE\x00\x00A\x00\x00\x00"));
         assert!(detect(b"\xFF\xFE\x00\x00A\x00\x00\x00", true).is_none());
-        assert!(detect_prefix(b"\xFF\xFE\x00\x00A\x00\x00\x00", true).is_none());
+        assert!(detect_prefix(b"\xFF\xFE\x00\x00A\x00\x00\x00", true, false).is_none());
         assert!(!has_utf16_bom(b"\xFF\xFE\x00\x00A\x00\x00\x00"));
 
         let mut utf32 = Vec::new();
         for ch in "中文".chars() {
             utf32.extend_from_slice(&(ch as u32).to_le_bytes());
         }
-        assert!(is_unsupported_utf32(&utf32));
-        assert!(detect(&utf32, true).is_none());
+        // ADR 0019: BOM-less UTF-32 is not guessed as unsupported.
+        assert!(!is_unsupported_utf32(&utf32));
+    }
+
+    #[test]
+    fn prefix_cut_inside_utf8_char_stays_utf8() {
+        let mut bytes = vec![b'a'; DETECT_WINDOW - 1];
+        bytes.extend_from_slice("中".as_bytes());
+        let prefix = &bytes[..DETECT_WINDOW];
+        let detected = detect_prefix(prefix, true, true).unwrap();
+        assert_eq!(detected.encoding, UTF_8);
     }
 
     #[test]

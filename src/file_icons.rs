@@ -1,8 +1,9 @@
 //! File-type icons for directory listings.
 //!
-//! The colored SVGs are a small subset of PKief/vscode-material-icon-theme
-//! (MIT); see `THIRD-PARTY-NOTICES.md`. Unknown extensions fall back to the
-//! generic inline line icon in the server template.
+//! The 40 monochrome SVGs are selected Material Design Icons (Pictogrammers,
+//! Apache-2.0) rendered with `currentColor`; see `THIRD-PARTY-NOTICES.md`.
+//! Unknown extensions fall back to the generic Material Symbols line icon in
+//! the server template.
 
 const ICONS: &[(&str, &str)] = &[
     (
@@ -259,6 +260,15 @@ mod tests {
                 svg.contains(&format!("file-type-icon-{expected}")),
                 "{file}"
             );
+        }
+    }
+
+    #[test]
+    fn all_icons_inherit_current_color() {
+        for (name, svg) in ICONS {
+            assert!(svg.contains("fill=\"currentColor\""), "{name}");
+            assert!(!svg.contains("fill=\"#"), "{name}");
+            assert!(!svg.contains("stroke=\"#"), "{name}");
         }
     }
 }

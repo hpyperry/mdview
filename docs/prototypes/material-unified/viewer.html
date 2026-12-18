@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>390px 预览 · mdview Material 3 统一原型</title>
+  <link rel="icon" href="data:,">
+  <script>(function(){try{var d=document.documentElement;var p=new URLSearchParams(location.search).get('theme');var k='mdview-unified-theme';if(p==='light'||p==='dark'||p==='system'){if(p==='system')localStorage.removeItem(k);else localStorage.setItem(k,p);}var t=(p==='light'||p==='dark'||p==='system')?p:localStorage.getItem(k);if(t==='light'||t==='dark')d.setAttribute('data-theme',t);else d.removeAttribute('data-theme');}catch(e){}})();</script>
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/material.css">
+  <link rel="stylesheet" href="styles/prototype.css">
+  
+  <script src="assets/prototype.js" defer></script>
+</head>
+<body class="viewer-body">
+  <header class="viewer-bar">
+    <a class="icon-btn" href="index.html" aria-label="返回画廊" data-tip="返回画廊"><span class="icon icon-24" data-icon="arrow_back" aria-hidden="true"></span></a>
+    <span class="viewer-title" id="viewer-title">390px 预览</span>
+    <a class="btn btn-text btn-sm" id="viewer-desktop" href="#">桌面</a>
+    <a class="btn btn-text btn-sm" id="viewer-mobile" href="#">390px</a>
+    <a class="btn btn-tonal btn-sm" id="viewer-open" href="#" target="_blank" rel="noopener"><span class="icon icon-18" data-icon="open_in_new" aria-hidden="true"></span>打开原页</a>
+    <button class="icon-btn" type="button" data-viewer-theme aria-label="切换浅色/深色" data-tip="切换明暗"><span class="icon icon-24" data-icon="dark_mode" aria-hidden="true"></span></button>
+  </header>
+  <div class="viewer-stage">
+    <iframe id="viewer-frame" class="viewer-frame-mobile" title="页面原型预览" allow="clipboard-write"></iframe>
+  </div>
+</body>
+</html>

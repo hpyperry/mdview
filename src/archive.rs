@@ -26,6 +26,7 @@ const STALE_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 /// a tiny archive cannot reserve gigabytes before the extracted-size budget is
 /// applied; 128 MiB still allows the common `xz -9` preset.
 const XZ_MEM_LIMIT_KB: u32 = 128 * 1024;
+const SEVEN_Z_MEM_LIMIT_KB: usize = 128 * 1024;
 
 /// ZIP-based containers exposed as virtual archives. They keep their own
 /// extension as the page label; extraction is always the ZIP path.
@@ -477,6 +478,32 @@ pub fn safe_entry_path(name: &str) -> Result<PathBuf, ArchiveError> {
     Ok(path)
 }
 
+/// Resolve an archive entry name for extraction. A root directory entry such
+/// as `./` (emitted by `tar -czf dot.tgz .`) normalizes to an empty path; it is
+/// skipped when it is a directory instead of failing the whole archive.
+fn entry_relative_path(name: &str, is_dir: bool) -> Result<Option<PathBuf>, ArchiveError> {
+    if name.is_empty() || name.contains('\0') || name.starts_with('/') || name.starts_with('\\') {
+        return Err(ArchiveError::new("压缩包包含非法路径"));
+    }
+    let mut path = PathBuf::new();
+    for part in name.split('/') {
+        if part.is_empty() || part == "." {
+            continue;
+        }
+        if part == ".." || part.contains('\\') || part.contains(':') {
+            return Err(ArchiveError::new("压缩包包含越界路径"));
+        }
+        path.push(part);
+    }
+    if path.as_os_str().is_empty() {
+        if is_dir && name.split('/').all(|part| part.is_empty() || part == ".") {
+            return Ok(None);
+        }
+        return Err(ArchiveError::new("压缩包包含空路径"));
+    }
+    Ok(Some(path))
+}
+
 fn write_file(
     root: &Path,
     rel: &Path,
@@ -509,7 +536,7 @@ fn write_file(
         return Err(ArchiveError::too_large("压缩包解压后超过 1 GB 上限"));
     }
     if let Some(mtime) = mtime {
-        let _ = filetime::set_file_mtime(&target, filetime::FileTime::from_system_time(mtime));
+        let _ = file.set_times(fs::FileTimes::new().set_modified(mtime));
     }
     Ok(())
 }
@@ -579,9 +606,12 @@ fn extract_zip(path: &Path, dest: &Path, budget: &mut Budget) -> Result<(), Arch
         }
         let utf8_flag = file.flags().as_u16() & 0x0800 != 0;
         let name = zip_name(&file, utf8_flag)?;
-        let rel = safe_entry_path(&name)?;
+        let is_dir = file.is_dir();
+        let Some(rel) = entry_relative_path(&name, is_dir)? else {
+            continue;
+        };
         budget.add_entry(&rel)?;
-        if file.is_dir() {
+        if is_dir {
             create_dir_entry(dest, &rel)?;
             continue;
         }
@@ -649,9 +679,12 @@ fn extract_tar_reader<R: Read>(
             continue;
         }
         let name = decode_text(&entry.path_bytes());
-        let rel = safe_entry_path(&name)?;
+        let is_dir = kind.is_dir();
+        let Some(rel) = entry_relative_path(&name, is_dir)? else {
+            continue;
+        };
         budget.add_entry(&rel)?;
-        if kind.is_dir() {
+        if is_dir {
             create_dir_entry(dest, &rel)?;
             continue;
         }
@@ -671,31 +704,46 @@ fn extract_tar_reader<R: Read>(
 
 fn extract_7z(path: &Path, dest: &Path, budget: &mut Budget) -> Result<(), ArchiveError> {
     let root = dest.to_path_buf();
-    let result = sevenz_rust2::decompress_file_with_extract_fn(path, dest, |entry, reader, _| {
-        if entry.is_anti_item || entry.name.is_empty() {
-            return Ok(true);
-        }
-        let rel = safe_entry_path(&entry.name)
-            .map_err(|error| sevenz_rust2::Error::Other(error.message.into()))?;
-        budget
-            .add_entry(&rel)
-            .map_err(|error| sevenz_rust2::Error::Other(error.message.into()))?;
-        if entry.is_directory {
-            create_dir_entry(&root, &rel)
+    let file =
+        fs::File::open(path).map_err(|error| ArchiveError::new(format!("无法打开 7z: {error}")))?;
+    let limits = sevenz_rust2::ExtractLimits::new()
+        .max_total_size(MAX_EXTRACTED_BYTES)
+        .max_entries(MAX_ENTRIES)
+        .max_memory_kb(SEVEN_Z_MEM_LIMIT_KB);
+    let result = sevenz_rust2::decompress_with_extract_fn_and_limits(
+        file,
+        dest,
+        limits,
+        |entry, reader, _| {
+            if entry.is_anti_item || entry.name.is_empty() {
+                return Ok(true);
+            }
+            let Some(rel) = entry_relative_path(&entry.name, entry.is_directory)
+                .map_err(|error| sevenz_rust2::Error::Other(error.message.into()))?
+            else {
+                return Ok(true);
+            };
+            budget
+                .add_entry(&rel)
                 .map_err(|error| sevenz_rust2::Error::Other(error.message.into()))?;
-            return Ok(true);
-        }
-        let mtime = entry
-            .has_last_modified_date
-            .then(|| SystemTime::from(entry.last_modified_date));
-        write_file(&root, &rel, reader, entry.size, mtime, budget)
-            .map_err(|error| sevenz_rust2::Error::Other(error.message.into()))?;
-        Ok(true)
-    });
+            if entry.is_directory {
+                create_dir_entry(&root, &rel)
+                    .map_err(|error| sevenz_rust2::Error::Other(error.message.into()))?;
+                return Ok(true);
+            }
+            let mtime = entry
+                .has_last_modified_date
+                .then(|| SystemTime::from(entry.last_modified_date));
+            write_file(&root, &rel, reader, entry.size, mtime, budget)
+                .map_err(|error| sevenz_rust2::Error::Other(error.message.into()))?;
+            Ok(true)
+        },
+    );
     result.map_err(|error| match error {
         sevenz_rust2::Error::PasswordRequired | sevenz_rust2::Error::MaybeBadPassword(_) => {
             ArchiveError::new("加密压缩包不支持预览")
         }
+        sevenz_rust2::Error::MaxMemLimited { .. } => ArchiveError::new("7z 解压内存超过上限"),
         other => ArchiveError::new(format!("7z 解压失败: {other}")),
     })
 }
@@ -983,5 +1031,137 @@ mod tests {
         assert_eq!(ArchiveKind::Zip.label_for(Path::new("a.jar")), "JAR");
         assert_eq!(ArchiveKind::Zip.label_for(Path::new("a.epub")), "EPUB");
         assert_eq!(ArchiveKind::Zip.label_for(Path::new("a.cbz")), "CBZ");
+    }
+
+    #[test]
+    fn root_directory_entries_are_skipped_but_root_files_rejected() {
+        assert_eq!(entry_relative_path("./", true).unwrap(), None);
+        assert_eq!(entry_relative_path(".", true).unwrap(), None);
+        assert_eq!(
+            entry_relative_path("./a.md", false).unwrap(),
+            Some(PathBuf::from("a.md"))
+        );
+        assert!(entry_relative_path("./", false).is_err());
+        assert!(entry_relative_path("", true).is_err());
+    }
+
+    #[test]
+    fn tar_archive_with_dot_root_entry_extracts() {
+        let dir = tempfile::tempdir().unwrap();
+        let tar_path = dir.path().join("dot.tar.gz");
+        {
+            let file = fs::File::create(&tar_path).unwrap();
+            let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
+            let mut builder = tar::Builder::new(encoder);
+            let mut dir_header = tar::Header::new_gnu();
+            dir_header.set_entry_type(tar::EntryType::Directory);
+            dir_header.set_size(0);
+            dir_header.set_mode(0o755);
+            dir_header.set_cksum();
+            builder
+                .append_data(&mut dir_header, "./", io::empty())
+                .unwrap();
+            let data = b"# dot\n";
+            let mut header = tar::Header::new_gnu();
+            header.set_size(data.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder
+                .append_data(&mut header, "./a.md", &data[..])
+                .unwrap();
+            builder.finish().unwrap();
+            let encoder = builder.into_inner().unwrap();
+            encoder.finish().unwrap();
+        }
+        let metadata = fs::metadata(&tar_path).unwrap();
+        let request = ArchiveRequest {
+            path: tar_path,
+            archive_rel: "dot.tar.gz".to_string(),
+            entry_rel: String::new(),
+            kind: ArchiveKind::TarGz,
+            size: metadata.len(),
+            mtime: metadata.modified().unwrap(),
+        };
+        let store = ArchiveStore::new();
+        let extracted = store.get(&request).unwrap();
+        assert_eq!(extracted.entries, 1);
+        assert!(extracted.root.join("a.md").is_file());
+    }
+
+    #[test]
+    fn sevenz_high_dictionary_is_rejected_before_decode() {
+        fn crc32(data: &[u8]) -> u32 {
+            let mut crc = 0xFFFF_FFFFu32;
+            for &byte in data {
+                crc ^= u32::from(byte);
+                for _ in 0..8 {
+                    crc = if crc & 1 != 0 {
+                        (crc >> 1) ^ 0xEDB8_8320
+                    } else {
+                        crc >> 1
+                    };
+                }
+            }
+            !crc
+        }
+        fn write_num(out: &mut Vec<u8>, value: u64) {
+            let mut first = 0u8;
+            let mut mask = 0x80u8;
+            let mut low = Vec::new();
+            for i in 0..8u32 {
+                if value < (1u64 << (7 * (i + 1))) {
+                    first |= (value >> (8 * i)) as u8;
+                    break;
+                }
+                first |= mask;
+                mask >>= 1;
+                low.push((value >> (8 * i)) as u8);
+            }
+            out.push(first);
+            out.extend_from_slice(&low);
+        }
+        let mut nh = vec![
+            0x01, // header
+            0x04, // main streams info
+            0x06, 0x00, 0x01, 0x09, 0x01, 0x00, // pack info: 1 byte pack stream
+            0x07, // unpack info
+            0x0B, 0x01, 0x00, // folder: 1 block, external=0
+            0x01, 0x21, 0x21, 0x01, 0x28, // 1 coder, flags, LZMA2 id, 1 prop, 4GiB dict
+            0x0C, // coder unpack size
+        ];
+        write_num(&mut nh, 256 * 1024 * 1024);
+        nh.extend_from_slice(&[
+            0x00, // end unpack info
+            0x08, 0x00, // sub streams info (default 1 stream)
+            0x00, // end streams info
+            0x05, // files info
+            0x01, // one file
+            0x11, 0x05, 0x00, 0x61, 0x00, 0x00, 0x00, // K_NAME: "a"
+            0x00, // end files info properties
+            0x00, // end header
+        ]);
+        let mut start = [0u8; 20];
+        start[0..8].copy_from_slice(&1u64.to_le_bytes());
+        start[8..16].copy_from_slice(&(nh.len() as u64).to_le_bytes());
+        start[16..20].copy_from_slice(&crc32(&nh).to_le_bytes());
+        let start_crc = crc32(&start);
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C, 0x00, 0x04]);
+        bytes.extend_from_slice(&start_crc.to_le_bytes());
+        bytes.extend_from_slice(&start);
+        bytes.push(0);
+        bytes.extend_from_slice(&nh);
+        let path = tempfile::tempdir().unwrap();
+        let archive_path = path.path().join("high.7z");
+        fs::write(&archive_path, &bytes).unwrap();
+        let dest = path.path().join("out");
+        fs::create_dir_all(&dest).unwrap();
+        let error = extract_7z(&archive_path, &dest, &mut Budget::default()).unwrap_err();
+        assert!(
+            error.message.contains("memory")
+                || error.message.contains("内存")
+                || error.message.contains("Mem"),
+            "{error}"
+        );
     }
 }

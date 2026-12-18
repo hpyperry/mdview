@@ -49,6 +49,7 @@
 | [0039](0039-appearance-presets.md) | 外观预设：风格与明暗分离 | superseded by [0042](0042-material-design-system.md) | 2026-12-07 |
 | [0040](0040-comrak-as-baseline.md) | Markdown 基准：以 comrak 为准 | accepted | 2026-12-07 |
 | [0041](0041-media-preview-island.md) | 媒体预览岛：弹层查看器，原字节不变 | accepted | 2026-12-07 |
-| [0042](0042-material-design-system.md) | Material 3 视觉系统：GitHub 浅色 + Dracula 深色、单一风格、内嵌字体与全量图标 | accepted（已落地） | 2026-12-17 |
+| [0042](0042-material-design-system.md) | Material 3 视觉系统：GitHub 浅色 + Dracula 深色、单一风格、内嵌字体与全量图标 | accepted（色彩/文件图标部分被 0045 取代） | 2026-12-17 |
 | [0043](0043-home-icon-no-brand-mark.md) | 顶栏首页入口改用 home 图标，移除品牌标与 favicon | accepted | 2026-12-17 |
 | [0044](0044-oversized-preview-lite-source.md) | 超大文件取消自动下载，源码切换轻量模式 | accepted | 2026-12-17 |
+| [0045](0045-unified-material-3-language.md) | 统一 Material 3 设计语言：低饱和雾蓝灰单一种子色与统一文件图标 | accepted | 2026-12-18 |

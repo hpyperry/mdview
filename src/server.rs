@@ -20,7 +20,7 @@ use axum::serve::Listener;
 use percent_encoding::{
     AsciiSet, CONTROLS, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode,
 };
-use rand::RngCore;
+use rand::Rng;
 use rustls::pki_types::pem::PemObject;
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -208,9 +208,14 @@ struct ZipToken {
     name: String,
     path: tempfile::TempPath,
     expires: Instant,
+    created: Instant,
+    size: u64,
 }
 
 const ZIP_TOKEN_TTL: Duration = Duration::from_secs(600);
+const MAX_ZIP_TOKENS: usize = 8;
+const MAX_ZIP_TEMP_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_OPEN_TOKENS: usize = 1024;
 
 #[derive(Debug, Clone)]
 struct TokenEntry {
@@ -224,6 +229,7 @@ struct CacheEntry {
     size: u64,
     rel: String,
     encoding: String,
+    charset: String,
     lines: usize,
     html: String,
 }
@@ -282,6 +288,16 @@ impl AppState {
         let now = Instant::now();
         let mut tokens = self.tokens.lock().unwrap();
         tokens.retain(|_, entry| entry.expires > now);
+        while tokens.len() >= MAX_OPEN_TOKENS {
+            let Some(oldest) = tokens
+                .iter()
+                .min_by_key(|(_, entry)| entry.expires)
+                .map(|(key, _)| key.clone())
+            else {
+                break;
+            };
+            tokens.remove(&oldest);
+        }
         tokens.insert(
             token.clone(),
             TokenEntry {
@@ -290,6 +306,46 @@ impl AppState {
             },
         );
         token
+    }
+
+    fn store_zip_token(
+        &self,
+        rel: &str,
+        name: String,
+        path: tempfile::TempPath,
+        size: u64,
+    ) -> Option<String> {
+        if size > MAX_ZIP_TEMP_BYTES {
+            return None;
+        }
+        let token = random_nonce();
+        let now = Instant::now();
+        let mut tokens = self.zip_tokens.lock().unwrap();
+        tokens.retain(|_, entry| entry.expires > now);
+        while tokens.len() >= MAX_ZIP_TOKENS
+            || tokens.values().map(|entry| entry.size).sum::<u64>() + size > MAX_ZIP_TEMP_BYTES
+        {
+            let Some(oldest) = tokens
+                .iter()
+                .min_by_key(|(_, entry)| entry.created)
+                .map(|(key, _)| key.clone())
+            else {
+                break;
+            };
+            tokens.remove(&oldest);
+        }
+        tokens.insert(
+            token.clone(),
+            ZipToken {
+                rel: rel.to_string(),
+                name,
+                path,
+                expires: now + ZIP_TOKEN_TTL,
+                created: now,
+                size,
+            },
+        );
+        Some(token)
     }
 
     fn consume_token(&self, token: &str, rel: &str) -> bool {
@@ -402,17 +458,27 @@ fn loggable_uri(uri: &Uri) -> String {
     let Some(query) = uri.query() else {
         return uri.path().to_string();
     };
-    let parts: Vec<&str> = query
-        .split('&')
-        .map(|part| {
-            if part.starts_with("open=") {
-                "open=***"
-            } else {
-                part
-            }
-        })
-        .collect();
-    format!("{}?{}", uri.path(), parts.join("&"))
+    let mut redacted = String::new();
+    for (index, part) in query.split('&').enumerate() {
+        if index > 0 {
+            redacted.push('&');
+        }
+        let (name, value) = match part.split_once('=') {
+            Some((name, value)) => (name, Some(value)),
+            None => (part, None),
+        };
+        if name.eq_ignore_ascii_case("open") || name.eq_ignore_ascii_case("token") {
+            redacted.push_str(name);
+            redacted.push_str("=***");
+        } else if let Some(value) = value {
+            redacted.push_str(name);
+            redacted.push('=');
+            redacted.push_str(value);
+        } else {
+            redacted.push_str(name);
+        }
+    }
+    format!("{}?{}", uri.path(), redacted)
 }
 
 const INTERNAL_QUERY_KEY: &str = "__mdview";
@@ -771,9 +837,69 @@ async fn handle_plain_http(mut stream: tokio::net::TcpStream) {
     }
 }
 
+const TLS_PEEK_TIMEOUT: Duration = Duration::from_secs(5);
+const TLS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+const TLS_MAX_HANDSHAKES: usize = 128;
+
 struct TlsListener {
-    tcp: tokio::net::TcpListener,
-    acceptor: tokio_rustls::TlsAcceptor,
+    accepted: tokio::sync::mpsc::UnboundedReceiver<(
+        tokio_rustls::server::TlsStream<tokio::net::TcpStream>,
+        std::net::SocketAddr,
+    )>,
+    local_addr: Result<std::net::SocketAddr, String>,
+    accept_task: tokio::task::JoinHandle<()>,
+}
+
+impl TlsListener {
+    fn new(tcp: tokio::net::TcpListener, acceptor: tokio_rustls::TlsAcceptor) -> Self {
+        let local_addr = tcp.local_addr().map_err(|error| error.to_string());
+        let (tx, accepted) = tokio::sync::mpsc::unbounded_channel();
+        let semaphore = Arc::new(tokio::sync::Semaphore::new(TLS_MAX_HANDSHAKES));
+        let accept_task = tokio::spawn(async move {
+            loop {
+                let (stream, addr) = match tcp.accept().await {
+                    Ok(ok) => ok,
+                    Err(_) => continue,
+                };
+                let acceptor = acceptor.clone();
+                let tx = tx.clone();
+                let semaphore = semaphore.clone();
+                tokio::spawn(async move {
+                    let Ok(_permit) = semaphore.acquire_owned().await else {
+                        return;
+                    };
+                    let mut first = [0u8; 1];
+                    let peek =
+                        tokio::time::timeout(TLS_PEEK_TIMEOUT, stream.peek(&mut first)).await;
+                    match peek {
+                        Ok(Ok(1)) if first[0] == 0x16 => {
+                            if let Ok(Ok(tls)) =
+                                tokio::time::timeout(TLS_HANDSHAKE_TIMEOUT, acceptor.accept(stream))
+                                    .await
+                            {
+                                let _ = tx.send((tls, addr));
+                            }
+                        }
+                        Ok(Ok(0)) | Ok(Err(_)) | Err(_) => {}
+                        Ok(Ok(_)) => {
+                            tokio::spawn(handle_plain_http(stream));
+                        }
+                    }
+                });
+            }
+        });
+        Self {
+            accepted,
+            local_addr,
+            accept_task,
+        }
+    }
+}
+
+impl Drop for TlsListener {
+    fn drop(&mut self) {
+        self.accept_task.abort();
+    }
 }
 
 impl Listener for TlsListener {
@@ -781,28 +907,17 @@ impl Listener for TlsListener {
     type Addr = std::net::SocketAddr;
 
     async fn accept(&mut self) -> (Self::Io, Self::Addr) {
-        loop {
-            let (stream, addr) = match self.tcp.accept().await {
-                Ok(accepted) => accepted,
-                Err(_) => continue,
-            };
-            let mut first = [0u8; 1];
-            match stream.peek(&mut first).await {
-                Ok(1) if first[0] == 0x16 => {
-                    if let Ok(tls) = self.acceptor.accept(stream).await {
-                        return (tls, addr);
-                    }
-                }
-                Ok(0) | Err(_) => {}
-                _ => {
-                    tokio::spawn(handle_plain_http(stream));
-                }
-            }
+        if let Some(accepted) = self.accepted.recv().await {
+            return accepted;
         }
+        std::future::pending().await
     }
 
     fn local_addr(&self) -> std::io::Result<Self::Addr> {
-        self.tcp.local_addr()
+        match &self.local_addr {
+            Ok(addr) => Ok(*addr),
+            Err(message) => Err(std::io::Error::other(message.clone())),
+        }
     }
 }
 
@@ -873,17 +988,11 @@ pub async fn run(
         let acceptor = tls.clone();
         tasks.spawn(async move {
             if let Some(acceptor) = acceptor {
-                axum::serve(
-                    TlsListener {
-                        tcp: listener,
-                        acceptor,
-                    },
-                    app,
-                )
-                .with_graceful_shutdown(async move {
-                    let _ = rx.recv().await;
-                })
-                .await
+                axum::serve(TlsListener::new(listener, acceptor), app)
+                    .with_graceful_shutdown(async move {
+                        let _ = rx.recv().await;
+                    })
+                    .await
             } else {
                 axum::serve(listener, app)
                     .with_graceful_shutdown(async move {
@@ -898,17 +1007,11 @@ pub async fn run(
         let acceptor = tls.clone();
         tasks.spawn(async move {
             if let Some(acceptor) = acceptor {
-                axum::serve(
-                    TlsListener {
-                        tcp: html_listener,
-                        acceptor,
-                    },
-                    html_app,
-                )
-                .with_graceful_shutdown(async move {
-                    let _ = rx.recv().await;
-                })
-                .await
+                axum::serve(TlsListener::new(html_listener, acceptor), html_app)
+                    .with_graceful_shutdown(async move {
+                        let _ = rx.recv().await;
+                    })
+                    .await
             } else {
                 axum::serve(html_listener, html_app)
                     .with_graceful_shutdown(async move {
@@ -1183,10 +1286,7 @@ async fn handle_inner(
             return plain_error(StatusCode::NOT_FOUND, "Not Found", is_head);
         }
         if !raw_path.ends_with('/') {
-            let location = match uri.query() {
-                Some(q) => format!("{raw_path}/?{q}"),
-                None => format!("{raw_path}/"),
-            };
+            let location = directory_redirect_location(rel, uri.query());
             return redirect(&location);
         }
         if query.get("download").is_some_and(|value| value == "zip") {
@@ -1303,7 +1403,7 @@ async fn handle_file(
     // `--max-preview` limits documents, not the CSS/JS/images those documents
     // load. A 30 MB image inside a preview must still render, and a relative
     // stylesheet must arrive as CSS even if it is large.
-    if !explicit_download && fetch == FetchKind::Subresource {
+    if !explicit_download && fetch == FetchKind::Subresource && info.kind != Kind::Html {
         return match info.kind {
             Kind::Binary => serve_file(state, path, &info, size, false, is_head).await,
             _ => serve_raw(state, path, &info, size, is_head).await,
@@ -1543,7 +1643,6 @@ async fn offline_package(
             );
         }
     };
-    let token = random_nonce();
     let stem = rel
         .rsplit('/')
         .next()
@@ -1551,26 +1650,32 @@ async fn offline_package(
         .trim_end_matches(".markdown")
         .trim_end_matches(".md");
     let name = format!("{stem}.zip");
-    let now = Instant::now();
     let size = built.size;
     let files = built.files;
-    {
-        let mut tokens = state.zip_tokens.lock().unwrap();
-        tokens.retain(|_, entry| entry.expires > now);
-        tokens.insert(
-            token.clone(),
-            ZipToken {
-                rel: rel.to_string(),
-                name: name.clone(),
-                path: built.temp,
-                expires: now + ZIP_TOKEN_TTL,
-            },
+    let Some(token) = state.store_zip_token(rel, name.clone(), built.temp, size) else {
+        return json_response(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            serde_json::json!({ "error": "离线包过大，无法导出" }),
         );
-    }
+    };
     json_response(
         StatusCode::OK,
         serde_json::json!({ "token": token, "name": name, "size": size, "files": files }),
     )
+}
+
+fn normalize_dir_rel(rel: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in rel.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            other => parts.push(other),
+        }
+    }
+    parts.join("/")
 }
 
 async fn directory_zip(
@@ -1589,13 +1694,13 @@ async fn directory_zip(
         )
         .await;
     }
-    let rel = rel.trim_end_matches('/');
-    let folder = folder_zip_name(state, rel);
+    let zip_rel = normalize_dir_rel(rel.trim_end_matches('/'));
+    let folder = folder_zip_name(state, &zip_rel);
     if query.contains_key("prepare") {
-        return prepare_dir_zip(state, path, rel, &folder, is_head).await;
+        return prepare_dir_zip(state, path, &zip_rel, &folder, is_head).await;
     }
     if let Some(token) = query.get("token") {
-        return serve_dir_zip_token(state, rel, token, is_head).await;
+        return serve_dir_zip_token(state, &zip_rel, token, is_head).await;
     }
     let root = path.to_path_buf();
     let prefix = folder.clone();
@@ -1627,7 +1732,12 @@ fn folder_zip_name(state: &AppState, rel: &str) -> String {
     if rel.is_empty() {
         return root_name(state);
     }
-    rel.rsplit('/').next().unwrap_or("folder").to_string()
+    let name = rel.rsplit('/').next().unwrap_or("");
+    if name.is_empty() || name == "." || name == ".." {
+        root_name(state)
+    } else {
+        name.to_string()
+    }
 }
 
 async fn prepare_dir_zip(
@@ -1658,22 +1768,17 @@ async fn prepare_dir_zip(
             );
         }
     };
-    let token = random_nonce();
     let name = format!("{folder}.zip");
-    let now = Instant::now();
-    {
-        let mut tokens = state.zip_tokens.lock().unwrap();
-        tokens.retain(|_, entry| entry.expires > now);
-        tokens.insert(
-            token.clone(),
-            ZipToken {
-                rel: rel.to_string(),
-                name: name.clone(),
-                path: temp,
-                expires: now + ZIP_TOKEN_TTL,
-            },
+    let temp_path: &Path = temp.as_ref();
+    let size = std::fs::metadata(temp_path)
+        .map(|meta| meta.len())
+        .unwrap_or(0);
+    let Some(token) = state.store_zip_token(rel, name.clone(), temp, size) else {
+        return json_response(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            serde_json::json!({ "error": "文件夹过大，无法打包下载" }),
         );
-    }
+    };
     json_response(
         StatusCode::OK,
         serde_json::json!({ "token": token, "name": name }),
@@ -1899,10 +2004,7 @@ async fn handle_archive(
             return serve_file(state, &request.path, &info, request.size, true, is_head).await;
         }
         if !raw_path.ends_with('/') {
-            let location = match uri.query() {
-                Some(q) => format!("{raw_path}/?{q}"),
-                None => format!("{raw_path}/"),
-            };
+            let location = directory_redirect_location(&request.archive_rel, uri.query());
             return redirect(&location);
         }
         let extracted = match load_archive(state, request, is_head, mode).await {
@@ -1986,13 +2088,13 @@ async fn handle_archive(
             return plain_error(StatusCode::NOT_FOUND, "Not Found", is_head);
         }
         if !raw_path.ends_with('/') {
-            let location = match uri.query() {
-                Some(q) => format!("{raw_path}/?{q}"),
-                None => format!("{raw_path}/"),
-            };
+            let location = directory_redirect_location(&virtual_rel, uri.query());
             return redirect(&location);
         }
-        return list_dir_with(state, &canonical, &virtual_rel, is_head, None).await;
+        let view = ArchiveView {
+            download_href: format!("/{}?download=1", encode_path(&request.archive_rel)),
+        };
+        return list_dir_with(state, &canonical, &virtual_rel, is_head, Some(&view)).await;
     }
     if !metadata.is_file() || decoded_path_ends_with_slash(raw_path) {
         return mode_error(
@@ -2168,6 +2270,18 @@ async fn resolve_path(root: &Path, rel: &str) -> Result<PathBuf, StatusCode> {
     Ok(canonical)
 }
 
+fn directory_redirect_location(rel: &str, query: Option<&str>) -> String {
+    let path = if rel.is_empty() {
+        "/".to_string()
+    } else {
+        format!("/{}/", encode_path(rel))
+    };
+    match query {
+        Some(query) => format!("{path}?{query}"),
+        None => path,
+    }
+}
+
 fn redirect(location: &str) -> Response {
     Response::builder()
         .status(StatusCode::MOVED_PERMANENTLY)
@@ -2250,7 +2364,8 @@ async fn list_dir_with(
     let mut dir_rows = String::new();
     let mut file_rows = String::new();
     for (is_dir, name, metadata) in &entries {
-        let href = join_href(rel, name, *is_dir);
+        let href_raw = join_href(rel, name, *is_dir);
+        let href = escape_html(&href_raw);
         let mtime = metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH);
         let mtime_secs = mtime
             .duration_since(SystemTime::UNIX_EPOCH)
@@ -2301,13 +2416,13 @@ async fn list_dir_with(
                     format!(
                         " data-media=\"{kind}\" data-media-src=\"{src}\" data-media-name=\"{label}\"",
                         kind = kind,
-                        src = escape_html(&href),
+                        src = escape_html(&href_raw),
                         label = escape_html(name),
                     )
                 })
                 .unwrap_or_default();
             let file_icon = match file_icons::file_icon_for(name) {
-                Some((_icon_name, svg)) => format!("<span class=\"file-icon\">{svg}</span>"),
+                Some((_, svg)) => format!("<span class=\"file-icon\">{svg}</span>"),
                 None => format!("<span class=\"file-icon\">{}</span>", icon("file")),
             };
             file_rows.push_str(&format!(
@@ -2924,8 +3039,14 @@ fn render_search(q: &str, results: &SearchResults, crumbs: &str) -> String {
         );
     }
     let head = PageHead::new("search-head", crumbs, format!("搜索 “{q}”"))
-        .meta(PageMeta::text(format!("{} 个文件", results.files)))
-        .meta(PageMeta::text(format!("{} 条结果", results.hits)))
+        .meta(PageMeta::with_icon(
+            "folder",
+            format!("{} 个文件", results.files),
+        ))
+        .meta(PageMeta::with_icon(
+            "format_list_bulleted",
+            format!("{} 条结果", results.hits),
+        ))
         .aside(form);
     let mut body = format!(
         "<div class=\"content-card\">{}<div class=\"page-body\">",
@@ -2952,7 +3073,7 @@ fn render_search(q: &str, results: &SearchResults, crumbs: &str) -> String {
                  <span class=\"path\">{}<span>{}</span></span>\
                  <span class=\"badge badge-{}\">{}</span>\
                  <span class=\"badge\">{} 条结果</span></a>",
-                encode_path(&group.path),
+                escape_html(&encode_path(&group.path)),
                 escape_html(&group.path),
                 group.kind.icon(),
                 escape_html(&group.path),
@@ -2977,6 +3098,7 @@ fn render_search(q: &str, results: &SearchResults, crumbs: &str) -> String {
                     }
                     SearchKind::File => format!("/{}", encode_path(&group.path)),
                 };
+                let href = escape_html(&href);
                 body.push_str(&format!(
                     "<a class=\"hit\" href=\"{href}\" aria-label=\"打开 {} 第 {} 行\">\
                      <div class=\"hit-top\"><span>第 {} 行</span></div>\
@@ -3270,6 +3392,7 @@ async fn source_page(
         return serve_file(state, path, &binary, size as u64, true, is_head).await;
     };
     let encoding_label = decoded.label();
+    let charset = decoded.detected.charset().to_string();
     let text = decoded.text;
     let source_lite = state.max_preview > 0 && size as u64 > state.max_preview;
     // Chunking exists for very long files; a large file with only a handful of
@@ -3373,7 +3496,7 @@ async fn source_page(
         .meta(
             PageMeta::with_icon(
                 if info.kind == Kind::Markdown {
-                    "book"
+                    "description"
                 } else {
                     "code"
                 },
@@ -3381,28 +3504,36 @@ async fn source_page(
             )
             .class("source-kind"),
         )
-        .meta(PageMeta::text(format_size(size as u64)))
+        .meta(PageMeta::with_icon("database", format_size(size as u64)))
         .meta(
-            PageMeta::text(encoding_label.clone())
+            PageMeta::with_icon("translate", encoding_label.clone())
                 .class("source-encoding")
                 .title(format!("检测编码：{encoding_label}")),
         )
-        .meta(PageMeta::text(format!("{line_count} 行")))
-        .meta(PageMeta::text(mtime_label.clone()));
-    // Order: search, copy, download, then the remaining actions.
-    // 轻量源码模式关闭页内搜索，也保留完整源码的复制与下载入口。
+        .meta(PageMeta::with_icon(
+            "format_list_numbered",
+            format!("{line_count} 行"),
+        ))
+        .meta(PageMeta::with_icon("schedule", mtime_label.clone()));
+    // Order: search, copy, then the remaining actions. Source pages keep the
+    // ?download=1 route but do not render a download action (F-29).
     head = if source_lite {
         head
     } else {
         head.action(PageAction::button("find-open", "搜索", "search").aria("在文件中搜索"))
     };
-    head = head
-        .action(PageAction::button("copy-file", "复制", "copy").aria("复制全文"))
-        .action(PageAction::link(
+    head = head.action(
+        PageAction::button("copy-file", "复制", "copy")
+            .aria("复制全文")
+            .data("charset", charset.clone()),
+    );
+    if source_lite {
+        head = head.action(PageAction::link(
             format!("/{}?download=1", encode_path(rel)),
-            "下载文件",
+            "下载",
             "download",
         ));
+    }
     if info.kind == Kind::Markdown {
         if !source_lite {
             head = head.action(PageAction::link(
@@ -3465,9 +3596,16 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
         cache
             .get(path)
             .filter(|entry| entry.mtime == mtime && entry.size == size && entry.rel == rel)
-            .map(|entry| (entry.html.clone(), entry.encoding.clone(), entry.lines))
+            .map(|entry| {
+                (
+                    entry.html.clone(),
+                    entry.encoding.clone(),
+                    entry.charset.clone(),
+                    entry.lines,
+                )
+            })
     };
-    let (rendered, encoding_label, line_count) = if let Some(cached) = cached {
+    let (rendered, encoding_label, charset, line_count) = if let Some(cached) = cached {
         cached
     } else {
         let bytes = match tokio::fs::read(path).await {
@@ -3490,6 +3628,7 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
             return serve_file(state, path, &info, size, true, is_head).await;
         };
         let encoding_label = decoded.label();
+        let charset = decoded.detected.charset().to_string();
         // Same counting rule as the source page so both views agree.
         let line_count = decoded.text.split('\n').count();
         let html = render_markdown_with_sourcepos(&decoded.text, rel);
@@ -3504,11 +3643,12 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
                 size,
                 rel: rel.to_string(),
                 encoding: encoding_label.clone(),
+                charset: charset.clone(),
                 lines: line_count,
                 html: html.clone(),
             },
         );
-        (html, encoding_label, line_count)
+        (html, encoding_label, charset, line_count)
     };
 
     let name = path
@@ -3552,17 +3692,24 @@ async fn render_page(state: &AppState, path: &Path, rel: &str, is_head: bool) ->
         html_action = html_action.data("export-offline-disabled", "1");
     }
     let head = PageHead::new("doc-head", &crumbs, name)
-        .meta(PageMeta::with_icon("book", "Markdown").class("doc-kind"))
-        .meta(PageMeta::text(format_size(size)))
+        .meta(PageMeta::with_icon("description", "Markdown").class("doc-kind"))
+        .meta(PageMeta::with_icon("database", format_size(size)))
         .meta(
-            PageMeta::text(encoding_label.clone())
+            PageMeta::with_icon("translate", encoding_label.clone())
                 .class("doc-encoding")
                 .title(format!("检测编码：{encoding_label}")),
         )
-        .meta(PageMeta::text(format!("{line_count} 行")))
-        .meta(PageMeta::text(format_mtime(mtime)))
+        .meta(PageMeta::with_icon(
+            "format_list_numbered",
+            format!("{line_count} 行"),
+        ))
+        .meta(PageMeta::with_icon("schedule", format_mtime(mtime)))
         .action(PageAction::button("find-open", "搜索", "search").aria("在文件中搜索"))
-        .action(PageAction::button("copy-file", "复制", "copy").aria("复制全文"))
+        .action(
+            PageAction::button("copy-file", "复制", "copy")
+                .aria("复制全文")
+                .data("charset", charset.clone()),
+        )
         .action(PageAction::link(
             format!("/{encoded}?download=1"),
             "下载",
@@ -3769,7 +3916,7 @@ async fn serve_file(
     } else {
         &[]
     };
-    let charset = streaming_charset(path, info).await;
+    let charset = streaming_charset(path, info, size).await;
     let content_type = content_type_with_charset(info, charset);
     stream_file(state, path, &content_type, size, attachment, extra, is_head).await
 }
@@ -3782,17 +3929,18 @@ async fn serve_raw(
     is_head: bool,
 ) -> Response {
     let mime = raw_mime(path, info);
-    let charset = streaming_charset(path, info).await;
+    let charset = streaming_charset(path, info, size).await;
     let content_type = apply_charset(&mime, charset);
     stream_file(state, path, &content_type, size, false, &[], is_head).await
 }
 
-async fn streaming_charset(path: &Path, info: &FileInfo) -> Option<&'static str> {
+async fn streaming_charset(path: &Path, info: &FileInfo, size: u64) -> Option<&'static str> {
     if !matches!(info.kind, Kind::Text | Kind::Markdown) {
         return None;
     }
     let prefix = read_prefix(path, encoding::DETECT_WINDOW).await?;
-    encoding::detect_prefix(&prefix, true).map(|detected| detected.charset())
+    let truncated = (prefix.len() as u64) < size;
+    encoding::detect_prefix(&prefix, true, truncated).map(|detected| detected.charset())
 }
 
 async fn html_trusted_document(
@@ -3946,6 +4094,78 @@ fn icon(name: &str) -> &'static str {
         "file-code" => {
             "<span class=\"icon material-symbols-rounded\" data-icon=\"code_blocks\" aria-hidden=\"true\"></span>"
         }
+        "description" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"description\" aria-hidden=\"true\"></span>"
+        }
+        "database" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"database\" aria-hidden=\"true\"></span>"
+        }
+        "translate" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"translate\" aria-hidden=\"true\"></span>"
+        }
+        "format_list_numbered" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"format_list_numbered\" aria-hidden=\"true\"></span>"
+        }
+        "format_list_bulleted" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"format_list_bulleted\" aria-hidden=\"true\"></span>"
+        }
+        "schedule" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"schedule\" aria-hidden=\"true\"></span>"
+        }
+        "folder_zip" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"folder_zip\" aria-hidden=\"true\"></span>"
+        }
+        "settings" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"settings\" aria-hidden=\"true\"></span>"
+        }
+        "html" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"html\" aria-hidden=\"true\"></span>"
+        }
+        "css" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"css\" aria-hidden=\"true\"></span>"
+        }
+        "table_chart" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"table_chart\" aria-hidden=\"true\"></span>"
+        }
+        "picture_as_pdf" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"picture_as_pdf\" aria-hidden=\"true\"></span>"
+        }
+        "slideshow" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"slideshow\" aria-hidden=\"true\"></span>"
+        }
+        "data_object" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"data_object\" aria-hidden=\"true\"></span>"
+        }
+        "music_note" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"music_note\" aria-hidden=\"true\"></span>"
+        }
+        "movie" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"movie\" aria-hidden=\"true\"></span>"
+        }
+        "text_fields" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"text_fields\" aria-hidden=\"true\"></span>"
+        }
+        "markdown" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"markdown\" aria-hidden=\"true\"></span>"
+        }
+        "article" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"article\" aria-hidden=\"true\"></span>"
+        }
+        "file_json" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"file_json\" aria-hidden=\"true\"></span>"
+        }
+        "javascript" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"javascript\" aria-hidden=\"true\"></span>"
+        }
+        "terminal" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"terminal\" aria-hidden=\"true\"></span>"
+        }
+        "photo" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"photo\" aria-hidden=\"true\"></span>"
+        }
+        "error" => {
+            "<span class=\"icon material-symbols-rounded\" data-icon=\"error\" aria-hidden=\"true\"></span>"
+        }
         _ => "",
     }
 }
@@ -3985,7 +4205,7 @@ fn crumbs_html(rel: &str, kind: PageKind) -> String {
             html.push_str("</span>");
         } else {
             html.push_str("<a href=\"");
-            html.push_str(&encode_path(&accumulated));
+            html.push_str(&escape_html(&encode_path(&accumulated)));
             html.push_str("/\">");
             html.push_str(&escape_html(part));
             html.push_str("</a>");
@@ -4004,6 +4224,21 @@ fn page_crumbs(state: &AppState, rel: &str, kind: PageKind) -> String {
     }
 }
 
+/// Material Symbols ligature name for a page-meta icon key.
+fn meta_symbol(name: &str) -> &'static str {
+    match name {
+        "description" | "book" => "description",
+        "database" => "database",
+        "translate" => "translate",
+        "format_list_numbered" => "format_list_numbered",
+        "format_list_bulleted" => "format_list_bulleted",
+        "schedule" => "schedule",
+        "folder" => "folder",
+        "code" => "code",
+        _ => "description",
+    }
+}
+
 /// A single badge in a page header, e.g. `Markdown`, `3.1 KB`, `UTF-8`.
 struct PageMeta {
     icon: Option<&'static str>,
@@ -4013,15 +4248,6 @@ struct PageMeta {
 }
 
 impl PageMeta {
-    fn text(label: impl Into<String>) -> Self {
-        Self {
-            icon: None,
-            label: label.into(),
-            class: None,
-            title: None,
-        }
-    }
-
     fn with_icon(icon: &'static str, label: impl Into<String>) -> Self {
         Self {
             icon: Some(icon),
@@ -4041,12 +4267,25 @@ impl PageMeta {
         self
     }
 
-    /// Plain-text variant used by the gap strip: no border, no padding, just
-    /// the label with an optional highlight class.
+    /// Island-head meta chip. The icon is rendered through CSS `attr(data-icon)`
+    /// so `textContent` stays clean for copy/search probes.
     fn render_text(&self) -> String {
         let class = self
             .class
             .map(|class| format!(" {class}"))
+            .unwrap_or_default();
+        let primary = self
+            .class
+            .map(|class| class.contains("doc-kind") || class.contains("source-kind"))
+            .unwrap_or(false);
+        let chip = if primary {
+            " meta-chip meta-chip--primary"
+        } else {
+            " meta-chip"
+        };
+        let icon_attr = self
+            .icon
+            .map(|icon| format!(" data-icon=\"{}\"", meta_symbol(icon)))
             .unwrap_or_default();
         let title = self
             .title
@@ -4054,7 +4293,7 @@ impl PageMeta {
             .map(|title| format!(" title=\"{}\"", escape_html(title)))
             .unwrap_or_default();
         format!(
-            "<span class=\"island-meta-item{class}\"{title}>{label}</span>",
+            "<span class=\"island-meta-item{class}{chip}\"{icon_attr}{title}>{label}</span>",
             label = escape_html(&self.label)
         )
     }
@@ -4214,7 +4453,7 @@ fn island_head_html(
         .iter()
         .map(PageMeta::render_text)
         .collect::<Vec<_>>()
-        .join("<span class=\"island-meta-sep\">·</span>");
+        .join("");
     let find_panel = if file_tools && find_panel_enabled {
         format!(
             "<div class=\"find-panel\" id=\"find-panel\" role=\"search\" aria-label=\"在文件中查找\" hidden>\
@@ -4611,8 +4850,9 @@ async fn error_page(
         _ => "请求无法处理",
     };
     let body = format!(
-        "<div class=\"content-card\"><div class=\"empty-state\"><h1>{title}</h1>\
+        "<div class=\"content-card\"><div class=\"empty-state\"><div class=\"trust-icon\">{error_icon}</div><h1>{title}</h1>\
          <p>{message}</p><a class=\"action primary\" href=\"/\">返回首页</a></div></div>",
+        error_icon = icon("error"),
         title = escape_html(title),
         message = escape_html(message)
     );
@@ -5076,9 +5316,11 @@ mod tests {
         assert!(file_row.contains("data-size=\""), "{file_row}");
         assert!(file_row.contains("data-mtime=\""), "{file_row}");
         assert!(
-            file_row.contains("file-type-icon file-type-icon-markdown"),
+            file_row.contains("class=\"file-icon\"><svg")
+                && file_row.contains("file-type-icon file-type-icon-markdown"),
             "{file_row}"
         );
+        assert!(!file_row.contains("file-icon--"), "{file_row}");
         assert!(folder_row.contains("file-icon folder"), "{folder_row}");
         assert!(!folder_row.contains("file-type-icon"), "{folder_row}");
         for (file, icon_name) in [
@@ -5389,7 +5631,7 @@ mod tests {
         assert!(html.contains("id=\"L1\""));
         assert!(html.contains("hello"));
         assert!(html.contains("class=\"more-panel\""), "{html}");
-        assert!(html.contains("b.txt?download=1"), "{html}");
+        assert!(!html.contains("b.txt?download=1"), "{html}");
 
         let (status, _, body) = call(app.clone(), Method::GET, "/a.md?raw=1").await;
         assert_eq!(status, StatusCode::OK);
@@ -5540,7 +5782,7 @@ mod tests {
         assert!(html.contains("id=\"copy-file\""), "{html}");
         assert!(html.contains("id=\"find-panel\""), "{html}");
         assert!(
-            html.contains("class=\"island-meta-item doc-kind\""),
+            html.contains("class=\"island-meta-item doc-kind meta-chip"),
             "{html}"
         );
         assert!(html.contains("class=\"page-actions\""), "{html}");
@@ -5747,7 +5989,8 @@ mod tests {
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("中文标题"), "{html}");
         assert!(
-            html.contains("class=\"island-meta-item doc-kind\"") && html.contains("Markdown"),
+            html.contains("class=\"island-meta-item doc-kind meta-chip")
+                && html.contains("Markdown"),
             "{html}"
         );
         assert!(html.contains("GBK"), "{html}");
@@ -7886,5 +8129,228 @@ mod tests {
         let html = String::from_utf8(body).unwrap();
         assert!(html.contains("/_assets/highlight.js?__mdview=asset"));
         assert!(html.contains("class=\"language-rust\""));
+    }
+
+    #[tokio::test]
+    async fn directory_zip_normalizes_traversal_prefix() {
+        let dir = fixture();
+        let app = app(state(dir.path(), false, 0, 0));
+        let (status, _, body) = call(app.clone(), Method::GET, "/sub/../?download=zip").await;
+        assert_eq!(status, StatusCode::OK);
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(body)).unwrap();
+        let names = (0..archive.len())
+            .map(|index| archive.by_index(index).unwrap().name().unwrap().to_string())
+            .collect::<Vec<_>>();
+        assert!(
+            names
+                .iter()
+                .all(|name| !name.contains("..") && !name.starts_with('/')),
+            "{names:?}"
+        );
+        assert!(
+            names.iter().any(|name| name.ends_with("/a.md")),
+            "{names:?}"
+        );
+
+        let (status, _, body) =
+            call(app.clone(), Method::GET, "/sub/../?download=zip&prepare=1").await;
+        assert_eq!(status, StatusCode::OK);
+        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let token = json["token"].as_str().unwrap();
+        let (status, _, body) = call(
+            app,
+            Method::GET,
+            &format!("/sub/../?download=zip&token={token}"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(body.starts_with(b"PK"));
+    }
+
+    #[tokio::test]
+    async fn html_subresource_keeps_origin_handoff_and_safe_source() {
+        let dir = fixture();
+        let untrusted = app(state_untrusted(dir.path(), false, 0, 0).with_html_port(Some(8001)));
+        for dest in ["empty", "script"] {
+            let (status, headers, _) = call_with_headers(
+                untrusted.clone(),
+                Method::GET,
+                "/page.html",
+                &[("Host", "localhost:8000"), ("Sec-Fetch-Dest", dest)],
+            )
+            .await;
+            assert_eq!(status, StatusCode::FOUND, "{dest}");
+            assert_eq!(
+                headers.get(header::LOCATION).unwrap().to_str().unwrap(),
+                "http://localhost:8001/page.html"
+            );
+        }
+        let safe = app(state(dir.path(), true, 0, 0));
+        let (status, _, body) = call_with_headers(
+            safe,
+            Method::GET,
+            "/page.html",
+            &[("Sec-Fetch-Dest", "script")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("data-page=\"source\""), "{html}");
+        assert!(!html.contains("<h1>Page</h1>"), "{html}");
+    }
+
+    #[tokio::test]
+    async fn directory_redirect_never_emits_protocol_relative_location() {
+        assert_eq!(directory_redirect_location("sub", None), "/sub/");
+        assert_eq!(directory_redirect_location("", None), "/");
+        assert_eq!(directory_redirect_location("sub", Some("a=1")), "/sub/?a=1");
+        let dir = fixture();
+        let app = app(state(dir.path(), false, 0, 0));
+        let (status, headers, _) = call(app, Method::GET, "//sub").await;
+        if status == StatusCode::MOVED_PERMANENTLY {
+            assert_eq!(headers.get(header::LOCATION).unwrap(), "/sub/");
+        }
+    }
+
+    #[test]
+    fn loggable_uri_redacts_open_and_token() {
+        let uri: Uri = "/x?open=abc&token=def&q=1".parse().unwrap();
+        let logged = loggable_uri(&uri);
+        assert_eq!(logged, "/x?open=***&token=***&q=1");
+        let uri: Uri = "/x?TOKEN=secret&open=x".parse().unwrap();
+        let logged = loggable_uri(&uri);
+        assert!(!logged.contains("secret"));
+        assert!(!logged.contains("open=x"));
+    }
+
+    #[test]
+    fn open_and_zip_token_quotas_are_bounded() {
+        let state = state(Path::new(env!("CARGO_MANIFEST_DIR")), false, 0, 0);
+        for index in 0..(MAX_OPEN_TOKENS + 40) {
+            let _ = state.store_token(&format!("doc-{index}.md"));
+        }
+        assert!(state.tokens.lock().unwrap().len() <= MAX_OPEN_TOKENS);
+
+        let temp = tempfile::NamedTempFile::new().unwrap();
+        let path: &Path = temp.path();
+        let mut old_paths = Vec::new();
+        for index in 0..(MAX_ZIP_TOKENS + 2) {
+            let file = tempfile::NamedTempFile::new().unwrap();
+            let temp_path = file.into_temp_path();
+            old_paths.push(temp_path.to_path_buf());
+            assert!(
+                state
+                    .store_zip_token("doc.md", format!("{index}.zip"), temp_path, 16)
+                    .is_some()
+            );
+        }
+        assert!(state.zip_tokens.lock().unwrap().len() <= MAX_ZIP_TOKENS);
+        assert!(!old_paths[0].exists());
+        let _ = path;
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let temp_path = file.into_temp_path();
+        assert!(
+            state
+                .store_zip_token(
+                    "doc.md",
+                    "big.zip".to_string(),
+                    temp_path,
+                    MAX_ZIP_TEMP_BYTES + 1
+                )
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn archive_nested_directories_have_no_folder_zip() {
+        let dir = archive_fixture();
+        let app = app(state(dir.path(), false, 0, 0));
+        for uri in ["/sample.zip/", "/sample.zip/docs/"] {
+            let (status, _, body) = call(app.clone(), Method::GET, uri).await;
+            assert_eq!(status, StatusCode::OK);
+            let html = String::from_utf8(body).unwrap();
+            assert!(!html.contains("data-zip"), "{uri}: {html}");
+            assert!(!html.contains("download=zip"), "{uri}: {html}");
+        }
+    }
+
+    #[test]
+    fn tls_listener_idle_connection_does_not_block_plain_redirect() {
+        #[derive(Debug)]
+        struct NoCert;
+        impl rustls::server::ResolvesServerCert for NoCert {
+            fn resolve(
+                &self,
+                _hello: rustls::server::ClientHello<'_>,
+            ) -> Option<Arc<rustls::sign::CertifiedKey>> {
+                None
+            }
+        }
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        runtime.block_on(async {
+            #[allow(deprecated)]
+            let provider = Arc::new(rustls::crypto::ring::default_provider());
+            let config = rustls::ServerConfig::builder_with_provider(provider)
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_no_client_auth()
+                .with_cert_resolver(Arc::new(NoCert));
+            let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(config));
+            let tcp = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = tcp.local_addr().unwrap();
+            let mut listener = TlsListener::new(tcp, acceptor);
+            let accept_task = tokio::spawn(async move {
+                let _ = listener.accept().await;
+            });
+            let idle = tokio::net::TcpStream::connect(addr).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            let mut plain = tokio::net::TcpStream::connect(addr).await.unwrap();
+            plain
+                .write_all(b"GET /x HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+                .await
+                .unwrap();
+            let mut response = Vec::new();
+            tokio::time::timeout(Duration::from_secs(2), plain.read_to_end(&mut response))
+                .await
+                .expect("plain HTTP connection must not be blocked by an idle peer")
+                .unwrap();
+            let text = String::from_utf8_lossy(&response);
+            assert!(text.contains("308 Permanent Redirect"), "{text}");
+            drop(idle);
+            accept_task.abort();
+        });
+    }
+
+    #[tokio::test]
+    async fn source_page_copy_charset_and_lite_download_policy() {
+        let dir = fixture();
+        let gbk = encoding_rs::GBK.encode("中文\n").0.into_owned();
+        std::fs::write(dir.path().join("gbk-copy.txt"), &gbk).unwrap();
+        let trusted = app(state(dir.path(), false, 0, 0));
+        let (_, _, body) = call(trusted, Method::GET, "/gbk-copy.txt").await;
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("data-charset=\"GBK\""), "{html}");
+        assert!(!html.contains("?download=1"), "{html}");
+
+        let lite = app(state(dir.path(), false, 1, 0));
+        let (_, _, body) = call(lite, Method::GET, "/b.txt").await;
+        let html = String::from_utf8(body).unwrap();
+        if html.contains("data-source-lite=\"1\"") {
+            assert!(html.contains("b.txt?download=1"), "{html}");
+        }
+    }
+
+    #[tokio::test]
+    async fn directory_href_escapes_ampersand_filenames() {
+        let dir = fixture();
+        std::fs::write(dir.path().join("a&amp;b.txt"), "amp\n").unwrap();
+        let app = app(state(dir.path(), false, 0, 0));
+        let (status, _, body) = call(app.clone(), Method::GET, "/").await;
+        assert_eq!(status, StatusCode::OK);
+        let html = String::from_utf8(body).unwrap();
+        assert!(html.contains("href=\"/a&amp;amp;b.txt\""), "{html}");
+        let (status, _, body) = call(app, Method::GET, "/a&amp;b.txt").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(String::from_utf8(body).unwrap().contains("amp"));
     }
 }

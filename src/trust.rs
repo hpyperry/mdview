@@ -86,20 +86,20 @@ fn save_config(config: &TrustConfig) -> Result<()> {
     }
 }
 
-fn read_prompt_answer() -> bool {
+fn read_prompt_answer() -> Option<bool> {
     if !std::io::stdin().is_terminal() {
-        return false;
+        return None;
     }
     print!("是否信任该目录？[y/N] ");
     let _ = std::io::stdout().flush();
     let mut line = String::new();
     if std::io::stdin().read_line(&mut line).is_err() {
-        return false;
+        return Some(false);
     }
-    matches!(
+    Some(matches!(
         line.trim().to_ascii_lowercase().as_str(),
         "y" | "yes" | "是" | "信任"
-    )
+    ))
 }
 
 /// Trust precedence: explicit flags, then the stored answer, then the
@@ -108,7 +108,7 @@ fn decide_trust(
     cli_trust: bool,
     cli_untrusted: bool,
     stored: Option<bool>,
-    prompt: impl FnOnce() -> bool,
+    prompt: impl FnOnce() -> Option<bool>,
 ) -> (bool, bool) {
     if cli_trust {
         (true, false)
@@ -117,7 +117,10 @@ fn decide_trust(
     } else if let Some(value) = stored {
         (value, false)
     } else {
-        (prompt(), true)
+        match prompt() {
+            Some(value) => (value, true),
+            None => (false, false),
+        }
     }
 }
 
@@ -165,11 +168,11 @@ mod tests {
     #[test]
     fn trust_flags_win_without_persisting() {
         assert_eq!(
-            decide_trust(true, false, Some(false), || false),
+            decide_trust(true, false, Some(false), || Some(false)),
             (true, false)
         );
         assert_eq!(
-            decide_trust(false, true, Some(true), || true),
+            decide_trust(false, true, Some(true), || Some(true)),
             (false, false)
         );
     }
@@ -188,8 +191,19 @@ mod tests {
 
     #[test]
     fn missing_trust_prompts_and_persists() {
-        assert_eq!(decide_trust(false, false, None, || true), (true, true));
-        assert_eq!(decide_trust(false, false, None, || false), (false, true));
+        assert_eq!(
+            decide_trust(false, false, None, || Some(true)),
+            (true, true)
+        );
+        assert_eq!(
+            decide_trust(false, false, None, || Some(false)),
+            (false, true)
+        );
+    }
+
+    #[test]
+    fn non_tty_prompt_is_not_persisted() {
+        assert_eq!(decide_trust(false, false, None, || None), (false, false));
     }
 
     #[test]

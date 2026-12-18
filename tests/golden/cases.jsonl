@@ -7,7 +7,7 @@
 {"id": "raw-html", "input": "<div class=\"note\">raw</div>\n\na <b>c</b> d\n", "rel": "docs/a.md", "note": "trust+csp"}
 {"id": "table", "input": "| a | b |\n|:--|--:|\n| 1 | 2 |\n", "rel": "docs/a.md", "note": "style alignment"}
 {"id": "front-matter", "input": "---\ntitle: x\n---\n\n# Hi\n", "rel": "docs/a.md", "note": "consumed"}
-{"id": "empty-front-matter", "input": "---\n---\n", "rel": "docs/a.md", "note": "two rules"}
+{"id": "empty-front-matter", "input": "---\n---\n", "rel": "docs/a.md", "note": "comrak 1.4 empty front matter consumed"}
 {"id": "link-rewrite", "input": "[x](sub/b.md) ![i](img/a.png)\n", "rel": "docs/a.md", "note": "root-relative"}
 {"id": "dotdot-clamp", "input": "[x](../../../outside/x.md)\n", "rel": "a.md", "note": "clamped"}
 {"id": "target-encoding", "input": "[a](my%2520file.png) [b](a%23b.md) [c](doc.md?raw=1#L10)\n", "rel": "docs/a.md", "note": "double decode"}

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>main.rs · mdview Material 3 统一原型</title>
+  <link rel="icon" href="data:,">
+  <script>(function(){try{var d=document.documentElement;var p=new URLSearchParams(location.search).get('theme');var k='mdview-unified-theme';if(p==='light'||p==='dark'||p==='system'){if(p==='system')localStorage.removeItem(k);else localStorage.setItem(k,p);}var t=(p==='light'||p==='dark'||p==='system')?p:localStorage.getItem(k);if(t==='light'||t==='dark')d.setAttribute('data-theme',t);else d.removeAttribute('data-theme');}catch(e){}})();</script>
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="../styles/material.css">
+  <link rel="stylesheet" href="../styles/prototype.css">
+  
+  <script src="../assets/prototype.js" defer></script>
+</head>
+<body data-page="source">
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-leading">
+        <a class="icon-btn" href="../index.html" aria-label="返回原型画廊" data-tip="返回画廊"><span class="icon icon-24" data-icon="home" aria-hidden="true"></span></a>
+        <button class="icon-btn" id="nav-toggle" type="button" aria-label="打开全站导航" aria-expanded="false" data-tip="导航"><span class="icon icon-24" data-icon="menu" aria-hidden="true"></span></button>
+      </div>
+      <div class="topbar-title"><h1>main.rs</h1></div>
+      <div class="topbar-actions">
+        <div class="search-wrap">
+          <button class="icon-btn" id="search-open" type="button" aria-label="全局搜索" aria-expanded="false" data-tip="搜索"><span class="icon icon-24" data-icon="search" aria-hidden="true"></span></button>
+          <div class="search-pop" id="search-pop" hidden>
+            <form class="search-form" action="../pages/search.html" method="get" role="search">
+              <span class="icon icon-24" data-icon="search" aria-hidden="true"></span>
+              <input id="search-input" type="search" name="q" placeholder="搜索文件名和内容" aria-label="搜索文件名和内容" autocomplete="off">
+              <button class="search-submit" type="submit">搜索</button>
+            </form>
+            <div class="search-hint"><span><kbd class="kbd">Enter</kbd> 打开搜索页</span><span><kbd class="kbd">Esc</kbd> 关闭</span></div>
+          </div>
+        </div>
+        <div class="appearance-wrap">
+          <button class="icon-btn" id="appearance-toggle" type="button" aria-label="外观" aria-expanded="false" data-tip="外观"><span class="icon icon-24" data-icon="palette" aria-hidden="true"></span></button>
+          <div class="appearance-pop" id="appearance-pop" hidden>
+            <div class="menu-label">外观 · Material 3</div>
+            <div role="radiogroup" aria-label="明暗主题">
+              <button class="menu-item" type="button" role="radio" aria-checked="false" data-theme-opt="system"><span class="icon icon-18" data-icon="brightness_auto" aria-hidden="true"></span><span>跟随系统</span><span class="icon icon-18 menu-end" data-check>radio_button_unchecked</span></button>
+              <button class="menu-item" type="button" role="radio" aria-checked="false" data-theme-opt="light"><span class="icon icon-18" data-icon="light_mode" aria-hidden="true"></span><span>浅色</span><span class="icon icon-18 menu-end" data-check>radio_button_unchecked</span></button>
+              <button class="menu-item" type="button" role="radio" aria-checked="false" data-theme-opt="dark"><span class="icon icon-18" data-icon="dark_mode" aria-hidden="true"></span><span>深色</span><span class="icon icon-18 menu-end" data-check>radio_button_unchecked</span></button>
+            </div>
+            <span class="menu-label" id="appearance-status" role="status" aria-live="polite" style="display:block;padding:8px 12px 4px"></span>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="gap-crumb"><nav class="crumbs" aria-label="面包屑"><a class="crumb-home" href="../index.html" aria-label="画廊"><span class="icon icon-18" data-icon="home" aria-hidden="true"></span></a><span class="icon icon-18" data-icon="chevron_right" aria-hidden="true"></span><a href="directory.html">src</a><span class="icon icon-18" data-icon="chevron_right" aria-hidden="true"></span><span class="current">main.rs</span></nav></div>
+    <aside class="nav-panel" id="nav-panel" aria-label="全站导航" aria-hidden="true">
+      <div class="nav-head">
+        <span class="nav-title">mdview</span>
+        <button class="icon-btn" id="nav-close" type="button" aria-label="关闭导航"><span class="icon icon-24" data-icon="close" aria-hidden="true"></span></button>
+      </div>
+      <div class="nav-search-field" data-search-href="../pages/search.html">
+        <span class="icon icon-18" data-icon="search" aria-hidden="true"></span>
+        <input type="search" placeholder="搜索文件名和内容" aria-label="导航内搜索">
+      </div>
+      <div class="nav-section-label">项目</div>
+      <div class="nav-tree">
+        <div class="nav-group">
+          <button class="nav-item nav-group-toggle" type="button" aria-expanded="true"><span class="icon icon--filled" data-icon="folder_open" aria-hidden="true"></span><span>docs</span><span class="icon nav-chevron icon-18" data-icon="chevron_right" aria-hidden="true"></span></button>
+          <div class="nav-children">
+            <a class="nav-item" href="../pages/doc.html"><span class="icon icon" data-icon="description" aria-hidden="true"></span><span>设计规范.md</span></a>
+            <a class="nav-item is-active" href="../pages/source.html"><span class="icon icon icon--filled" data-icon="code" aria-hidden="true"></span><span>main.rs</span></a>
+            <a class="nav-item" href="../pages/source-html.html"><span class="icon icon" data-icon="html" aria-hidden="true"></span><span>demo.html</span></a>
+            <a class="nav-item" href="../pages/archive.html"><span class="icon icon" data-icon="folder_zip" aria-hidden="true"></span><span>preview.zip</span></a>
+            <a class="nav-item" href="../pages/directory.html"><span class="icon icon" data-icon="folder" aria-hidden="true"></span><span>项目文件</span></a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button class="nav-item nav-group-toggle" type="button" aria-expanded="false"><span class="icon" data-icon="folder" aria-hidden="true"></span><span>guides</span><span class="icon nav-chevron icon-18" data-icon="chevron_right" aria-hidden="true"></span></button>
+          <div class="nav-children" hidden>
+            <a class="nav-item" href="#"><span class="icon" data-icon="article" aria-hidden="true"></span><span>install.md</span></a>
+            <a class="nav-item" href="#"><span class="icon" data-icon="article" aria-hidden="true"></span><span>architecture.md</span></a>
+          </div>
+        </div>
+      </div>
+      <div class="nav-section-label">页面原型</div>
+      <div class="nav-tree">
+        <a class="nav-item" href="../pages/search.html"><span class="icon icon" data-icon="search" aria-hidden="true"></span><span>搜索页</span></a>
+        <a class="nav-item" href="../pages/trust.html"><span class="icon icon" data-icon="lock" aria-hidden="true"></span><span>未信任中断页</span></a>
+        <a class="nav-item" href="../pages/error.html"><span class="icon icon" data-icon="error" aria-hidden="true"></span><span>错误页</span></a>
+        <a class="nav-item" href="../pages/icons.html"><span class="icon icon" data-icon="apps" aria-hidden="true"></span><span>图标目录</span></a>
+      </div>
+    </aside>
+    <div class="nav-scrim" id="nav-scrim"></div>
+    <main class="shell">
+      <article class="content-card">
+        <div class="island-head">
+          <div class="island-actions">
+            <button class="icon-btn" type="button" data-find-toggle aria-label="在文件中查找" aria-expanded="false" data-tip="查找"><span class="icon icon-24" data-icon="search" aria-hidden="true"></span></button>
+            <button class="icon-btn" type="button" data-copy="auto" data-copy-message="已复制源码" data-copy-icon aria-label="复制源码" data-tip="复制"><span class="icon icon-24" data-icon="content_copy" aria-hidden="true"></span></button>
+          </div>
+          <div class="island-meta"><span class="meta-chip meta-chip--primary"><span class="icon icon-16" data-icon="code" aria-hidden="true"></span><span>Rust</span></span><span class="meta-chip"><span class="icon icon-16" data-icon="database" aria-hidden="true"></span><span>2.1 KB</span></span><span class="meta-chip"><span class="icon icon-16" data-icon="translate" aria-hidden="true"></span><span class="meta-text--optional">UTF-8</span></span><span class="meta-chip"><span class="icon icon-16" data-icon="format_list_numbered" aria-hidden="true"></span><span>86 行</span></span><span class="meta-chip"><span class="icon icon-16" data-icon="schedule" aria-hidden="true"></span><span class="meta-text--optional">12-16 20:18</span></span></div>
+          <div class="find-panel" id="find-panel" role="search" aria-label="在文件中查找" hidden>
+        <input id="find-input" type="search" placeholder="在文件中查找" aria-label="在文件中查找" autocomplete="off">
+        <span class="find-count" id="find-count" role="status" aria-live="polite">0/0</span>
+        <button class="icon-btn icon-btn-sm" type="button" aria-label="上一个匹配" data-tip="上一个"><span class="icon icon-18" data-icon="keyboard_arrow_up" aria-hidden="true"></span></button>
+        <button class="icon-btn icon-btn-sm" type="button" aria-label="下一个匹配" data-tip="下一个"><span class="icon icon-18" data-icon="keyboard_arrow_down" aria-hidden="true"></span></button>
+        <button class="icon-btn icon-btn-sm" type="button" data-find-close aria-label="关闭查找" data-tip="关闭"><span class="icon icon-18" data-icon="close" aria-hidden="true"></span></button>
+      </div>
+        </div>
+        <div class="source-wrap">
+          <div class="source-body" data-find-root>
+            <pre class="source-gutter"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span>22</span><span>23</span><span>24</span></pre>
+            <pre class="source-code"><code><span class="source-line" id="L1"><span class="tok-com">// mdview renderer &amp; theme surface</span></span><span class="source-line" id="L2">use std::fs::{self, File};</span><span class="source-line" id="L3">use std::path::{Path, PathBuf};</span><span class="source-line" id="L4"> </span><span class="source-line" id="L5">pub const ROOT: &amp;str = env!(&quot;MDVIEW_ROOT&quot;);</span><span class="source-line" id="L6"> </span><span class="source-line" id="L7">fn main() {</span><span class="source-line" id="L8">    let root = Path::new(ROOT);</span><span class="source-line" id="L9">    let config = load_theme(root).unwrap_or_default();</span><span class="source-line" id="L10">    render_index(root, &amp;config);</span><span class="source-line" id="L11">}</span><span class="source-line" id="L12"> </span><span class="source-line" id="L13">pub fn load_theme(root: &amp;Path) -&gt; Option&lt;Theme&gt; {</span><span class="source-line" id="L14">    let path = root.join(&quot;theme.toml&quot;);</span><span class="source-line" id="L15">    let text = fs::read_to_string(path).ok()?;</span><span class="source-line" id="L16">    toml::from_str(&amp;text).ok()</span><span class="source-line" id="L17">}</span><span class="source-line" id="L18"> </span><span class="source-line" id="L19">pub fn render_index(root: &amp;Path, theme: &amp;Theme) {</span><span class="source-line" id="L20">    let files = collect_files(root);</span><span class="source-line" id="L21">    for entry in files {</span><span class="source-line" id="L22">        println!(&quot;{}&quot;, entry.display());</span><span class="source-line" id="L23">    }</span><span class="source-line" id="L24">}</span></code></pre>
+          </div>
+          <aside class="source-minimap" aria-label="缩略图"><span class="map-line short"></span>
+<span class="map-line "></span>
+<span class="map-line med"></span>
+<span class="map-line short"></span>
+<span class="map-line "></span>
+<span class="map-line "></span>
+<span class="map-line short"></span>
+<span class="map-line accent"></span>
+<span class="map-line "></span>
+<span class="map-line short"></span>
+<span class="map-line "></span>
+<span class="map-line "></span>
+<span class="map-line med"></span>
+<span class="map-line "></span>
+<span class="map-line "></span>
+<span class="map-line short"></span>
+<span class="map-line "></span>
+<span class="map-line med"></span>
+<span class="map-line short"></span>
+<span class="map-line "></span>
+<span class="map-line "></span>
+<span class="map-line short"></span>
+<span class="map-line med"></span>
+<span class="map-line "></span>
+<span class="map-line short"></span>
+<span class="map-line "></span>
+<span class="map-line "></span>
+<span class="map-line med"></span>
+<span class="map-line "></span>
+<span class="map-line "></span>
+<span class="map-line short"></span>
+<span class="map-line "></span>
+<span class="map-line med"></span>
+<span class="map-line short"></span>
+<span class="map-line "></span>
+<span class="map-line "></span>
+<span class="map-line short"></span>
+<span class="map-line med"></span>
+<span class="map-line "></span>
+<span class="map-line short"></span>
+<span class="map-line "></span>
+<span class="map-line "></span>
+<span class="map-line med"></span>
+<span class="map-line "></span>
+<span class="map-line "></span>
+<span class="map-line short"></span></aside>
+        </div>
+        <div class="source-status"><span>UTF-8</span><span>LF</span><span>24 行</span><span class="spacer"></span><span>只读预览</span></div>
+      </article>
+    </main>
+  </div>
+  
+  <nav class="proto-bar" aria-label="原型评审工具条">
+      <a class="proto-home" href="../index.html"><span class="icon icon-18" data-icon="dashboard" aria-hidden="true"></span><span class="label">画廊</span></a>
+      <span class="proto-title">main.rs</span>
+      <button class="proto-btn proto-theme" type="button" data-proto-toggle-theme aria-label="切换浅色/深色"><span class="icon icon-18" data-icon="dark_mode" aria-hidden="true"></span></button>
+      <a class="proto-btn" href="../viewer.html?src=pages/source.html&w=390&title=main.rs"><span class="icon icon-18" data-icon="mobile" aria-hidden="true"></span><span>390px</span></a>
+    </nav>
+</body>
+</html>

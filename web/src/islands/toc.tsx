@@ -79,20 +79,25 @@ function fixedHeadOffset(): number {
   return 20;
 }
 
-function scrollToHeading(id: string): void {
+function scrollToHeading(id: string): number | null {
   const target = document.getElementById(id);
-  if (!target) return;
+  if (!target) return null;
   const scroller = contentScroller();
   if (scroller) {
-    const top = scroller.scrollTop
+    const raw = scroller.scrollTop
       + target.getBoundingClientRect().top
       - scroller.getBoundingClientRect().top
       - fixedHeadOffset();
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    const top = Math.max(0, Math.min(raw, max));
     scrollWindowTo(top);
-    return;
+    return top;
   }
-  const top = window.scrollY + target.getBoundingClientRect().top - headingOffset();
+  const raw = window.scrollY + target.getBoundingClientRect().top - headingOffset();
+  const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const top = Math.max(0, Math.min(raw, max));
   scrollWindowTo(top);
+  return top;
 }
 
 function scrollToTop(): void {
@@ -136,6 +141,7 @@ function Toc({ headings, inlineNav, rail }: TocProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const ticksRef = useRef<HTMLDivElement>(null);
   const islandListRef = useRef<HTMLElement>(null);
+  const pendingSelectRef = useRef<{ id: string; top: number } | null>(null);
 
   function close(): void {
     setPinned(false);
@@ -145,7 +151,11 @@ function Toc({ headings, inlineNav, rail }: TocProps) {
   function select(id: string): void {
     setActive(id);
     close();
-    scrollToHeading(id);
+    // Clicked TOC items near the end of a short page cannot scroll all the way
+    // to the sticky offset; keep the clicked item active for the programmatic
+    // scroll event instead of letting scroll-spy immediately revert it.
+    const top = scrollToHeading(id);
+    pendingSelectRef.current = top === null ? null : { id, top };
   }
 
   function showTip(heading: Heading, event: Event): void {
@@ -168,6 +178,15 @@ function Toc({ headings, inlineNav, rail }: TocProps) {
     function spy(): void {
       const bar = document.querySelector('.topbar');
       const scroller = contentScroller();
+      const currentTop = scroller ? scroller.scrollTop : window.scrollY;
+      const pending = pendingSelectRef.current;
+      if (pending) {
+        if (Math.abs(currentTop - pending.top) <= 2) {
+          pendingSelectRef.current = null;
+          return;
+        }
+        pendingSelectRef.current = null;
+      }
       const offset = scroller
         ? scroller.getBoundingClientRect().top + fixedHeadOffset() + 14
         : (bar?.getBoundingClientRect().height || 56) + 34;
@@ -177,6 +196,15 @@ function Toc({ headings, inlineNav, rail }: TocProps) {
         if (!element) continue;
         if (element.getBoundingClientRect().top <= offset) next = heading.id;
         else break;
+      }
+      if (headings.length > 0) {
+        const root = document.documentElement;
+        const atBottom = scroller
+          ? scroller.scrollHeight - scroller.clientHeight > 0 &&
+            scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1
+          : root.scrollHeight - window.innerHeight > 0 &&
+            window.scrollY + window.innerHeight >= root.scrollHeight - 1;
+        if (atBottom) next = headings[headings.length - 1].id;
       }
       setActive((current) => (current === next ? current : next));
     }
@@ -191,16 +219,30 @@ function Toc({ headings, inlineNav, rail }: TocProps) {
     function onVisibility(): void {
       if (!document.hidden) spy();
     }
+    let boundCard: HTMLElement | null = null;
+    function bindScroller(): void {
+      const next = contentScroller();
+      if (next === boundCard) return;
+      boundCard?.removeEventListener('scroll', schedule);
+      boundCard = next;
+      boundCard?.addEventListener('scroll', schedule, { passive: true });
+    }
+    function onLayout(): void {
+      bindScroller();
+      schedule();
+    }
     window.addEventListener('scroll', schedule, { passive: true });
-    const card = contentScroller();
-    card?.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', spy);
+    window.addEventListener('resize', onLayout);
+    const breakpoint = window.matchMedia('(max-width: 900px)');
+    breakpoint.addEventListener('change', onLayout);
     document.addEventListener('visibilitychange', onVisibility);
+    bindScroller();
     spy();
     return () => {
       window.removeEventListener('scroll', schedule);
-      card?.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', spy);
+      window.removeEventListener('resize', onLayout);
+      breakpoint.removeEventListener('change', onLayout);
+      boundCard?.removeEventListener('scroll', schedule);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [headings]);

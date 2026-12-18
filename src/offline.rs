@@ -24,22 +24,86 @@ pub struct BuiltPackage {
 enum DocKind {
     Markdown,
     Html,
+    Dir,
+}
+
+fn decode_html_entities(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut rest = value;
+    while let Some(index) = rest.find('&') {
+        out.push_str(&rest[..index]);
+        let tail = &rest[index..];
+        let Some(semicolon) = tail.find(';').filter(|&end| end <= 12) else {
+            out.push('&');
+            rest = &tail[1..];
+            continue;
+        };
+        let entity = &tail[1..semicolon];
+        let decoded = match entity {
+            "amp" => Some('&'),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" | "#39" | "#x27" | "#X27" => Some('\''),
+            _ if entity.starts_with("#x") || entity.starts_with("#X") => {
+                u32::from_str_radix(&entity[2..], 16)
+                    .ok()
+                    .and_then(char::from_u32)
+            }
+            _ if entity.starts_with('#') => {
+                entity[1..].parse::<u32>().ok().and_then(char::from_u32)
+            }
+            _ => None,
+        };
+        if let Some(decoded) = decoded {
+            out.push(decoded);
+            rest = &tail[semicolon + 1..];
+        } else {
+            out.push('&');
+            rest = &tail[1..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn escape_html_attr(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(ch),
+        }
+    }
+    out
 }
 
 fn normalize_relative(base_doc: &str, raw: &str) -> Option<String> {
     let trimmed = raw.trim();
-    if trimmed.is_empty()
-        || trimmed.starts_with('#')
-        || trimmed.starts_with("//")
-        || trimmed.contains(':')
-        || trimmed.starts_with("mailto:")
-        || trimmed.starts_with("javascript:")
-    {
+    if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("//") {
         return None;
     }
-    let path_part = trimmed.split(['#', '?']).next().unwrap_or("");
-    if path_part.is_empty() {
+    let path_part = trimmed.split(['#', '?']).next().unwrap_or("").trim();
+    if path_part.is_empty() || path_part.starts_with("//") {
         return None;
+    }
+    if let Some(colon) = path_part.find(':') {
+        let scheme = &path_part[..colon];
+        if !scheme.is_empty()
+            && scheme
+                .chars()
+                .next()
+                .is_some_and(|ch| ch.is_ascii_alphabetic())
+            && scheme
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '+' | '-' | '.'))
+        {
+            return None;
+        }
     }
     let decoded = percent_encoding::percent_decode_str(path_part)
         .decode_utf8_lossy()
@@ -276,6 +340,23 @@ fn safe_file(root: &Path, root_canon: &Path, rel: &str) -> Option<PathBuf> {
     }
 }
 
+fn safe_dir(root: &Path, root_canon: &Path, rel: &str) -> Option<PathBuf> {
+    if rel.is_empty()
+        || rel
+            .split('/')
+            .any(|part| part.is_empty() || part == "." || part == "..")
+    {
+        return None;
+    }
+    let path = root.join(rel);
+    let canon = path.canonicalize().ok()?;
+    if canon.starts_with(root_canon) && canon.is_dir() {
+        Some(canon)
+    } else {
+        None
+    }
+}
+
 fn relative_url(from_pkg: &str, target_pkg: &str) -> String {
     let from_parts: Vec<&str> = from_pkg.split('/').collect();
     let to_parts: Vec<&str> = target_pkg.split('/').collect();
@@ -302,6 +383,41 @@ fn relative_url(from_pkg: &str, target_pkg: &str) -> String {
     }
 }
 
+fn encode_url_segment(segment: &str) -> String {
+    let mut out = String::with_capacity(segment.len());
+    for ch in segment.chars() {
+        if !ch.is_ascii() {
+            out.push(ch);
+            continue;
+        }
+        let encode = ch.is_ascii_control()
+            || ch.is_ascii_whitespace()
+            || matches!(
+                ch,
+                '%' | '#' | '?' | '&' | '"' | '\'' | '<' | '>' | '\\' | '`' | '{' | '}' | '|'
+            );
+        if encode {
+            out.push_str(&format!("%{:02X}", ch as u8));
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn encode_relative_url(path: &str) -> String {
+    path.split('/')
+        .map(|segment| {
+            if segment == ".." || segment == "." {
+                segment.to_string()
+            } else {
+                encode_url_segment(segment)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
 fn rewrite_url(
     current_rel: &str,
     current_pkg: &str,
@@ -309,17 +425,18 @@ fn rewrite_url(
     map: &BTreeMap<String, String>,
 ) -> String {
     let trimmed = raw.trim();
+    let lower = trimmed.to_ascii_lowercase();
     if trimmed.is_empty()
         || trimmed.starts_with('#')
         || trimmed.starts_with("//")
-        || trimmed.starts_with("data:")
-        || trimmed.starts_with("blob:")
-        || trimmed.starts_with("mailto:")
-        || trimmed.starts_with("javascript:")
-        || trimmed.starts_with("http://")
-        || trimmed.starts_with("https://")
+        || lower.starts_with("data:")
+        || lower.starts_with("blob:")
+        || lower.starts_with("mailto:")
+        || lower.starts_with("javascript:")
+        || lower.starts_with("http://")
+        || lower.starts_with("https://")
     {
-        return raw.to_string();
+        return trimmed.to_string();
     }
     let (before_hash, hash) = match trimmed.find('#') {
         Some(pos) => (&trimmed[..pos], &trimmed[pos..]),
@@ -330,12 +447,12 @@ fn rewrite_url(
         None => (before_hash, ""),
     };
     let Some(target_rel) = normalize_relative(current_rel, path_part) else {
-        return raw.to_string();
+        return trimmed.to_string();
     };
     let Some(target_pkg) = map.get(&target_rel) else {
-        return raw.to_string();
+        return trimmed.to_string();
     };
-    let rel_url = relative_url(current_pkg, target_pkg);
+    let rel_url = encode_relative_url(&relative_url(current_pkg, target_pkg));
     format!("{rel_url}{query}{hash}")
 }
 
@@ -408,13 +525,13 @@ fn rewrite_html_text(
                         while cursor < bytes.len() && bytes[cursor] as char != quote {
                             cursor += 1;
                         }
-                        let value = &text[value_start..cursor];
+                        let value = decode_html_entities(&text[value_start..cursor]);
                         let rewritten = if lower == "srcset" {
-                            rewrite_srcset(current_rel, current_pkg, value, map)
+                            rewrite_srcset(current_rel, current_pkg, &value, map)
                         } else {
-                            rewrite_url(current_rel, current_pkg, value, map)
+                            rewrite_url(current_rel, current_pkg, &value, map)
                         };
-                        out.push_str(&rewritten);
+                        out.push_str(&escape_html_attr(&rewritten));
                         if cursor < bytes.len() {
                             out.push(quote);
                             cursor += 1;
@@ -450,7 +567,8 @@ fn rewrite_css_text(text: &str, current_rel: &str, map: &BTreeMap<String, String
     }
     for (start, end, value) in positions.into_iter().rev() {
         let rewritten = rewrite_url(current_rel, current_rel, &value, map);
-        out.replace_range(start..end, &format!("\"{rewritten}\""));
+        let escaped = rewritten.replace('\\', "\\\\").replace('"', "\\\"");
+        out.replace_range(start..end, &format!("\"{escaped}\""));
     }
     out
 }
@@ -502,20 +620,23 @@ fn strip_font_faces(css: &str) -> String {
     out
 }
 
-/// 导出离线包时内嵌 Roboto / Roboto Mono 拉丁子集，去除站点字体 URL。
-fn offline_fonts_css() -> String {
+/// 导出离线包时只内嵌文档实际会用到的字体：正体总是需要；斜体按 em/i 等
+/// 元素决定；Roboto Mono 仅在出现代码/等宽元素时内嵌。
+fn offline_fonts_css(need_italic: bool, need_mono: bool) -> String {
     let face = |family: &str, style: &str, weight: &str, bytes: &[u8]| {
         format!(
             "@font-face{{font-family:\"{family}\";font-style:{style};font-weight:{weight};font-display:swap;src:url(\"data:font/woff2;base64,{}\") format(\"woff2\");}}",
             base64_encode(bytes)
         )
     };
-    format!(
-        "{}\n{}\n{}",
-        face("Roboto", "normal", "100 900", ROBOTO_NORMAL),
-        face("Roboto", "italic", "100 900", ROBOTO_ITALIC),
-        face("Roboto Mono", "normal", "100 700", ROBOTO_MONO)
-    )
+    let mut faces = vec![face("Roboto", "normal", "100 900", ROBOTO_NORMAL)];
+    if need_italic {
+        faces.push(face("Roboto", "italic", "100 900", ROBOTO_ITALIC));
+    }
+    if need_mono {
+        faces.push(face("Roboto Mono", "normal", "100 700", ROBOTO_MONO));
+    }
+    faces.join("\n")
 }
 
 const OFFLINE_EXTRA_CSS: &str = "\nhtml, body { height: auto; overflow: visible; }\nhtml { background: var(--surface); }\nbody { margin: 0; background: var(--surface); color: var(--fg); }\nbody > .doc-prose { padding: 0 16px 48px; }\n.doc-prose .markdown-body { max-width: min(1200px, calc(100vw - 32px)); margin: 0 auto; padding: 25px 30px 40px; }\nhtml.no-export-js .copy-btn { display: none; }\n@media print { .code-bar, .copy-btn { display: none; } body > .doc-prose { padding: 0; } .doc-prose .markdown-body { max-width: none; padding: 0; } }\n";
@@ -602,6 +723,84 @@ const OFFLINE_PAGE_SCRIPT: &str = r#"<script>
 })();
 </script>"#;
 
+fn normalize_html_charset(text: &str) -> String {
+    let lower = text.to_ascii_lowercase();
+    let mut out = String::with_capacity(text.len() + 64);
+    let mut cursor = 0usize;
+    let mut search = 0usize;
+    let mut found = false;
+    while let Some(pos) = lower[search..].find("<meta") {
+        let start = search + pos;
+        let Some(rel_end) = lower[start..].find('>') else {
+            break;
+        };
+        let end = start + rel_end + 1;
+        let tag = &text[start..end];
+        let tag_lower = &lower[start..end];
+        if tag_lower.contains("charset") {
+            found = true;
+            out.push_str(&text[cursor..start]);
+            out.push_str(&replace_charset_value(tag, tag_lower));
+            cursor = end;
+        }
+        search = end;
+    }
+    out.push_str(&text[cursor..]);
+    if !found {
+        let mut result = out;
+        if let Some(pos) = lower.find("<head")
+            && let Some(rel_end) = lower[pos..].find('>')
+        {
+            let insert = pos + rel_end + 1;
+            result.insert_str(insert, "<meta charset=\"utf-8\">");
+        } else {
+            result.insert_str(0, "<meta charset=\"utf-8\">");
+        }
+        return result;
+    }
+    out
+}
+
+fn replace_charset_value(tag: &str, tag_lower: &str) -> String {
+    let Some(pos) = tag_lower.find("charset") else {
+        return tag.to_string();
+    };
+    let bytes = tag_lower.as_bytes();
+    let mut cursor = pos + "charset".len();
+    while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+        cursor += 1;
+    }
+    if cursor < bytes.len() && bytes[cursor] == b'=' {
+        cursor += 1;
+        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        let (value_start, value_end) = if cursor < bytes.len()
+            && (bytes[cursor] == b'"' || bytes[cursor] == b'\'')
+        {
+            let quote = bytes[cursor];
+            let vstart = cursor + 1;
+            let vend = tag_lower[vstart..]
+                .find(quote as char)
+                .map(|offset| vstart + offset)
+                .unwrap_or(tag_lower.len());
+            (vstart, vend)
+        } else {
+            let vend = tag_lower[cursor..]
+                .find(|ch: char| ch.is_ascii_whitespace() || matches!(ch, ';' | '"' | '\'' | '>'))
+                .map(|offset| cursor + offset)
+                .unwrap_or(tag_lower.len());
+            (cursor, vend)
+        };
+        let mut replaced = String::with_capacity(tag.len() + 2);
+        replaced.push_str(&tag[..value_start]);
+        replaced.push_str("utf-8");
+        replaced.push_str(&tag[value_end..]);
+        return replaced;
+    }
+    tag.to_string()
+}
+
 fn markdown_page_path(rel: &str, entry_rel: &str) -> String {
     if rel == entry_rel {
         "index.html".to_string()
@@ -613,8 +812,47 @@ fn markdown_page_path(rel: &str, entry_rel: &str) -> String {
 fn package_path(rel: &str, kind: Option<DocKind>, entry_rel: &str) -> String {
     match kind {
         Some(DocKind::Markdown) => markdown_page_path(rel, entry_rel),
+        Some(DocKind::Dir) => format!("{rel}/index.html"),
         _ => rel.to_string(),
     }
+}
+
+/// Build a simple semantic directory listing reused by offline export pages
+/// and link discovery.
+fn dir_listing_html(root: &Path, root_canon: &Path, rel: &str) -> Option<String> {
+    let dir = safe_dir(root, root_canon, rel)?;
+    let mut entries: Vec<(bool, String)> = Vec::new();
+    for entry in std::fs::read_dir(dir).ok()?.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') {
+            continue;
+        }
+        let is_dir = entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false);
+        if is_dir && matches!(name.as_str(), "node_modules" | "target") {
+            continue;
+        }
+        entries.push((is_dir, name));
+    }
+    entries.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    let mut html = format!("<h1>{}/</h1>", escape_html_attr(name));
+    if entries.is_empty() {
+        html.push_str("<p>这个目录是空的。</p>");
+        return Some(html);
+    }
+    html.push_str("<ul>");
+    for (is_dir, entry) in entries {
+        let suffix = if is_dir { "/" } else { "" };
+        let href = format!("/{rel}/{entry}{suffix}");
+        html.push_str(&format!(
+            "<li><a href=\"{}\">{}{}</a></li>",
+            escape_html_attr(&href),
+            escape_html_attr(&entry),
+            suffix
+        ));
+    }
+    html.push_str("</ul>");
+    Some(html)
 }
 
 /// Build the complete zip package. `entry_rel` is the Markdown document
@@ -632,6 +870,8 @@ pub fn build_zip(
     let mut assets: BTreeSet<String> = BTreeSet::new();
     let mut seen_docs: BTreeSet<String> = BTreeSet::new();
     let mut seen_assets: BTreeSet<String> = BTreeSet::new();
+    let mut needs_italic = false;
+    let mut needs_mono = false;
     let mut queue: VecDeque<(String, DocKind)> = VecDeque::new();
     if let Some(kind) = doc_kind(&entry_rel)
         && kind == DocKind::Markdown
@@ -641,57 +881,85 @@ pub fn build_zip(
     }
     while let Some((rel, kind)) = queue.pop_front() {
         docs.push((rel.clone(), kind));
-        let Some(path) = safe_file(root, &root_canon, &rel) else {
-            continue;
-        };
         let text = match kind {
-            DocKind::Markdown => match read_decoded(&path) {
-                Some(source) => render_markdown_with_sourcepos(&source, &rel),
+            DocKind::Markdown => {
+                let Some(path) = safe_file(root, &root_canon, &rel) else {
+                    continue;
+                };
+                match read_decoded(&path) {
+                    Some(source) => render_markdown_with_sourcepos(&source, &rel),
+                    None => continue,
+                }
+            }
+            DocKind::Html => {
+                let Some(path) = safe_file(root, &root_canon, &rel) else {
+                    continue;
+                };
+                read_decoded(&path).unwrap_or_default()
+            }
+            DocKind::Dir => match dir_listing_html(root, &root_canon, &rel) {
+                Some(html) => html,
                 None => continue,
             },
-            DocKind::Html => std::fs::read_to_string(&path).unwrap_or_default(),
         };
+        let lower = text.to_ascii_lowercase();
+        needs_italic |= lower.contains("<em")
+            || lower.contains("<i>")
+            || lower.contains("<i ")
+            || lower.contains("<cite")
+            || lower.contains("<var")
+            || lower.contains("<dfn");
+        needs_mono |= lower.contains("<code")
+            || lower.contains("<pre")
+            || lower.contains("<kbd")
+            || lower.contains("<samp");
         let refs = if kind == DocKind::Markdown {
             extract_markdown_refs(&text)
         } else {
             extract_html_refs(&text)
         };
         for raw in refs {
+            let raw = decode_html_entities(&raw);
             let Some(target) = normalize_relative(&rel, &raw) else {
                 continue;
             };
-            let Some(target_path) = safe_file(root, &root_canon, &target) else {
-                continue;
-            };
-            match doc_kind(&target) {
-                Some(target_kind) if follow_links => {
-                    if seen_docs.insert(target.clone()) {
-                        queue.push_back((target.clone(), target_kind));
+            if let Some(target_path) = safe_file(root, &root_canon, &target) {
+                match doc_kind(&target) {
+                    Some(target_kind) if follow_links => {
+                        if seen_docs.insert(target.clone()) {
+                            queue.push_back((target.clone(), target_kind));
+                        }
                     }
-                }
-                Some(_) => {
-                    // Untrusted roots do not follow linked documents.
-                }
-                None => {
-                    if seen_assets.insert(target.clone()) {
-                        assets.insert(target.clone());
-                        if target.to_ascii_lowercase().ends_with(".css")
-                            && let Ok(css) = std::fs::read_to_string(&target_path)
-                        {
-                            for css_raw in extract_css_refs(&css) {
-                                let Some(css_target) = normalize_relative(&target, &css_raw) else {
-                                    continue;
-                                };
-                                if safe_file(root, &root_canon, &css_target).is_some()
-                                    && doc_kind(&css_target).is_none()
-                                    && seen_assets.insert(css_target.clone())
-                                {
-                                    assets.insert(css_target);
+                    Some(_) => {
+                        // Untrusted roots do not follow linked documents.
+                    }
+                    None => {
+                        if seen_assets.insert(target.clone()) {
+                            assets.insert(target.clone());
+                            if target.to_ascii_lowercase().ends_with(".css")
+                                && let Some(css) = read_decoded(&target_path)
+                            {
+                                for css_raw in extract_css_refs(&css) {
+                                    let Some(css_target) = normalize_relative(&target, &css_raw)
+                                    else {
+                                        continue;
+                                    };
+                                    if safe_file(root, &root_canon, &css_target).is_some()
+                                        && doc_kind(&css_target).is_none()
+                                        && seen_assets.insert(css_target.clone())
+                                    {
+                                        assets.insert(css_target);
+                                    }
                                 }
                             }
                         }
                     }
                 }
+            } else if follow_links
+                && safe_dir(root, &root_canon, &target).is_some()
+                && seen_docs.insert(target.clone())
+            {
+                queue.push_back((target.clone(), DocKind::Dir));
             }
         }
     }
@@ -711,7 +979,7 @@ pub fn build_zip(
 {}
 {}
 {}",
-        offline_fonts_css(),
+        offline_fonts_css(needs_italic, needs_mono),
         strip_font_faces(APP_CSS),
         MARKDOWN_CSS,
         HIGHLIGHT_CSS,
@@ -726,12 +994,12 @@ pub fn build_zip(
     let normalized_theme = if theme == "dark" { "dark" } else { "light" };
 
     for (rel, kind) in &docs {
-        let Some(path) = safe_file(root, &root_canon, rel) else {
-            continue;
-        };
         let pkg_path = map.get(rel).cloned().unwrap_or_else(|| rel.clone());
         match kind {
             DocKind::Markdown => {
+                let Some(path) = safe_file(root, &root_canon, rel) else {
+                    continue;
+                };
                 let Some(source) = read_decoded(&path) else {
                     continue;
                 };
@@ -743,18 +1011,36 @@ pub fn build_zip(
                     .file_name()
                     .and_then(|name| name.to_str())
                     .unwrap_or("document");
+                let title = escape_html_attr(title);
                 let page = format!(
                     "<!doctype html><html lang=\"zh-CN\" class=\"no-export-js\" data-theme=\"{normalized_theme}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><link rel=\"stylesheet\" href=\"{prefix}_mdview/offline.css\"><script src=\"{prefix}_mdview/highlight.min.js\"></script></head><body><div class=\"doc-prose\" data-mdview-markdown=\"1\"><article class=\"markdown-body\">{rewritten}</article></div>{OFFLINE_PAGE_SCRIPT}</body></html>"
                 );
                 page_entries.insert(pkg_path, page.into_bytes());
             }
             DocKind::Html => {
-                let Ok(bytes) = std::fs::read(&path) else {
+                let Some(path) = safe_file(root, &root_canon, rel) else {
                     continue;
                 };
-                let text = String::from_utf8_lossy(&bytes).to_string();
+                let Some(text) = read_decoded(&path) else {
+                    continue;
+                };
                 let rewritten = rewrite_html_text(&text, rel, &pkg_path, &map);
+                let rewritten = normalize_html_charset(&rewritten);
                 page_entries.insert(pkg_path, rewritten.into_bytes());
+            }
+            DocKind::Dir => {
+                let Some(listing) = dir_listing_html(root, &root_canon, rel) else {
+                    continue;
+                };
+                let rewritten = rewrite_html_text(&listing, rel, &pkg_path, &map);
+                let depth = pkg_path.matches('/').count();
+                let prefix = "../".repeat(depth);
+                let title = rel.rsplit('/').next().unwrap_or("目录");
+                let title = escape_html_attr(title);
+                let page = format!(
+                    "<!doctype html><html lang=\"zh-CN\" class=\"no-export-js\" data-theme=\"{normalized_theme}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><link rel=\"stylesheet\" href=\"{prefix}_mdview/offline.css\"><script src=\"{prefix}_mdview/highlight.min.js\"></script></head><body><div class=\"doc-prose\" data-mdview-markdown=\"1\"><article class=\"markdown-body\">{rewritten}</article></div>{OFFLINE_PAGE_SCRIPT}</body></html>"
+                );
+                page_entries.insert(pkg_path, page.into_bytes());
             }
         }
     }
@@ -764,10 +1050,9 @@ pub fn build_zip(
             continue;
         };
         if rel.to_ascii_lowercase().ends_with(".css") {
-            let Ok(bytes) = std::fs::read(&path) else {
+            let Some(text) = read_decoded(&path) else {
                 continue;
             };
-            let text = String::from_utf8_lossy(&bytes).to_string();
             let rewritten = rewrite_css_text(&text, rel, &map);
             page_entries.insert(rel.clone(), rewritten.into_bytes());
         }
@@ -781,7 +1066,7 @@ pub fn build_zip(
     {
         let mut writer = zip::ZipWriter::new(temp.as_file_mut());
         let file_options = zip::write::SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Stored)
+            .compression_method(zip::CompressionMethod::Deflated)
             .unix_permissions(0o644);
         for (name, bytes) in &page_entries {
             if name.ends_with(".css") && assets.contains(name) {
@@ -873,13 +1158,115 @@ mod tests {
         assert!(offline_css.contains("Roboto Mono"), "{offline_css:.200}");
         assert_eq!(
             offline_css.matches("data:font/woff2;base64,").count(),
-            3,
-            "offline css should embed three font faces"
+            2,
+            "offline css should embed normal + mono font faces for a doc with code"
         );
+        assert_eq!(offline_css.matches("@font-face").count(), 2);
         assert!(!offline_css.contains("mdview.invalid"), "stale font host");
         assert!(
             !offline_css.contains("/_assets/roboto-latin-wght-normal.woff2"),
             "offline css should not reference server font URL"
         );
+    }
+
+    #[test]
+    fn build_zip_exports_linked_directories_as_html() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("sub").join("child.md"), "# Child\n").unwrap();
+        std::fs::write(root.join("guide.md"), "# Guide\n\n[子目录](sub/)\n").unwrap();
+        let built = build_zip(root, "guide.md", true, "xcode", "light").unwrap();
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(&built.temp).unwrap()).unwrap();
+        let names: Vec<String> = (0..archive.len())
+            .map(|index| archive.by_index(index).unwrap().name().unwrap().to_string())
+            .collect();
+        assert!(
+            names.iter().any(|name| name == "sub/index.html"),
+            "{names:?}"
+        );
+        assert!(
+            names.iter().any(|name| name == "sub/child.md.html"),
+            "{names:?}"
+        );
+        let mut guide = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("index.html").unwrap(), &mut guide)
+            .unwrap();
+        assert!(guide.contains("href=\"sub/index.html\""), "{guide}");
+        let mut sub = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("sub/index.html").unwrap(), &mut sub)
+            .unwrap();
+        assert!(sub.contains("href=\"child.md.html\""), "{sub}");
+    }
+
+    #[test]
+    fn query_colon_and_entities_are_not_external_links() {
+        assert_eq!(
+            normalize_relative("docs/a.md", "b.md?t=12:30").as_deref(),
+            Some("docs/b.md")
+        );
+        assert!(normalize_relative("docs/a.md", "https://example.com/x").is_none());
+        assert!(normalize_relative("docs/a.md", "javascript:alert(1)").is_none());
+        assert_eq!(
+            normalize_relative("docs/a.md", "a&amp;b.md").as_deref(),
+            Some("docs/a&amp;b.md")
+        );
+    }
+
+    #[test]
+    fn build_zip_decodes_gbk_html_and_escapes_titles() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let (gbk_html, _, _) = encoding_rs::GBK.encode(
+            "<!doctype html><html><head><meta charset=\"gbk\"><title>中文页面</title></head><body><a href=\"doc.md\">文档</a></body></html>",
+        );
+        std::fs::write(root.join("page.html"), &gbk_html).unwrap();
+        std::fs::write(root.join("doc.md"), "# 文档\n\n[页面](page.html)\n").unwrap();
+        std::fs::write(root.join("rock&roll.md"), "# title\n").unwrap();
+        let built = build_zip(root, "doc.md", true, "xcode", "light").unwrap();
+        // Linked GBK HTML should be decoded, have links rewritten and carry a UTF-8 meta.
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(&built.temp).unwrap()).unwrap();
+        let names: Vec<String> = (0..archive.len())
+            .map(|index| archive.by_index(index).unwrap().name().unwrap().to_string())
+            .collect();
+        assert!(names.iter().any(|name| name == "page.html"), "{names:?}");
+        assert!(names.iter().any(|name| name == "index.html"), "{names:?}");
+        let mut page = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("page.html").unwrap(), &mut page)
+            .unwrap();
+        assert!(page.contains("charset=\"utf-8\""), "{page}");
+        assert!(page.contains("index.html"), "{page}");
+        assert!(page.contains("中文页面"), "{page}");
+        let no_head = normalize_html_charset("<html><body>中文</body></html>");
+        assert!(no_head.starts_with("<meta charset=\"utf-8\">"), "{no_head}");
+
+        assert_eq!(
+            escape_html_attr("<b>\"'&.md"),
+            "&lt;b&gt;&quot;&#39;&amp;.md"
+        );
+        let built_title = build_zip(root, "rock&roll.md", true, "xcode", "light").unwrap();
+        let mut archive =
+            zip::ZipArchive::new(std::fs::File::open(&built_title.temp).unwrap()).unwrap();
+        let mut index = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("index.html").unwrap(), &mut index)
+            .unwrap();
+        assert!(index.contains("<title>rock&amp;roll.md</title>"), "{index}");
+        assert!(!index.contains("<title>rock&roll.md</title>"), "{index}");
+    }
+
+    #[test]
+    fn build_zip_encodes_hash_and_ampersand_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::write(root.join("a#b.md"), "# hash\n").unwrap();
+        std::fs::write(root.join("a&b.md"), "# amp\n").unwrap();
+        std::fs::write(root.join("doc.md"), "[hash](a%23b.md) [amp](a&amp;b.md)\n").unwrap();
+        let built = build_zip(root, "doc.md", true, "xcode", "light").unwrap();
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(&built.temp).unwrap()).unwrap();
+        let mut index = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("index.html").unwrap(), &mut index)
+            .unwrap();
+        assert!(index.contains("href=\"a%23b.md.html\""), "{index}");
+        assert!(index.contains("href=\"a%26b.md.html\""), "{index}");
     }
 }

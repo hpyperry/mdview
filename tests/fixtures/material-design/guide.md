@@ -1,14 +1,14 @@
 # Material 3 指南
 
-这是生产迁移复测夹具，用于检查 **Material 3 + GitHub 浅色 / Dracula 深色**、字体与组件状态层。
+这是统一 Material 3 设计语言的生产复测夹具，用于检查 **雾蓝灰低饱和种子色**、字体、统一中性底块的按类型文件图标与组件状态层。
 
 ## 代码与表格
 
 | 元素 | 预期 |
 |---|---|
-| 主岛 | 中性边框、16px 圆角 |
-| 链接 | 蓝色 `#0969da`（浅色）/ 紫色 `#bd93f9`（深色） |
-| 错误 | 红色 `#cf222e`（浅色）/ `#ff5555`（深色） |
+| 主岛 | 无边框、28px 圆角、surface-container-lowest |
+| 链接 | 雾蓝灰 `#4F5F73`（浅色）/ `#B9C8DD`（深色） |
+| 错误 | 红色 `#B3261E`（浅色）/ `#F2B8B5`（深色） |
 
 ```rust
 fn main() {
@@ -16,10 +16,10 @@ fn main() {
 }
 ```
 
-> 引用块使用 accent container 底色与 4px 强调边。
+> 引用块使用 surface-container 底色与 4px primary 强调边。
 
 > [!NOTE]
-> 提示块同样跟随 Material 3 色彩角色。
+> 提示块使用 secondary-container tonal 底色。
 
 - [x] Roboto 与 Roboto Mono 内嵌
 - [x] Material Symbols Rounded 全量内嵌

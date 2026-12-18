@@ -31,7 +31,7 @@
 | 依赖边界 | 允许成熟 crate；Cargo.lock 入库；运行时仍完全离线 | ADR 0004 |
 | 平台 | macOS arm64、Linux x86_64/arm64（musl 静态）、Windows x86_64（静态 CRT） | ADR 0004 |
 | 服务器契约 | 保留旧 URL/CLI；新增 Trust 与安全级别参数 | ADR 0004 / 0006 |
-| Markdown 解析器 | comrak 0.56 + 必要的安全/视觉自定义层 | [ADR 0040](adr/0040-comrak-as-baseline.md) |
+| Markdown 解析器 | comrak 1.4 + 必要的安全/视觉自定义层 | [ADR 0040](adr/0040-comrak-as-baseline.md) |
 | 语义基准 | **comrak 行为**；扩展集含表格、任务列表、脚注、提示块、定义列表、emoji、上下标、高亮/插入/剧透、数学标记与标题 id；`data:image/*` 放行、`vscode:` 链接拒绝 | ADR 0040 |
 | 视觉基准 | Material 3：浅色 GitHub 配色 + 深色 Dracula 配色，单一 Material 风格 × 三态明暗；保留文档站外壳、最多 1200px 阅读行与 16px 正文；内嵌 Roboto / Roboto Mono 与全量 Material Symbols Rounded 字体；代码高亮继续用 VS Code CSS/配色 | ADR 0008 / [0028](adr/0028-full-width-shell-and-toc-split.md) / [0042](adr/0042-material-design-system.md) |
 | 代码高亮 | 内嵌完整 highlight.js，浏览器端；沿用 VS Code 的 highlight.css | ADR 0038 |
@@ -59,7 +59,7 @@ mdview --root docs --host 127.0.0.1
 |---|---|
 | HTTP | axum 0.8 + tokio 1 |
 | CLI | clap 4 |
-| Markdown | comrak 0.56（无 syntect；扩展集见 [ADR 0040](adr/0040-comrak-as-baseline.md)） |
+| Markdown | comrak 1.4（无 syntect；扩展集见 [ADR 0040](adr/0040-comrak-as-baseline.md)） |
 | front matter | comrak 扩展消费/省略（ADR 0040），不渲染 YAML 表格 |
 | 配置/Trust | `directories` + serde + TOML |
 | 文件遍历/搜索 | `walkdir` + 标准库；搜索行为与旧版一致 |
@@ -118,7 +118,7 @@ CLI：
 
 ### 6.1 语义基准：comrak
 
-以 comrak 0.56 的解析与输出为准（[ADR 0040](adr/0040-comrak-as-baseline.md)），
+以 comrak 1.4 的解析与输出为准（[ADR 0040](adr/0040-comrak-as-baseline.md)），
 不再逐字节对照 VS Code 的 markdown-it：
 
 - 强调、Setext、引用定义、front matter、URL 与 alt 全部采用 comrak 行为。

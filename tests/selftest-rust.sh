@@ -184,12 +184,13 @@ FOLDER_ROW="$(printf '%s' "$HOME_HTML" | perl -0ne 'print $1 if /(<div class="di
 chk "文件夹行带大小占位" "$FOLDER_ROW" 'class="meta-size">—</span>'
 chk "文件夹行显示时间" "$FOLDER_ROW" 'class="meta-time">'
 chk "文件夹图标保持线性" "$FOLDER_ROW" 'class="file-icon folder"'
-nchk "文件夹不使用彩色类型图标" "$FOLDER_ROW" 'file-type-icon'
-chk "目录按类型显示 Markdown 图标" "$HOME_HTML" 'file-type-icon-markdown'
-chk "目录按类型显示 TypeScript 图标" "$HOME_HTML" 'file-type-icon-typescript'
-chk "目录按类型显示 HTML 图标" "$HOME_HTML" 'file-type-icon-html'
-chk "目录按类型显示 CSS 图标" "$HOME_HTML" 'file-type-icon-css'
-chk "目录按类型显示图片图标" "$HOME_HTML" 'file-type-icon-image'
+nchk "文件夹不使用类型图标" "$FOLDER_ROW" 'file-type-icon'
+nchk "目录图标不按类型区分底色类" "$HOME_HTML" 'file-icon--'
+chk "目录按类型显示 Markdown 图标" "$HOME_HTML" 'file-type-icon file-type-icon-markdown'
+chk "目录按类型显示 TypeScript 图标" "$HOME_HTML" 'file-type-icon file-type-icon-typescript'
+chk "目录按类型显示 HTML 图标" "$HOME_HTML" 'file-type-icon file-type-icon-html'
+chk "目录按类型显示 CSS 图标" "$HOME_HTML" 'file-type-icon file-type-icon-css'
+chk "目录按类型显示图片图标" "$HOME_HTML" 'file-type-icon file-type-icon-image'
 nchk "目录类型图标无外链" "$HOME_HTML" '<image'
 nchk "目录无项目统计" "$HOME_HTML" '个项目'
 chk "文件夹打包下载入口" "$HOME_HTML" 'sub/?download=zip'
@@ -236,7 +237,7 @@ chk "源码页行数标签" "$SRC" '3 行'
 chk "源码页文件信息" "$SRC" 'class="island-meta"'
 chk "源码页行锚点" "$SRC" 'id="L1"'
 chk "源码页内容" "$SRC" "hello"
-chk "源码页有下载入口" "$SRC" "?download=1"
+nchk "源码页无下载入口" "$SRC" "?download=1"
 chk "源码页岛清单" "$SRC" 'data-islands="appearance nav search islandhead more totop filetools source minimap"' 
 nchk "源码页不挂 TOC 岛" "$SRC" ' totop toc'
 
@@ -269,7 +270,7 @@ chk "raw 原文" "$RAW" "# Hello"
 nchk "raw 不渲染" "$RAW" "<strong>bold</strong>"
 chk "raw 行锚点" "$RAW" 'id="L1"'
 chk "raw 回渲染链接" "$RAW" '预览'
-chk "raw 有下载入口" "$RAW" "?download=1"
+nchk "raw 无下载入口" "$RAW" "?download=1"
 chk "raw 有查找面板" "$RAW" 'id="find-panel"' 
 LINE5_SRC="$(sed -n '5p' "$ROOT/a.md")"
 chk "raw 第 5 行内容一致" "$RAW" "$LINE5_SRC"
@@ -566,6 +567,7 @@ chk "超限 Markdown raw 也是轻量源码" "$(curl -s "$MPB/huge.md?raw=1")" '
 HUGE_RS="$(curl -s "$MPB/huge.rs")"
 nchk "超限源码页不强制下载" "$(header "$MPB/huge.rs" content-disposition)" "attachment"
 chk "超限源码页轻量模式" "$HUGE_RS" 'data-source-lite="1"'
+chk "轻量源码页保留下载入口" "$HUGE_RS" "?download=1"
 nchk "轻量源码页不加载高亮" "$HUGE_RS" '/_assets/highlight.js'
 nchk "轻量源码页无 minimap" "$HUGE_RS" 'minimap'
 nchk "轻量源码页无页内检索" "$HUGE_RS" 'id="find-open"'

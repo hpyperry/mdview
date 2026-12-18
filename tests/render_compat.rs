@@ -388,10 +388,12 @@ fn front_matter_is_consumed() {
 }
 
 #[test]
-fn empty_front_matter_is_not_consumed() {
-    // comrak's front matter extension needs content between the delimiters.
+fn empty_front_matter_is_consumed() {
+    // comrak 1.4 treats an empty delimiter block as empty front matter.
     let out = r("---\n---\n");
-    assert_eq!(out.matches("<hr").count(), 2, "{out}");
+    assert_eq!(out, "");
+    let spaced = r("--- \n---\t\n");
+    assert_eq!(spaced, "");
 }
 
 // ---------------------------------------------------------------------------
@@ -462,6 +464,13 @@ fn literal_percent_round_trips() {
     assert!(r("![x](my%2520file.png)").contains("src=\"/docs/my%20file.png\""));
     assert!(r("[x](a%2523b.md)").contains("href=\"/docs/a%23b.md\""));
     assert!(r("[x](100%25.png)").contains("href=\"/docs/100%25.png\""));
+}
+
+#[test]
+fn query_only_link_keeps_document_path() {
+    let html = r("[raw](?raw=1) [dl](?download=1#L2)");
+    assert!(html.contains("href=\"/docs/a.md?raw=1\""), "{html}");
+    assert!(html.contains("href=\"/docs/a.md?download=1#L2\""), "{html}");
 }
 
 #[test]

@@ -313,7 +313,7 @@ create_formatter!(MvFormatter<RenderCtx>, {
             context.write_str("</a>")?;
         }
     },
-    NodeValue::Strikethrough => |context, node, entering| {
+    NodeValue::Strikethrough(_) => |context, node, entering| {
         let _ = node;
         if entering {
             context.write_str("<s>")?;
@@ -333,9 +333,10 @@ create_formatter!(MvFormatter<RenderCtx>, {
         let Some(row) = node.parent() else {
             return Ok(ChildRendering::HTML);
         };
-        let NodeValue::TableRow(in_header) = row.data().value else {
+        let NodeValue::TableRow(table_row) = &row.data().value else {
             return Ok(ChildRendering::HTML);
         };
+        let in_header = table_row.header;
         let Some(table) = row.parent() else {
             return Ok(ChildRendering::HTML);
         };
@@ -411,6 +412,18 @@ fn rewrite_target(target: &str, doc_rel: &str) -> String {
         return target.to_string();
     }
     let (path, suffix) = split_suffix(target);
+    if path.is_empty() {
+        let encoded_doc = doc_rel
+            .split('/')
+            .filter(|segment| !segment.is_empty())
+            .map(|segment| utf8_percent_encode(segment, URL_SEGMENT_SET).to_string())
+            .collect::<Vec<_>>()
+            .join("/");
+        if !encoded_doc.is_empty() {
+            return format!("/{encoded_doc}{suffix}");
+        }
+        return target.to_string();
+    }
     let Some(decoded) = decode_twice(path) else {
         return target.to_string();
     };

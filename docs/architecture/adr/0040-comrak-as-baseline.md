@@ -17,7 +17,7 @@ ADR 0005 以本机 VS Code 1.142.0 的 markdown-it 14.3.2 实测输出为语义�
 
 ## 决定
 
-1. **语义基准是 comrak 0.56 的解析与输出**。不再声称与 markdown-it 或 VS Code 逐字节
+1. **语义基准是 comrak 1.4 的解析与输出**（2026-12-18 由 0.56 升级；空 front matter 块按 1.4 消费为空输出，表单/表格等边缘差异以 golden 为准）。不再声称与 markdown-it 或 VS Code 逐字节
    一致；`www.` 链接化、全角标点、引用定义、alt 文本、front matter 消费都直接采用
    comrak 行为，不再单列 deviation。comrak 升级时以 golden 差异为准做迁移。
 2. **启用的扩展**：`table`、`strikethrough`、`autolink`、`tasklist`、`superscript`、
