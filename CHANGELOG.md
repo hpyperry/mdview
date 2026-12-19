@@ -3,6 +3,49 @@
 > 项目自 2026-12-19 起由 `mdview` 更名为 `mirador`（不做旧名兼容）；以下 3.3.0 及
 > 更早版本记录、`docs/releases/`、`docs/archive/` 与 ADR 正文保留当时的旧名与示例。
 
+## 3.4.0（2026-12-19）
+
+### 更名与重新定位
+
+- **项目更名为 mirador**：`mdview` 正式更名为 `mirador`，不做旧名兼容。Cargo 包名、
+  二进制、配置目录、环境变量（`MIRADOR_*`）、内部查询标记 `__mirador`、本地存储
+  `mirador-theme`、离线包 `_mirador/`、构建占位符与 GitHub 仓库地址统一为新名；
+  历史文档、旧发布说明与 ADR 正文保留当时的 `mdview` 称呼。
+- **定位调整为只读目录/工作区浏览服务器**：README、架构总览与功能矩阵改为
+  “单文件、离线、零外部请求的只读目录/工作区浏览服务器，Markdown 是一等渲染能力”，
+  覆盖目录、搜索、Markdown、源码、HTML/媒体、压缩包与导出整条浏览主线。
+
+### 浏览器基线
+
+- **Chromium 111 基线（F-93，ADR 0046）**：最低支持版本从 Chromium 88 提升到 111；
+  JS/CSS 构建 target 固定 `chrome111` 并重建 `assets/highlight.min.js`。≤111 的
+  `color-mix()`/`@container`/`:has()`/`dvh`/`overflow: clip` 可直接使用，>111 的
+  `light-dark()`/`text-wrap`/`subgrid`/`@starting-style`/完整 CSS 嵌套等由
+  `tests/check-css-baseline.mjs` 与 `tests/check-js-baseline.mjs` 拦截；保留
+  `color-mix()`/`dvh` 与缺失可选 API 的低成本回退。CI 增加真实 Chromium 111 门禁
+  与 109/105 诊断。
+
+### 文档、夹具与测试
+
+- **文档与 ADR 重整**：删除偏离当前实现或只含旧版本测量快照的 ADR，保留 22 篇现行
+  ADR 并清理旧名与过期引用；删除旧日期验收报告、旧截图、已完成计划与非现行调研，
+  `docs/testing/reports/` 改为可选人工验收模板，自动结果统一记录在
+  `docs/testing/selftest.md`。
+- **按功能模块重建夹具与自动测试**：夹具拆为 `markdown`/`directory`/`search`/
+  `source`/`encoding`/`layout`/`navigation`/`html`/`archives`/`media`/`export`/
+  `security`/`baseline` 13 个模块，统一 `README.md` + `root/`；新增共享 harness、
+  13 个 `tests/features/*.test.mjs` 与 `tests/run-feature.mjs`，移除旧单体
+  `browser-probe.mjs` 与 `selftest-rust.sh`；`run-all.sh` 与 CI 改为构建 release
+  二进制后运行模块 feature 套件、TTY Trust、视觉巡览、性能预算与 artifact 冒烟。
+
+### 测试
+
+- `cargo test`：140 单元/集成 + 138 渲染兼容 + 32 golden；
+- 模块 feature 测试：13 个模块、170 项断言；TTY 信任 10 项、源码页性能 4 项预算、
+  artifact 冒烟 7 项；
+- 文档链接、CSS/JS 基线与格式/静态检查通过；本地 `bash tests/run-all.sh` 与 PR CI
+  全绿后合并发布。发布说明见 `docs/releases/3.4.0.md`。
+
 ## 3.3.0（2026-12-18）
 
 ### 新增
