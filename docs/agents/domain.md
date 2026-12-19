@@ -42,4 +42,4 @@ language the project doesn't use, or there's a real gap worth recording.
 If your proposal contradicts an existing ADR, surface it explicitly rather than
 silently overriding it:
 
-> _Contradicts ADR-0007 (…), but worth reopening because…_
+> _Contradicts ADR-0006 (…), but worth reopening because…_

@@ -2,7 +2,7 @@
 
 - Status: accepted（已落地：生产样式/模板/图标/测试同步完成）
 - Date: 2026-12-18
-- 取代：[ADR 0042](0042-material-design-system.md) 的第 4 条（GitHub 浅色 + Dracula 深色）与第 6 条中“保留 40 个彩色文件图标”部分；其余仍有效。
+- 取代：早期 Material 3 迁移中的 GitHub 浅色 + Dracula 深色配色与 40 个彩色文件图标方案。
 
 ## 背景
 
@@ -36,9 +36,10 @@ GitHub 蓝与深色 Dracula 紫仍是两套色相，文件类型仍使用 40 个
    区分底色，图标形状本身承担类型识别；未知/无后缀回退 Material Symbols `draft`，
    文件夹保留 Material Symbols `folder` 且共用同一中性底块。其余界面与元信息图标
    继续统一 Material Symbols Rounded。
-5. **字体与基线不变**：继续内嵌 Roboto / Roboto Mono / Material Symbols Rounded，
-   Chromium 88 基线、单文件零外部请求与导出内嵌字体策略不变；正文标题统一 500
-   字重，表格改为横向分隔线与圆角 tonal 容器。
+5. **字体与基线**：继续内嵌 Roboto / Roboto Mono / Material Symbols Rounded，
+   浏览器基线为 Chromium 111（[ADR 0046](0046-browser-baseline-chromium-111.md)），
+   单文件零外部请求与导出内嵌字体策略不变；正文标题统一 500 字重，表格改为横向
+   分隔线与圆角 tonal 容器。
 6. **颜色可调整**：颜色集中在 `web/src/styles/app.css` 的 `:root` 与两份深色 token
    块；后续更换种子色时重新派生整组明暗 color roles 即可，组件不写死色值。
 
@@ -47,12 +48,11 @@ GitHub 蓝与深色 Dracula 紫仍是两套色相，文件类型仍使用 40 个
 - `web/src/styles/app.css` 追加统一 M3 视觉覆盖层并替换全部 color roles/别名与代码
   高亮 token；`src/server.rs::PageMeta`、`list_dir` 与 `file_icons.rs` 改为 tonal
   chips 与“SVG 文件图标 + 统一中性底块”；单测/黑盒/浏览器探针的旧色值、32px 顶栏、
-  表格竖线与图标断言同步更新。原型画廊保留评审时的分类色底稿，生产按后续反馈统一
-  为中性底块。
+  表格竖线与图标断言同步更新。评审原型已删除，生产统一使用中性底块。
 - `assets/file-icons/` 的 40 个 Material Design Icons 单色 SVG 随二进制打包
   （约 29 KB）并计入图标体积；`THIRD-PARTY-NOTICES.md` 与
   `assets/file-icons/LICENSE-material-design-icons.txt` 记录 Apache-2.0 来源。
-- 种子色调整仍需重新生成浅/深/系统深色 token 并同步缩略图/证据；原型与生产共用
-  同一套语义角色。
+- 种子色调整仍需重新生成浅/深/系统深色 token 并同步缩略图/证据；全站共用同一套
+  语义角色。
 - 关联：[生产测试报告](../../testing/reports/browser-report-2026-12-18-material-unified-production.md)
   （原型画廊与原型报告已随 2026-12-19 文档整理删除）。

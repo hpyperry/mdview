@@ -688,4 +688,4 @@ Rust 重写。旧 Python 单文件实现已删除，历史台账见
 ### 已知后果
 
 见 [README 已知限制](README.md#已知限制) 与
-[ADR 0007](docs/architecture/adr/0007-hard-edge-cases-use-comrak.md)。
+ADR 0007。

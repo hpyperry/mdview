@@ -1,6 +1,6 @@
 # 搜索：放行同源表单、覆盖文本文件、文档优先
 
-- Status: accepted；CSP `connect-src` 由 [ADR 0013](0013-full-site-navigation-island.md) 为 `/_nav` 恢复为 `'self'`；搜索结果条目改为整行链接，Markdown 行定位见 [ADR 0014](0014-markdown-line-target.md)；分批扫描与渐进追加见 [ADR 0030](0030-progressive-search-batches.md)，Markdown 扩展名口径见 [ADR 0018](0018-markdown-extension-scope.md)，内部 URL 标记见 [ADR 0017](0017-internal-url-query-disambiguation.md)
+- Status: accepted；CSP `connect-src 'self'` 用于导航与结果追加；搜索结果条目改为整行链接，Markdown 行定位见 [ADR 0014](0014-markdown-line-target.md)；分批扫描与渐进追加见 [ADR 0030](0030-progressive-search-batches.md)，Markdown 扩展名口径见 [ADR 0018](0018-markdown-extension-scope.md)，内部 URL 标记见 [ADR 0017](0017-internal-url-query-disambiguation.md)
 - Date: 2026-10-19
 
 用户反馈页面里的搜索“无法使用”。复现结果是服务端搜索正常，但 CSP 的

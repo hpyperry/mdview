@@ -1,6 +1,6 @@
 # 浏览器兼容基线：Chromium 111
 
-- Status: accepted；取代 [ADR 0024](0024-browser-baseline-chromium-88.md) 的 Chromium 88 基线。CSS 约束由 [`tests/check-css-baseline.mjs`](../../../tests/check-css-baseline.mjs) 执行，JS/构建目标由 [`tests/check-js-baseline.mjs`](../../../tests/check-js-baseline.mjs) 执行。
+- Status: accepted；取代 Chromium 88 基线。CSS 约束由 [`tests/check-css-baseline.mjs`](../../../tests/check-css-baseline.mjs) 执行，JS/构建目标由 [`tests/check-js-baseline.mjs`](../../../tests/check-js-baseline.mjs) 执行。
 - Date: 2026-12-19
 - 关联：Issue [#136](https://github.com/hpyperry/mirador/issues/136)、方案 [`../browser-baseline-111-plan.md`](../browser-baseline-111-plan.md)、调研 [`../../research/browser-baseline-2026-12.md`](../../research/browser-baseline-2026-12.md)
 

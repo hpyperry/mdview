@@ -4,10 +4,8 @@
 不是唯一主题。本术语表描述当前 Rust 实现：Markdown 语义以 comrak 为准
 （[ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md)），正文结构沿用
 VS Code 的 `markdown.css` 并叠加 Material 3 token，裸 HTML 由 Trust 与 CSP 约束。
-旧 Python 实现中已被取代的编码与 data URI 决策，见
-[ADR 0001](docs/architecture/adr/0001-markdown-target-encoding.md) 与
-[ADR 0003](docs/architecture/adr/0003-data-uri-images.md) 的状态说明；旧发布说明、
-归档与 ADR 正文保留更名前的 `mdview` 名称。
+旧 Python 实现中已被取代的编码与 data URI 决策已从现行 ADR 移除；旧发布说明与
+归档保留更名前的 `mdview` 名称。
 
 ## Markdown 语言
 
@@ -479,8 +477,9 @@ _Avoid_: 源码模式、编辑器页
 4 档安全级别）。历史上曾用作 Markdown 语义与视觉基准，现已被
 [ADR 0040](docs/architecture/adr/0040-comrak-as-baseline.md) 取代：语义交给 comrak，
 只保留 `assets/markdown.css`/`highlight.css` 的正文结构样式；页面外壳、阅读排版与
-配色自 [ADR 0008](docs/architecture/adr/0008-docs-shell-and-reading-typography.md) 与
-Material 3 系列 ADR 起就是文档站风格。安全级别的 4 档模型仍沿用。
+配色遵循现行文档站布局与 Material 3 系列 ADR（[ADR 0034](docs/architecture/adr/0034-topbar-title-gap-crumb-island-head.md) /
+[ADR 0036](docs/architecture/adr/0036-wide-content-group.md) /
+[ADR 0045](docs/architecture/adr/0045-unified-material-3-language.md)）。安全级别的 4 档模型仍沿用。
 _Avoid_: 参考实现、标准
 
 **golden 快照**：

@@ -3,9 +3,9 @@
 **Status**: 审计完成（2026-11-04）。只读代码，未修改产品代码。
 **审计快照**: HEAD `ab4d097`（PR #42，含 `fetch_kind` 旧子资源修复）。
 **范围**: HTTP 内容协商、`web/src/` 语法与 Web API、CSS/HTML 特性、测试与构建产物。
-**基线**: 审计时 [ADR 0022](../architecture/adr/0022-browser-baseline-chromium-86.md) 承诺
-Chromium 86+；2026-11-04 已由 [ADR 0024](../architecture/adr/0024-browser-baseline-chromium-88.md)
-提升到 **Chromium 88**（PR #47）。本文保留审计时的 86 表述作为历史语境。
+**基线**: 审计时早期 ADR 0022 承诺 Chromium 86+；2026-11-04 曾提升到 Chromium 88
+（PR #47）。本文保留审计时的 86/88 表述作为历史语境；早期 ADR 0022/0024 已移除，
+现行基线为 Chromium 111（[ADR 0046](../architecture/adr/0046-browser-baseline-chromium-111.md)）。
 
 ## TL;DR
 
@@ -407,8 +407,8 @@ curl -sS -D - -o /dev/null -H 'Sec-Fetch-Dest: script' http://127.0.0.1:8003/doc
 
 ## 10. 参考来源
 
-- [ADR 0024：浏览器兼容基线 Chromium 88](../architecture/adr/0024-browser-baseline-chromium-88.md)
-- [ADR 0022：浏览器兼容基线 Chromium 86（历史）](../architecture/adr/0022-browser-baseline-chromium-86.md)
+- ADR 0024：浏览器兼容基线 Chromium 88
+- ADR 0022：浏览器兼容基线 Chromium 86（历史）
 - [Chromium 基线复测文档](../../tests/fixtures/chromium-baseline/README.md)
 - [MDN：`Sec-Fetch-Dest`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Dest)
 - [MDN：`:modal`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:modal)

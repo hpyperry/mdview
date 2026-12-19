@@ -95,14 +95,14 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 
 1. [`docs/architecture/overview.md`](docs/architecture/overview.md) 与
    [`docs/architecture/adr/README.md`](docs/architecture/adr/README.md)：当前架构与
-   全部 ADR 的状态索引；被取代或部分取代的 ADR 只作历史背景，不按它们改当前代码。
+   现行 ADR 索引。与当前实现不一致的历史 ADR 已删除，编号不复用。
 2. 现行 ADR：`0040`（comrak 语义基准与扩展集）、`0006`（裸 HTML 透传与 Trust/CSP）、
-   `0009`（搜索与同源表单）、`0011`（大源码分块）、`0012`/`0013`/`0020`（岛屿前端与
-   全站导航）、`0014`（搜索行定位）、`0016`/`0021`（压缩包）、`0017`（内部 URL 标记）、
-   `0018`（Markdown 扩展名）、`0019`（编码检测）、`0024`（Chromium 88 历史基线，已由
-   `0046` 取代）、`0025`（HTML 第二 origin）、`0027`/`0034`（页头结构）、`0028`/`0036`
-   （宽屏布局）、`0030`（搜索分批）、`0038`（资源按需加载）、`0041`（媒体预览）、
-   `0042`/`0043`/`0045`（Material 3 视觉系统）、`0044`（超大文件轻量源码）、`0046`
+   `0009`（搜索与同源表单）、`0011`/`0035`（大源码分块与 Worker）、`0020`（全站导航
+   分层预载）、`0014`（搜索行定位）、`0016`/`0021`（压缩包）、`0017`（内部 URL 标记）、
+   `0018`（Markdown 扩展名）、`0019`（编码检测）、`0025`（HTML 第二 origin）、
+   `0034`（顶栏文件名 + 缝隙面包屑 + 主岛功能区）、`0029`/`0036`（固定主岛与宽屏布局）、
+   `0030`（搜索分批）、`0038`（资源按需加载）、`0041`（媒体预览）、`0043`/`0045`
+   （home 入口与 Material 3 视觉系统）、`0044`（超大文件轻量源码）、`0046`
    （Chromium 111 基线）。
 3. `docs/research/comrak-vs-markdown-it.md`：P0 差分证据；历史重写计划与旧实现归档在
    `docs/archive/`。
@@ -271,7 +271,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
     `data-style="classic"` / `mirador-style`。半透明层次用
     `--topbar-bg`/`--surface-translucent`/`--accent-wash`/`--hover`。
     详见 [ADR 0046](docs/architecture/adr/0046-browser-baseline-chromium-111.md) 与
-    [ADR 0042](docs/architecture/adr/0042-material-design-system.md) 与 [ADR 0045](docs/architecture/adr/0045-unified-material-3-language.md)。
+    [ADR 0045](docs/architecture/adr/0045-unified-material-3-language.md)。
 
 24. **资源加载与压缩**：highlight.js/highlight.css 只在源码页与含 `<pre>` 的文档
     加载，无代码页面不加载；文本响应走 gzip/br（tower-http），二进制不压缩并保留

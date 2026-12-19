@@ -5,8 +5,9 @@
 
 ## 背景
 
-某个长期开发的工作副本里，`target/` 到了 7.7 GB，而交付物
-`target/release/mdview` 只有 4.3 MB。分解后：
+某个长期开发的工作副本里，`target/` 到了 7.7 GB，而当时的交付物
+`target/release/mirador` 只有 4.3 MB（后续内嵌字体与图标后约 14 MB，不影响本
+决策）。分解后：
 
 | 路径 | 大小 | 内容 |
 |---|---|---|
@@ -80,6 +81,6 @@
 
 - 独立 `CARGO_TARGET_DIR` 干净构建，复现上面的基线表（三档）；
 - `cargo test --locked` 全绿；
-- `otool -l target/debug/deps/mdview-*.o | grep -c __debug_line` ≥ 1
+- `otool -l target/debug/deps/mirador-*.o | grep -c __debug_line` ≥ 1
   （Linux 用 `readelf -S`），确认行号表仍在；`debug = 0` 时该值为 0；
 - `node tests/check-doc-links.mjs` 通过。

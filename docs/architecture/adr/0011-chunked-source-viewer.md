@@ -20,7 +20,7 @@ JS 再取的降级：无 JS 或 JS 失败时页面会被截断。因此目标改
    `content-visibility: auto` + `contain-intrinsic-height` 跳过离屏块的布局与绘制。
    行高固定为 21px，保证滚动条高度与块内定位稳定。
 2. **无 JS 全文可读**：初始 HTML 就包含完整源码、行号与总行数；不依赖 fetch、
-   不依赖 `?text=1`。CSP 因此不放宽 `connect-src`。
+   不依赖 `?text=1`（`connect-src 'self'` 只用于导航/导出等前端请求）。
 3. **渐进增强**：`web/src/islands/source.ts` 只对可见/邻近块创建 `id="L<n>"` 行号锚点，
    并处理 `#L<n>` 深链（按行号定位块、滚动到该行、给行号与代码行加目标高亮）。
    未浏览到的块不产生行号 DOM。

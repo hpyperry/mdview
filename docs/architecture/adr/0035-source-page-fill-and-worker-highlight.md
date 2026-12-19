@@ -23,7 +23,7 @@
    `/_assets/hlworker.js`，3 秒超时；超时或报错时终止 Worker、回落纯文本，并在
    下一次请求时重建。小代码块仍在主线程同步高亮。
    - Worker 由 `web/build.mjs` 复用 `assets/highlight.min.js` 生成，不引入新依赖；
-   - `MDVIEW_WEB_PREBUILT` 路径也会复制 `hlworker.js`；
+   - `MIRADOR_WEB_PREBUILT` 路径也会复制 `hlworker.js`；
    - CSP 增加 `worker-src 'self'`，`script-src` 仍只信任 per-page nonce，
      不使用 `blob:`，也不放宽到 `'self'`/`'unsafe-inline'`；
    - Worker 输出再写回 `<code>`，只接受 JSON 的 `html` 字段，失败即回落。
@@ -32,8 +32,8 @@
 
 - 二进制多内嵌一份约 1 MB 的 worker 资产；换来主线程不因 1 MB 压缩文件卡住。
 - 超大 Markdown 围栏代码块仍走“高亮已关闭”（语言条有提示），暂未迁移到 Worker。
-- Chromium 88 基线不变；`Worker`、`postMessage`、`ObjectURL` 均不在使用范围内
-  （worker 从同源 URL 加载）。
+- 浏览器基线见 [ADR 0046](0046-browser-baseline-chromium-111.md)；worker 从同源
+  URL 加载，不使用 `blob:`/`ObjectURL`。
 
 ## 测试
 

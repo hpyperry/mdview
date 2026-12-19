@@ -20,7 +20,7 @@ cargo build --release
 
 修复在 `web/src/styles/app.css`：引用块上下内边距改为对称的 8px，并清掉
 `:first-child` / `:last-child` 在块内的上下外边距。`assets/markdown.css` 的
-引用块样式跟随现行 Material 3 视觉层（[ADR 0008](../../../docs/architecture/adr/0008-docs-shell-and-reading-typography.md) / [ADR 0045](../../../docs/architecture/adr/0045-unified-material-3-language.md)）。
+引用块样式跟随现行 Material 3 视觉层（[ADR 0045](../../../docs/architecture/adr/0045-unified-material-3-language.md)）。
 
 ## 复测步骤
 

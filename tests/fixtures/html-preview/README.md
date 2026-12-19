@@ -1,8 +1,8 @@
 # HTML 手动测试夹具
 
-用于手动验证 [ADR 0015](../../../docs/architecture/adr/0015-html-file-preview-and-sandbox.md)
-的 trusted 原文，以及 [ADR 0025](../../../docs/architecture/adr/0025-html-second-origin.md)
-的未信任 HTML 第二 origin。所有资源都在本地，不需要外网。
+用于手动验证 [ADR 0025](../../../docs/architecture/adr/0025-html-second-origin.md)
+与 [ADR 0006](../../../docs/architecture/adr/0006-html-trust-and-csp.md) 约束下的
+trusted 原文与未信任 HTML 第二 origin。所有资源都在本地，不需要外网。
 
 ## 启动
 

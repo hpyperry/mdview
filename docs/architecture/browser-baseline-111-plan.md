@@ -135,7 +135,7 @@
    - 更新 `web/build.mjs`、`tools/build-assets` target 为 `chrome111`，重建高亮 bundle；
    - 重写 CSS 基线检查 + 新增 JS API 基线检查/构建产物语法检查；
    - 建立 111/109/105 Chromium snapshot 运行脚本 + `browser-probe` 参数化/能力跳过 + fallback 模拟组；
-   - 新 ADR（取代/扩展 ADR 0024）、更新 AGENTS/F-93 等文档；写 111 probe fixture。
+   - 新 ADR 0046（取代 Chromium 88 基线）、更新 AGENTS/F-93 等文档；写 111 probe fixture。
    - 验收：最新 Chrome 全绿；111 关键探针全绿；静态检查通过；109/105 诊断基线记录。
 
 2. **批次 1：CSS 主题与布局能力**（行为等价优先）
@@ -160,4 +160,4 @@
 3. **低版本 105/109 的实际退化**：`color-mix` token/`dvh`/View Transition 回退后预计仅少渐变或动画；若测试发现其它 110/111-only 用法（如 `@container` 在 105 支持，但厂商裁功能无法预测），按“诊断结果决定是否加 `@supports`”处理，不扩大支持承诺。
 4. **旧兜底清理力度**：保留 `requestIdleCallback`/`IntersectionObserver`/`ResizeObserver`/剪贴板等低成本 guard 以免跨浏览器回归；只清理与 88 绑定的测试/注释/门禁，不批量删逻辑。
 5. **视觉变更**：`color-mix` 计算色与原 rgba 可能因舍入/色彩空间不同出现细微差异；先按等价公式验证计算值，再做截图评审；若需视觉升级另开设计变更，不混进基线升级 PR。
-6. **文档/测试计数**：`run-all.sh` 的套件计数、`features.md` 的“88 基线”表述、AGENTS 硬约束 23、ADR 0024/0042/0045、夹具 README、`tests/README.md`、CHANGELOG 等全部需要随批次更新，避免测试/文档自相矛盾。
+6. **文档/测试计数**：`run-all.sh` 的套件计数、`features.md` 的“88 基线”表述、AGENTS 硬约束 23、ADR 0045/0046、夹具 README、`tests/README.md`、CHANGELOG 等全部需要随批次更新，避免测试/文档自相矛盾。

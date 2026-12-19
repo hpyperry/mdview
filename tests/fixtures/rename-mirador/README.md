@@ -37,7 +37,11 @@ cargo build --release
 
 7. 操作：在仓库根运行 `rg -n 'mdview|MDVIEW'`。
    预期：活跃代码、测试与现行文档无旧名；只在 `docs/archive/`、`docs/releases/`、
-   旧版 `CHANGELOG.md` 记录、ADR 历史正文、迁移说明和二进制示例夹具中保留旧名。
+   旧版 `CHANGELOG.md` 记录、迁移说明和二进制示例夹具中保留旧名。
+
+8. 操作：检查 `docs/architecture/adr/` 与 `docs/architecture/adr/README.md`。
+   预期：只保留与当前实现一致的 26 篇 ADR；已被取代或与实现偏离的历史 ADR 已移除，
+   索引中的链接全部可解析，剩余 ADR 不再引用已删除的 ADR 或旧名。
 
 ## 自动化覆盖
 

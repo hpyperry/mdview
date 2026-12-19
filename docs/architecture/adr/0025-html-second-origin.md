@@ -1,22 +1,22 @@
 # 未信任 HTML：第二 origin 静态镜像
 
-- Status: accepted；取代 [ADR 0015](0015-html-file-preview-and-sandbox.md) 里“未信任根 = mdview 外壳 + sandbox iframe”的默认路径；trusted 根的原文直出与 `--safe` 规则不变。裸 HTML 的 Trust/CSP 仍由 [ADR 0006](0006-html-trust-and-csp.md) 约束。
+- Status: accepted；取代早期“未信任根 = mirador 外壳 + sandbox iframe”的路径；trusted 根的原文直出与 `--safe` 规则不变。裸 HTML 的 Trust/CSP 仍由 [ADR 0006](0006-html-trust-and-csp.md) 约束。
 - Date: 2026-11-06
 
 ## 背景
 
-ADR 0015 把未信任根的独立 `.html` 放进 `sandbox="allow-scripts …"` 的 iframe，
+早期方案把未信任根的独立 `.html` 放进 `sandbox="allow-scripts …"` 的 iframe，
 没有 `allow-same-origin`。这个选择把文档变成 opaque origin，于是：
 
 - `localStorage` / `sessionStorage` 读取直接抛 `SecurityError`；
 - `navigator.serviceWorker` 被禁用；
-- `<script type="module">`、`fetch()` 与相对 JS/CSS 走 CORS，mdview 不返回
+- `<script type="module">`、`fetch()` 与相对 JS/CSS 走 CORS，mirador 不返回
   `Access-Control-Allow-Origin`，模块脚本被拦；
 - 外壳的“新标签页”指向 `?view=1`，仍然是同一个 sandbox，无法逃逸。
 
-2026-11 的兼容性修复（PR #42）只改了子资源 MIME，没有引入沙箱；沙箱来自
-ADR 0015，首次发布在 2.0.1。实际应用型 HTML（模块脚本、PWA、存储、同源 fetch）
-在 sandbox 里无法运行，这不是兼容性补丁能解决的。
+2026-11 的兼容性修复（PR #42）只改了子资源 MIME，没有引入沙箱；沙箱来自早期
+未信任 HTML 方案，首次发布在 2.0.1。实际应用型 HTML（模块脚本、PWA、存储、
+同源 fetch）在 sandbox 里无法运行，这不是兼容性补丁能解决的。
 
 ## 决定
 
@@ -26,7 +26,7 @@ ADR 0015，首次发布在 2.0.1。实际应用型 HTML（模块脚本、PWA、�
 - 未信任根的 `/x.html` 返回 **302**，`Location` 指向
   `http://<当前请求 Host>:<HTML 端口>/x.html`。
 - 第二 origin 是**只读静态镜像**：整个服务根按真实 MIME 返回，GET/HEAD；
-  不挂 mdview 外壳、导航、搜索、`__mdview` 内部路由与内嵌资产。
+  不挂 mirador 外壳、导航、搜索、`__mirador` 内部路由与内嵌资产。
 - HTML 在第二 origin 以原文顶层运行；不同端口是不同 origin，因此
   `localStorage` / `sessionStorage` / Service Worker / module / 同源 fetch 都按正常
   站点工作，但读不到主 origin 的存储与接口。
@@ -62,16 +62,16 @@ ADR 0015，首次发布在 2.0.1。实际应用型 HTML（模块脚本、PWA、�
   `starts_with(root)`，损坏/越界路径返回纯文本 4xx。
 - 目录请求返回 404，不提供第二套目录 UI；`/_nav`、`/search`、`/_assets/*`
   没有内部路由，只有真实同名文件才会命中。
-- 不返回 mdview 的 nonce/CSP；只在 SVG 上保留
+- 不返回 mirador 的 nonce/CSP；只在 SVG 上保留
   `CSP: sandbox allow-top-navigation-by-user-activation`。
 - 端口隔离不等于内容隔离：第二 origin 能读**整个服务根**（包括隐藏文件与
   `.git`），和普通静态服务器一致。不要在含机密的根里运行未信任 HTML，或使用
   `--safe`。
 - 端口隔离不等于 cookie 隔离：cookie 按 domain 共享，第二 origin 的页面仍能
-  带上主 origin 的 cookie。mdview 自身不设 cookie。
+  带上主 origin 的 cookie。mirador 自身不设 cookie。
 - 反向代理只转发了主端口时，第二端口不可达；需要单独暴露，或只在本地使用。
-  HTTPS 终止在主 origin、第二 origin 仍是 HTTP 时，顶层跳转可用，但跨 origin
-  的 fetch/module 可能受混合内容限制。
+  启用 TLS 时第二 origin 使用同一证书 HTTPS 监听（`--tls-cert`/`--tls-key`）；
+  只终止主 origin 的代理配置会让第二 origin 不可达，需要一并转发。
 
 ## 考虑过的替代方案
 
@@ -79,8 +79,8 @@ ADR 0015，首次发布在 2.0.1。实际应用型 HTML（模块脚本、PWA、�
 - **未信任根也在主 origin 直出原文**：最简单，但未信任 HTML 能读主 origin 的
   存储与接口，等于取消 Trust 门控。
 - **默认只给源码，要运行必须 `--trust`**：安全，但应用型 HTML 仍然点开不能跑。
-- **原生打开 `file://`**：Web 页面不能直接跳 `file://`；需要 mdview 调系统命令，
-  只对运行 mdview 的机器有效，手机/局域网无效。
+- **原生打开 `file://`**：Web 页面不能直接跳 `file://`；需要 mirador 调系统命令，
+  只对运行 mirador 的机器有效，手机/局域网无效。
 - **第二 origin（采用）**：同时得到可运行的静态站点与 origin 级隔离；代价是第二个
   端口、反向代理配置和按端口变化的存储。
 

@@ -1,14 +1,15 @@
 # 右侧 TOC 目录岛浏览器验收报告（2026-11-06）
 
 关联：[Issue #63](https://github.com/hpyperry/mirador/issues/63) ·
-PR #64（待建） · [ADR 0026](../../architecture/adr/0026-toc-island-layout.md)。
-功能：F-50 / F-51 / F-52；附 F-95 工具栏完成反馈。
+PR #64（待建）。功能：F-50 / F-51 / F-52；附 F-95 工具栏完成反馈。
+现行 TOC 布局规则以 [ADR 0036](../../architecture/adr/0036-wide-content-group.md) 与
+`features.md` 为准。
 
 > 后续修正：F-95 完成反馈已改为约 500ms 的完成图标 + 禁用窗口，并移除
 > 所有进度/成功状态文案；最新验收见
 > [browser-report-2026-11-06-page-head.md](browser-report-2026-11-06-page-head.md)。
-> 布局断点与宽度已由 ADR 0028 调整（≥1280px 常驻岛、全宽主岛），最新验收见
-> [browser-report-2026-11-06-shell-layout.md](browser-report-2026-11-06-shell-layout.md)。
+> 后续布局断点与宽度已调整（≥1280px 常驻岛、全宽主岛），现行规则见 ADR 0036；
+> 最新验收见 [browser-report-2026-11-11-wide-layout.md](browser-report-2026-11-11-wide-layout.md)。
 
 ## 环境
 

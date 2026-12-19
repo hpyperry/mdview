@@ -33,8 +33,8 @@ Lighthouse（手册页/目录页）暴露了三个资源问题：
 
 - `web/build.mjs` 用 esbuild 把 `assets/markdown.css`、`assets/highlight.css`
   minify 到 `OUT_DIR`；
-- 服务端仍以独立文件与独立路由提供，保持 ADR 0012 的边界；
-- `MDVIEW_WEB_PREBUILT` 分支同步复制这两个产物。
+- 服务端仍以独立文件与独立路由提供，保持岛屿资源边界；
+- `MIRADOR_WEB_PREBUILT` 分支同步复制这两个产物。
 
 ### 4. 清理旧外壳 CSS
 
@@ -48,9 +48,10 @@ Lighthouse（手册页/目录页）暴露了三个资源问题：
 
 ## 备选方案
 
-- **服务端高亮**：违反“服务端不生成高亮 HTML”的既有约束（ADR 0005/0012）。
-- **把三个 CSS 合并成一个**：与 ADR 0012“vendor CSS 保持独立”冲突，且会失去按页
-  条件加载 highlight.css 的能力；本轮不做。
+- **服务端高亮**：违反“服务端不生成高亮 HTML、由浏览器端 highlight.js 着色”的
+  既有约束。
+- **把三个 CSS 合并成一个**：与“vendor CSS 保持独立”冲突，且会失去按页条件加载
+  highlight.css 的能力；本轮不做。
 - **预压缩静态资产**：能进一步省 CPU，但动态 HTML 仍需运行时压缩；先用
   `tower-http` 统一处理，后续可再评估。
 - **关闭高亮**：会改变阅读体验，不做。

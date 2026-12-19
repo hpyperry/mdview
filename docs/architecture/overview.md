@@ -105,10 +105,10 @@ mirador --root docs --host 127.0.0.1
 - 视觉统一为 Material 3 与低饱和雾蓝灰单一种子色；内嵌 Roboto / Roboto Mono /
   Material Symbols Rounded；文件类型使用 40 个单色 Material Design Icons 图标；
   主题为跟随系统/浅色/深色三态。
-- 浏览器基线为 Chromium 111（[ADR 0046](adr/0046-browser-baseline-chromium-111.md)；
-  [ADR 0024](adr/0024-browser-baseline-chromium-88.md) 的 88 基线已取代）。CSS 允许
-  111 以内语法并对 >111 语法设门禁，改样式后跑 `node tests/check-css-baseline.mjs`；
-  构建目标与 >111 JS/Web API 由 `node tests/check-js-baseline.mjs` 检查。
+- 浏览器基线为 Chromium 111（[ADR 0046](adr/0046-browser-baseline-chromium-111.md)）。
+  CSS 允许 111 以内语法并对 >111 语法设门禁，改样式后跑
+  `node tests/check-css-baseline.mjs`；构建目标与 >111 JS/Web API 由
+  `node tests/check-js-baseline.mjs` 检查。
 
 ## 7. 导出
 
