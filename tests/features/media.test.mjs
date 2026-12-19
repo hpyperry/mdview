@@ -1,0 +1,30 @@
+import { FIXTURES, startServer, launchBrowser, fetchText } from './harness.mjs';
+import { join } from 'node:path';
+
+export default async function run(check) {
+  const server = await startServer({ root: join(FIXTURES, 'media/root') });
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.openPage();
+    await page.goto(`${server.url}/`);
+    check.eq('media rows marked', await page.evaluate(`['image','video','audio'].every((kind) => document.querySelector('.dir-row[data-media="' + kind + '"]') !== null)`), true);
+    await page.evaluate(`document.querySelector('.dir-row[data-media="image"] a.nm').click()`);
+    check.eq('media viewer opens on image click', await page.waitFor(`document.querySelector('dialog.media-viewer')?.open === true`, 3000), true);
+    check.eq('media viewer shows image', await page.evaluate(`document.querySelector('dialog.media-viewer img') !== null`), true);
+    const close = await page.evaluate(`(() => { const b = document.querySelector('dialog.media-viewer .media-close, dialog.media-viewer [data-media-close], dialog.media-viewer button[aria-label*="关闭"]'); if (b) b.click(); return Boolean(b); })()`);
+    check.eq('media viewer has close button', close, true);
+    check.eq('media viewer closes', await page.waitFor(`document.querySelector('dialog.media-viewer')?.open !== true`, 2000), true);
+    await page.goto(`${server.url}/demo.md`);
+    check.eq('markdown image zoom link present', await page.evaluate(`document.querySelector('.markdown-body a.zoom img') !== null`), true);
+    const pdf = await fetch(`${server.url}/sample.pdf`);
+    check.includes('pdf inline mime', pdf.headers.get('content-type') || '', 'application/pdf');
+    const video = await fetch(`${server.url}/clip.mp4`);
+    check.includes('video mime', video.headers.get('content-type') || '', 'video/mp4');
+    const audio = await fetch(`${server.url}/tone.wav`);
+    check.includes('audio mime', audio.headers.get('content-type') || '', 'audio/');
+    await page.close();
+  } finally {
+    await browser.close();
+    await server.stop();
+  }
+}

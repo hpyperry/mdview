@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Visual walkthrough: drive mdview like a person clicking through every major
+// Visual walkthrough: drive mirador like a person clicking through every major
 // surface, capture a screenshot per state, and report layout/console/network
-// problems. Complements browser-probe.mjs (deep behavioural assertions) with a
+// problems. Complements the module feature suites (deep behavioural assertions) with a
 // reviewable image trail.
 //
 // Usage:
 //   node tests/visual-walkthrough.mjs
-//   MDVIEW_BIN=target/release/mdview WALKTHROUGH_OUT=/tmp/out node tests/visual-walkthrough.mjs
+//   MIRADOR_BIN=target/release/mirador WALKTHROUGH_OUT=/tmp/out node tests/visual-walkthrough.mjs
 //
 // Requires Node 22 and a Chrome/Chromium binary (CHROME=... overrides).
 
@@ -43,11 +43,11 @@ function findChrome() {
 }
 
 function findBinary() {
-  if (process.env.MDVIEW_BIN) return process.env.MDVIEW_BIN;
+  if (process.env.MIRADOR_BIN) return process.env.MIRADOR_BIN;
   const exe = process.platform === 'win32' ? '.exe' : '';
-  const release = join(REPO, `target/release/mdview${exe}`);
+  const release = join(REPO, `target/release/mirador${exe}`);
   if (existsSync(release)) return release;
-  const debug = join(REPO, `target/debug/mdview${exe}`);
+  const debug = join(REPO, `target/debug/mirador${exe}`);
   if (existsSync(debug)) return debug;
   const built = spawnSync('cargo', ['build', '--release', '--quiet'], { cwd: REPO, stdio: 'inherit' });
   if (built.status !== 0) throw new Error('cargo build failed');
@@ -163,11 +163,11 @@ function launchChrome(chrome, profile) {
 async function writeTourFixture(root) {
   await mkdir(join(root, 'sub'), { recursive: true });
   await mkdir(join(root, 'empty'), { recursive: true });
-  await copyFile(join(REPO, 'tests', 'fixtures', 'archives', 'sample.zip'), join(root, 'sample.zip'));
-  await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', 'wide.png'), join(root, 'wide.png'));
-  await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', 'tone.wav'), join(root, 'tone.wav'));
-  await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', 'clip.mp4'), join(root, 'clip.mp4'));
-  await copyFile(join(REPO, 'tests', 'fixtures', 'export-artifact', 'pic.png'), join(root, 'diagram.png'));
+  await copyFile(join(REPO, 'tests', 'fixtures', 'archives', 'root', 'sample.zip'), join(root, 'sample.zip'));
+  await copyFile(join(REPO, 'tests', 'fixtures', 'media', 'root', 'wide.png'), join(root, 'wide.png'));
+  await copyFile(join(REPO, 'tests', 'fixtures', 'media', 'root', 'tone.wav'), join(root, 'tone.wav'));
+  await copyFile(join(REPO, 'tests', 'fixtures', 'media', 'root', 'clip.mp4'), join(root, 'clip.mp4'));
+  await copyFile(join(REPO, 'tests', 'fixtures', 'export', 'root', 'pic.png'), join(root, 'diagram.png'));
   await writeFile(
     join(root, 'large.svg'),
     '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 2400 1600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4F5F73"/><stop offset="1" stop-color="#B9C8DD"/></linearGradient></defs><rect width="2400" height="1600" fill="url(#g)"/><text x="1200" y="840" text-anchor="middle" font-family="sans-serif" font-size="120" fill="#ffffff">Large Image 2400 x 1600</text></svg>\n',
@@ -286,7 +286,7 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 48px; background:
 main { max-width: 720px; margin: 0 auto; padding: 32px; background: #fff; border: 1px solid #d1d9e0; border-radius: 16px; }
 h1 { margin-top: 0; }
 </style></head>
-<body><main><h1>HTML 页面样例</h1><p>受信任根下的 HTML 文件按原字节直接打开，不套 mdview 外壳。</p><p id="script-state">等待脚本…</p></main>
+<body><main><h1>HTML 页面样例</h1><p>受信任根下的 HTML 文件按原字节直接打开，不套 mirador 外壳。</p><p id="script-state">等待脚本…</p></main>
 <script>document.getElementById('script-state').textContent = '内联脚本已执行';</script></body></html>
 `,
   );
@@ -303,7 +303,7 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
   const outDir = process.env.WALKTHROUGH_OUT || join(REPO, 'docs', 'testing', 'evidence', today, 'walkthrough');
   await mkdir(outDir, { recursive: true });
-  const tmp = await mkdtemp(join(tmpdir(), 'mdview-tour-'));
+  const tmp = await mkdtemp(join(tmpdir(), 'mirador-tour-'));
   const root = join(tmp, 'root');
   const profile = join(tmp, 'chrome');
   await mkdir(root, { recursive: true });
@@ -673,24 +673,24 @@ async function main() {
 
     await step('search-results', '搜索页：结果列表', async () => {
       await viewport(1440, 900, false);
-      await goto('/search?__mdview=search&q=Material');
+      await goto('/search?__mirador=search&q=Material');
       await setTheme('light');
     }, { waitFor: 'document.querySelectorAll(".result-group").length >= 2' });
 
     await step('search-empty', '搜索页：无结果空态', async () => {
-      await goto('/search?__mdview=search&q=zzzz-no-such-keyword');
+      await goto('/search?__mirador=search&q=zzzz-no-such-keyword');
       await setTheme('light');
     }, { waitFor: 'document.querySelector(".empty-state") !== null' });
 
     await step('search-dark', '搜索页：深色雾蓝灰', async () => {
-      await goto('/search?__mdview=search&q=Material');
+      await goto('/search?__mirador=search&q=Material');
       await setTheme('dark');
     }, { waitFor: 'document.querySelectorAll(".result-group").length >= 2 && getComputedStyle(document.body).backgroundColor === "rgb(18, 20, 23)"' });
 
     await step('source-light', '源码页：Rust + minimap（浅色）', async () => {
       await goto('/small.rs');
       await setTheme('light');
-    }, { waitFor: 'document.querySelector(".minimap") !== null && window.__mdviewIslands?.mounted.includes("minimap")' });
+    }, { waitFor: 'document.querySelector(".minimap") !== null && window.__miradorIslands?.mounted.includes("minimap")' });
 
     await step('source-dark', '源码页：深色雾蓝灰', async () => {
       await setTheme('dark');
@@ -764,7 +764,7 @@ async function main() {
       ${item.issues.length ? `<p class="issues">${item.issues.join('<br>')}</p>` : '<p class="ok">检查通过</p>'}
       <a href="${item.screenshot}" target="_blank"><img src="${item.screenshot}" alt="${item.title}" loading="lazy"></a>
     </article>`).join('\n');
-  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>mdview 视觉巡览 ${today}</title>
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>mirador 视觉巡览 ${today}</title>
 <style>
 body { margin: 0; padding: 24px; background: #eef1f8; color: #1f2328; font-family: "Roboto", "PingFang SC", sans-serif; }
 h1 { font-size: 24px; margin: 0 0 8px; }
@@ -781,7 +781,7 @@ h1 { font-size: 24px; margin: 0 0 8px; }
 .card .issues { color: #cf222e; background: #ffebe9; }
 .card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top center; border-top: 1px solid #d1d9e0; }
 </style></head><body>
-<h1>mdview 视觉巡览</h1>
+<h1>mirador 视觉巡览</h1>
 <p class="summary">共 ${results.length} 个状态，失败 ${failed.length} 个 · 生成于 ${manifest.generatedAt} · ${manifest.chrome}</p>
 <div class="grid">${cards}</div>
 </body></html>`;

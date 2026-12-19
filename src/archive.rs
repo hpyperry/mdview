@@ -341,7 +341,7 @@ impl ArchiveStore {
         }
         cleanup_stale();
         let dir = tempfile::Builder::new()
-            .prefix("mdview-archive-")
+            .prefix("mirador-archive-")
             .tempdir()
             .map_err(|error| ArchiveError::new(format!("无法创建解压临时目录: {error}")))?;
         let path = dir.path().to_path_buf();
@@ -381,7 +381,7 @@ fn cleanup_stale() {
         let Some(name) = name.to_str() else {
             continue;
         };
-        if !name.starts_with("mdview-archive-") {
+        if !name.starts_with("mirador-archive-") {
             continue;
         }
         let Ok(metadata) = entry.metadata() else {

@@ -47,7 +47,7 @@ struct RootTrust {
 }
 
 fn config_path() -> Option<PathBuf> {
-    ProjectDirs::from("", "", "mdview").map(|dirs| dirs.config_dir().join("trust.toml"))
+    ProjectDirs::from("", "", "mirador").map(|dirs| dirs.config_dir().join("trust.toml"))
 }
 
 fn load_config_from(path: &Path) -> TrustConfig {

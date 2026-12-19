@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use mdview::render::render_markdown;
+use mirador::render::render_markdown;
 use serde::Deserialize;
 
 #[derive(Deserialize)]

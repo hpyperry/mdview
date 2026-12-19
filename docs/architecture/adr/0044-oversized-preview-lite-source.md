@@ -42,4 +42,4 @@ attachment` 强制下载。媒体预览岛引入后，图片/音视频通过浏�
 - 超限源码页首次可用但仍可能因完整输出 20 MiB+ 文本占用较多内存/时间；轻量模式
   只去除客户端高亮、缩略图、查找和行锚点等高开销功能，不做服务端截断。
 - 浏览器探针现有大小文件（<20 MiB）继续走完整源码/渲染路径；轻量模式由单测与
-  黑盒 HTTP 覆盖，夹具 `tests/fixtures/large-file-lite/` 可手工复测。
+  `node tests/run-feature.mjs source` 覆盖，夹具 `tests/fixtures/source/README.md` 可手工复测。

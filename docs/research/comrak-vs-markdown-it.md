@@ -1,6 +1,7 @@
 # P0 差分报告：comrak 0.56 vs markdown-it 14.3.2
 
-**Status**: P0 complete — **Gate A: Yellow（继续用 comrak）**
+**Status**: P0 complete — **Gate A: Yellow（继续用 comrak）**；早期 ADR 0005/0007 已并入现行
+[ADR 0040](../architecture/adr/0040-comrak-as-baseline.md)，本文保留当时的研究过程与数据。
 **Date**: 2026-10-19
 **Branch**: `refactor/new-md-view-server`
 **Harness**: [`tools/spike/comrak-vs-markdown-it/`](../../tools/spike/comrak-vs-markdown-it/)
@@ -12,7 +13,7 @@
   策略语料（2 匹配 / 8 预期差异，这 8 条也 accepted）。
 - comrak 的 CommonMark/GFM 核心没有问题；**不需要换解析器**。
 - Gate A 判为 **Yellow**：核心解析可用，但 comrak 的 autolink 与 reference definition 行为不能直接当 VS Code 用。
-- **后续决策（2026-10-19）**：按 [ADR 0007](../architecture/adr/0007-hard-edge-cases-use-comrak.md)，
+- **后续决策（2026-10-19）**：按 ADR 0007，
   linkify / reference definition / front matter / URL normalization / 图像 alt 的
   23 条差异改为 **accepted comrak deviations**；`data:image/*` 按 VS Code 覆盖逻辑，
   `vscode:` 链接 2 条为服务器偏差。合计 **25 条 accepted**，只剩 3 条表格对齐待修。

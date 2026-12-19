@@ -4,9 +4,10 @@
 - Date: 2026-10-27
 
 当前 Markdown、源码页与搜索都直接 `String::from_utf8_lossy`：GBK/Shift_JIS 文件
-预览乱码，UTF-16 因含 NUL 被当二进制下载。决定增加启发式编码检测，让 mdview
-生成的预览统一解码成 UTF-8，同时在页面上显示检测编码；HTML 原文仍遵守
-[ADR 0015](0015-html-file-preview-and-sandbox.md)，不强制 charset、不转码。
+预览乱码，UTF-16 因含 NUL 被当二进制下载。决定增加启发式编码检测，让 mirador
+生成的预览统一解码成 UTF-8，同时在页面上显示检测编码；HTML 原文按
+[ADR 0025](0025-html-second-origin.md) 与 [ADR 0006](0006-html-trust-and-csp.md)
+保持原字节，不强制 charset、不转码。
 
 ## 决定
 
@@ -71,7 +72,7 @@
 
 - **只支持 UTF-8/BOM**：不新增依赖，但 GBK/Shift_JIS 仍乱码，不满足需求。
 - **只用 encoding_rs 手写启发式**：产物更小，但中文/日文误判概率明显更高。
-- **让 HTML 也按检测编码转码**：会让 HTML 的 BOM/meta 声明失效，破坏 ADR 0015
+- **让 HTML 也按检测编码转码**：会让 HTML 的 BOM/meta 声明失效，破坏 HTML 原文
   的静态文件语义；否决。
 - **无 BOM UTF-16 也用于未知扩展名**：NUL 启发式误伤二进制的风险高；否决。
 - **下载/raw 也读完整文件再定 charset**：破坏流式响应和大文件内存边界；否决。
@@ -84,4 +85,4 @@
 - 无 BOM 且以非 ASCII 为主的中文 UTF-16 仍可能无法识别；UTF-32 一律下载。
 - 流式下载/raw 的 charset 基于前缀，可能与完整文件不一致。
 - 编码检测会增加非 UTF-8 文件的 CPU 开销；UTF-8 文件走快速路径。
-- HTML 原文没有 mdview 外壳，因此无法显示检测编码；这是 ADR 0015 的既有边界。
+- HTML 原文没有 mirador 外壳，因此无法显示检测编码；这是 HTML 原文模式的既有边界。

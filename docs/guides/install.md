@@ -1,19 +1,19 @@
 # 安装、运行与 Trust
 
-这篇文档放在 `docs/guides/` 下，用来验证**相对链接**与**图片相对路径**的重写，
-同时说明新实现的启动方式与安全模型。
+这篇文档放在 `docs/guides/` 下，同时作为相对链接/图片相对路径的演示样例，并说明
+当前 mirador 的启动方式、参数与安全模型。
 
 ## 构建
 
 ```bash
 npm --prefix web ci
 cargo build --release
-# 产物：target/release/mdview（macOS/Linux）或 mdview.exe（Windows）
+# 产物：target/release/mirador（macOS/Linux）或 mirador.exe（Windows）
 ```
 
 从源码构建需要 Node 22；`build.rs` 会运行 `web/` 的 esbuild 构建并把
 `app.js`/`app.css` 嵌入二进制。跨平台 musl 构建可先在 host 运行
-`npm --prefix web run build:web`，再用 `MDVIEW_WEB_PREBUILT=web/dist` 构建。
+`npm --prefix web run build:web`，再用 `MIRADOR_WEB_PREBUILT=web/dist` 构建。
 
 CI 为四个目标平台构建单文件二进制：
 
@@ -31,13 +31,13 @@ CI 为四个目标平台构建单文件二进制：
 
 ```bash
 # 服务当前目录，本机访问
-mdview --root . --host 127.0.0.1
+mirador --root . --host 127.0.0.1
 
-# 只暴露 Markdown 与图片
-mdview --root docs --host 127.0.0.1 --safe
+# 只暴露 Markdown、图片与 HTML 源码
+mirador --root docs --host 127.0.0.1 --safe
 
 # 端口被占用时自动 +1 重试（默认 10 次）
-mdview --root docs --port 8000
+mirador --root docs --port 8000
 ```
 
 默认监听 `127.0.0.1:8000`（只监听本机）；需要局域网访问时显式加 `--host 0.0.0.0`。
@@ -48,7 +48,7 @@ mdview --root docs --port 8000
 | `--port` | `8000` | 起始端口 |
 | `--port-tries` | `10` | 端口占用时向后尝试次数 |
 | `--root` | 当前目录 | 服务根目录 |
-| `--safe` | 关 | 只放行 `.md` 与图片 |
+| `--safe` | 关 | 只放行 `.md`/`.markdown`、图片与 HTML 源码；文本与压缩包等 404 |
 | `--max-preview` | `20M` | 超过此大小的 Markdown 直接显示源码，源码页切换轻量模式（关闭语法高亮、缩略图、页内搜索和行锚点）；不再强制下载；`0` 不限制 |
 | `--export-max-bytes` | `50M` | 单文件 HTML 导出可内嵌资源总量上限；`0` 不限制 |
 | `--export-max-pages` | `200` | 单文件 HTML 导出最多内嵌链接文档篇数；`0` 不限制（配合链接文档内嵌） |
@@ -63,7 +63,8 @@ mdview --root docs --port 8000
 
 ## Trust：为什么第一次打开会问一次
 
-裸 HTML 按 VS Code 语义**原样透传**，因此“是否信任这个目录”决定了页面能执行什么：
+裸 HTML 按 [ADR 0006](../architecture/adr/0006-html-trust-and-csp.md) **原样透传**，
+因此“是否信任这个目录”决定了页面能执行什么：
 
 - **trusted**：Markdown 直接渲染；
 - **untrusted**：每个 `.md` 首次打开出现确认页，点“仍要打开”后生成一次性令牌
@@ -74,9 +75,9 @@ mdview --root docs --port 8000
 
 | 平台 | 路径 |
 |------|------|
-| macOS | `~/Library/Application Support/mdview/trust.toml` |
-| Linux | `~/.config/mdview/trust.toml` |
-| Windows | `%APPDATA%\mdview\config\trust.toml` |
+| macOS | `~/Library/Application Support/mirador/trust.toml` |
+| Linux | `~/.config/mirador/trust.toml` |
+| Windows | `%APPDATA%\mirador\config\trust.toml` |
 
 `--trust` / `--untrusted` 只影响本次运行，不写配置；`--security-level` 会写入。
 
@@ -96,19 +97,19 @@ mdview --root docs --port 8000
 
 - 回到上级：[../index.md](../index.md)
 - 同级文件：[advanced.md](advanced.md)
-- 回到本节：本页开头（标题不生成锚点，见 [边界](advanced.md)）
+- 回到本节：本页开头（标题自动生成 `id` 与锚点，见 [边界](advanced.md)）
 
 ## 图片相对路径
 
 相对路径按「**当前文档所在目录**」解析，因此 `../media/logo.svg` 指向
 `docs/media/logo.svg`，与用哪个 `--root` 启动无关：
 
-![mdview 图标](../media/logo.svg)
+![示例图片](../media/logo.svg)
 
 以 `/` 开头的站内路径按「**服务根**」解析，所以下面这张图只有在
 `--root docs` 时才加载得出来：
 
-![mdview 图标（根路径）](/media/logo.svg)
+![示例图片（根路径）](/media/logo.svg)
 
 ### 路径里有空格
 
@@ -124,25 +125,24 @@ mdview --root docs --port 8000
 <img src="/media/%E5%B8%A6%20%E7%A9%BA%E6%A0%BC.png" alt="…" />
 ```
 
-> 相对目标按 VS Code 语义**解码两次、编码一次**。代价是文件名里**字面**含
+> 相对目标按现行 URL 契约**解码两次、编码一次**。代价是文件名里**字面**含
 > `%xx` 的文件（如 `x%20y.png`）不能通过相对 Markdown 目标到达；用目录索引或
-> 绝对 URL 访问。理由见 [ADR 0001](../architecture/adr/0001-markdown-target-encoding.md)。
+> 绝对 URL 访问。理由见 [ADR 0040](../architecture/adr/0040-comrak-as-baseline.md)
+> 与 [ADR 0017](../architecture/adr/0017-internal-url-query-disambiguation.md)。
 
 ## 目录结构
 
 ```text
-md-preview/
+mirador/
 ├─ Cargo.toml
 ├─ src/                     # Rust 实现
 │  ├─ main.rs / lib.rs
 │  ├─ cli.rs / trust.rs
-│  ├─ server.rs
-│  ├─ render.rs
-│  └─ assets.rs
-├─ assets/                  # 内嵌的 CSS / highlight.js / 客户端 JS
-├─ tests/
-│  ├─ render_compat.rs
-│  └─ selftest-rust.sh
+│  ├─ server.rs / render.rs / assets.rs
+│  ├─ encoding.rs / archive.rs / offline.rs / file_icons.rs
+├─ assets/                  # 内嵌的 CSS / highlight.js / 字体 / 文件图标
+├─ web/                     # TypeScript/Preact 岛屿与 Material 3 样式
+├─ tests/                   # 自动套件、golden 与人工复测夹具
 └─ docs/                    # 本目录
 ```
 

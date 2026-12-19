@@ -10,7 +10,7 @@ const modeLabels: Record<ThemeMode, string> = {
 };
 
 function readMode(): ThemeMode {
-  const value = readPref('mdview-theme', 'system');
+  const value = readPref('mirador-theme', 'system');
   return value === 'light' || value === 'dark' ? value : 'system';
 }
 
@@ -68,7 +68,7 @@ export function mountAppearance(): void {
       target.dataset.themeOpt === 'light' || target.dataset.themeOpt === 'dark'
         ? target.dataset.themeOpt
         : 'system';
-    savePref('mdview-theme', mode);
+    savePref('mirador-theme', mode);
     applyMode(mode, pop);
     announce(`主题：${modeLabels[mode]}`);
     syncButton();

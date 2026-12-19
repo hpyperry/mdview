@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Smoke-test a packaged artifact with no repo checkout assumptions:
-#   bash tests/smoke-artifact.sh path/to/mdview
+#   bash tests/smoke-artifact.sh path/to/mirador
 set -euo pipefail
 
 BIN="${1:?usage: smoke-artifact.sh <binary>}"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/mdview-artifact-smoke.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/mirador-artifact-smoke.XXXXXX")"
 ROOT="$TMP/root"
 PORT=$((25000 + RANDOM % 2000))
 PASS=0
@@ -48,7 +48,7 @@ BASE="http://127.0.0.1:$PORT"
 
 chk "目录页" "$(curl -s "$BASE/")" "a.md"
 chk "Markdown 渲染" "$(curl -s "$BASE/a.md")" '<h1 id="artifact"'
-chk "资产内嵌" "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/_assets/highlight.js?__mdview=asset")" "200"
+chk "资产内嵌" "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/_assets/highlight.js?__mirador=asset")" "200"
 chk "下载原始字节" "$(curl -s "$BASE/b.txt?download=1")" "hello"
 chk "下载头" "$(header "$BASE/b.txt?download=1" content-disposition)" "attachment"
 chk "CSP nonce" "$(header "$BASE/a.md" content-security-policy)" "script-src 'nonce-"

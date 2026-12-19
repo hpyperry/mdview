@@ -1,5 +1,5 @@
 # 中文注释：YAML
-name: mdview
+name: mirador
 版本: 1.0.0
 服务:
   地址: 0.0.0.0

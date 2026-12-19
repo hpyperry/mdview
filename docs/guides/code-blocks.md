@@ -15,7 +15,7 @@
 `language-*` 类且不超过 256 KB** 的 `pre code` 调用 `highlightElement`。因此：
 
 - 语言标识映射为 `language-…` 类名，常见语言都有颜色；
-- 不写语言时**不做自动探测**，保持纯文本（与 VS Code Markdown 预览一致）；
+- 不写语言时**不做自动探测**，保持纯文本（沿用历史 VS Code 预览口径）；
 - 写了未知语言（例如 `foobar`）时保持纯文本；
 - `text` / `plaintext` / `txt` 明确声明纯文本，不着色；
 - 超过 256 KB 的代码块跳过高亮，语言条标注“高亮已关闭”；
@@ -58,7 +58,7 @@ async function load(url) {
   return res.json();
 }
 
-console.log(greet("mdview"), total);
+console.log(greet("mirador"), total);
 ```
 
 ```typescript
@@ -90,7 +90,7 @@ ORDER BY score DESC LIMIT 10;
 ```yaml
 services:
   web:
-    image: mdview:2.0
+    image: mirador:2.0
     ports:
       - "8000:8000"
     environment:
@@ -103,8 +103,8 @@ services:
 
 ```dockerfile
 FROM scratch
-COPY mdview /mdview
-RUN ["/mdview", "--version"]
+COPY mirador /mirador
+RUN ["/mirador", "--version"]
 USER 1000
 ```
 
@@ -234,7 +234,7 @@ CommonMark 支持 4 空格缩进的代码块，下面四行会渲染成 `<pre><c
 2. 第二步：
 
    ```bash
-   ./target/release/mdview --root docs
+   ./target/release/mirador --root docs
    ```
 
 ### 5.4 相邻的多个代码块

@@ -1,7 +1,8 @@
 # P0 差分探针：comrak vs markdown-it
 
-临时探针，用来回答 [ADR 0005](../../../docs/architecture/adr/0005-vscode-1.142-as-oracle.md)
-的严格 VS Code 语义能否用 comrak 0.56 + 自定义渲染器达到。**不是产品代码。**
+临时探针，用来回答严格 VS Code 语义能否用 comrak 0.56 + 自定义渲染器达到。
+现行 Markdown 语义基准见 [ADR 0040](../../../docs/architecture/adr/0040-comrak-as-baseline.md)。
+**不是产品代码。**
 
 > **历史工具**：`extract_corpus.py` 依赖旧 Python 测试（已在 2.0 删除）。
 > 完整重跑需要从 git 历史取回 Python 实现，或只用 `corpus/curated.json`；

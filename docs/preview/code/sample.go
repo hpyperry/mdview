@@ -9,6 +9,6 @@ type 服务器 struct {
 }
 
 func main() {
-	s := 服务器{名称: "mdview", 端口: 8000}
+	s := 服务器{名称: "mirador", 端口: 8000}
 	fmt.Printf("%s:%d\n", s.名称, s.端口)
 }

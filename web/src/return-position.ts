@@ -10,7 +10,7 @@ export interface ReturnTarget {
   file?: string;
 }
 
-const STORAGE_KEY = 'mdview:dir-return';
+const STORAGE_KEY = 'mirador:dir-return';
 const TTL = 30_000;
 
 export function saveReturnTarget(target: Omit<ReturnTarget, 'at'>): void {

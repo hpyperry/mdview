@@ -11,7 +11,7 @@ fn require_asset(path: &Path) {
     }
     if metadata.len() == 0 {
         panic!(
-            "web asset {} is empty; run `npm --prefix web run build:web` or fix MDVIEW_WEB_PREBUILT",
+            "web asset {} is empty; run `npm --prefix web run build:web` or fix MIRADOR_WEB_PREBUILT",
             path.display()
         );
     }
@@ -30,14 +30,14 @@ fn main() {
     ] {
         println!("cargo:rerun-if-changed={path}");
     }
-    for name in ["MDVIEW_WEB_OUTDIR", "MDVIEW_WEB_PREBUILT"] {
+    for name in ["MIRADOR_WEB_OUTDIR", "MIRADOR_WEB_PREBUILT"] {
         println!("cargo:rerun-if-env-changed={name}");
     }
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
     let web = PathBuf::from("web");
 
-    if let Ok(prebuilt) = env::var("MDVIEW_WEB_PREBUILT") {
+    if let Ok(prebuilt) = env::var("MIRADOR_WEB_PREBUILT") {
         let prebuilt = PathBuf::from(prebuilt);
         for asset in [
             "app.js",
@@ -69,7 +69,7 @@ fn main() {
     };
     let status = command
         .current_dir(&web)
-        .env("MDVIEW_WEB_OUTDIR", &out_dir)
+        .env("MIRADOR_WEB_OUTDIR", &out_dir)
         .status()
         .expect("failed to start npm; install Node/npm and run `npm ci` in ./web");
     if !status.success() {

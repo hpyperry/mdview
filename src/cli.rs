@@ -5,9 +5,13 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 
-/// Zero-dependency offline Markdown preview server.
+/// Single-binary offline read-only directory and workspace browser.
 #[derive(Debug, Parser)]
-#[command(name = "mdview", version, about = "单文件离线 Markdown 预览服务器")]
+#[command(
+    name = "mirador",
+    version,
+    about = "单文件离线只读目录与工作区浏览服务器"
+)]
 pub struct Cli {
     /// 监听地址；默认只监听本机，局域网访问时显式设为 0.0.0.0
     #[arg(long, default_value = "127.0.0.1")]
@@ -155,12 +159,12 @@ mod tests {
         assert_eq!(parse_size("20M").unwrap(), 20 * 1024 * 1024);
         assert_eq!(parse_size("2G").unwrap(), 2 * 1024 * 1024 * 1024);
         assert_eq!(parse_size(" 20m ").unwrap(), 20 * 1024 * 1024);
-        let cli = Cli::try_parse_from(["mdview", "--export-max-bytes", "8M"]).unwrap();
+        let cli = Cli::try_parse_from(["mirador", "--export-max-bytes", "8M"]).unwrap();
         assert_eq!(cli.export_max_bytes_value().unwrap(), 8 * 1024 * 1024);
         assert_eq!(cli.export_max_pages, 200);
         assert_eq!(cli.export_max_depth, 16);
         assert!(
-            Cli::try_parse_from(["mdview", "--export-max-bytes", "bad"])
+            Cli::try_parse_from(["mirador", "--export-max-bytes", "bad"])
                 .unwrap()
                 .export_max_bytes_value()
                 .is_err()
@@ -177,14 +181,14 @@ mod tests {
     #[test]
     fn tls_requires_cert_and_key_together() {
         let both =
-            Cli::try_parse_from(["mdview", "--tls-cert", "cert.pem", "--tls-key", "key.pem"])
+            Cli::try_parse_from(["mirador", "--tls-cert", "cert.pem", "--tls-key", "key.pem"])
                 .unwrap();
         let (cert, key) = both.tls_files().unwrap().unwrap();
         assert_eq!(cert, Path::new("cert.pem"));
         assert_eq!(key, Path::new("key.pem"));
         for args in [
-            vec!["mdview", "--tls-cert", "cert.pem"],
-            vec!["mdview", "--tls-key", "key.pem"],
+            vec!["mirador", "--tls-cert", "cert.pem"],
+            vec!["mirador", "--tls-key", "key.pem"],
         ] {
             let cli = Cli::try_parse_from(args).unwrap();
             let err = cli.tls_files().unwrap_err().to_string();
@@ -197,18 +201,18 @@ mod tests {
 
     #[test]
     fn trust_flags_conflict() {
-        assert!(Cli::try_parse_from(["mdview", "--trust", "--untrusted"]).is_err());
+        assert!(Cli::try_parse_from(["mirador", "--trust", "--untrusted"]).is_err());
     }
 
     #[test]
     fn security_level_is_range_checked() {
-        assert!(Cli::try_parse_from(["mdview", "--security-level", "3"]).is_ok());
-        assert!(Cli::try_parse_from(["mdview", "--security-level", "4"]).is_err());
+        assert!(Cli::try_parse_from(["mirador", "--security-level", "3"]).is_ok());
+        assert!(Cli::try_parse_from(["mirador", "--security-level", "4"]).is_err());
     }
 
     #[test]
     fn defaults_are_stable() {
-        let cli = Cli::try_parse_from(["mdview"]).unwrap();
+        let cli = Cli::try_parse_from(["mirador"]).unwrap();
         assert_eq!(cli.host, "127.0.0.1");
         assert_eq!(cli.port, 8000);
         assert_eq!(cli.port_tries, 10);

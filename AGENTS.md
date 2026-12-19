@@ -1,4 +1,4 @@
-# AGENTS.md —— mdview 改动指南
+# AGENTS.md —— mirador 改动指南
 
 给在这个仓库里干活的 agent。用户文档看 `README.md`；文档地图看
 [`docs/README.md`](docs/README.md)，功能编号与验收口径看
@@ -7,10 +7,16 @@
 
 ## 这是什么
 
-`mdview` 是 Rust 单文件离线 Markdown 预览服务器：渲染 `.md`/`.markdown`、为非
-Markdown 文本提供源码查看页、检测文件编码、压缩包虚拟目录、其他文件按类型内联
-或下载，并带全文搜索、Trust 拦截与 CSP。产物只有 `target/release/mdview`，运行时
-零外部请求。
+`mirador` 是一个单文件、离线、零外部请求的只读目录/工作区浏览服务器：浏览目录、
+预览 Markdown、查看源码与 HTML、搜索全文、浏览压缩包、预览媒体、导出静态内容；
+Markdown 是一等渲染能力，而不是唯一主题。检测文件编码、Trust 拦截、CSP 与 HTML
+第二 origin 属于同一条只读浏览主线。产物只有 `target/release/mirador`，运行时零
+外部请求。
+
+项目在 2026-12-19 从 `mdview` 更名为 `mirador`，不做旧名兼容。`CHANGELOG.md`、
+`docs/releases/`、`docs/archive/` 与 ADR 正文保留决策当时的旧名和示例；现行代码、
+测试与文档以 `mirador` 为准（配置目录 `mirador`、环境变量 `MIRADOR_*`、内部查询
+标记 `__mirador`）。
 
 ```bash
 npm --prefix web ci
@@ -24,14 +30,13 @@ bash tests/run-all.sh
 
 `build.rs` 默认在编译时执行 `web/` 的 esbuild 构建；没有 Node/npm 依赖时先
 `npm --prefix web ci`。跨平台 musl 构建用
-`npm --prefix web run build:web` + `MDVIEW_WEB_PREBUILT=web/dist`。
+`npm --prefix web run build:web` + `MIRADOR_WEB_PREBUILT=web/dist`。
 
 本机 `target/` 是本地副产物，不进交付物。体积基线、清理时机与命令见
-[`docs/guides/build-hygiene.md`](docs/guides/build-hygiene.md)，取舍见
-[ADR 0023](docs/architecture/adr/0023-dev-build-artifact-size.md)。
+[`docs/guides/build-hygiene.md`](docs/guides/build-hygiene.md)。
 
 必须全绿：`cargo test`（140 单元 + 138 渲染兼容 + 32 golden 语料）、362 项黑盒 HTTP、
-10 项 pty 信任测试、627 项 headless Chrome 验收、4 项源码页性能预算。
+10 项 pty 信任测试、631 项 headless Chrome 验收、4 项源码页性能预算。
 
 ## 协作流程
 
@@ -44,18 +49,19 @@ bash tests/run-all.sh
 1. **需求先建 Issue**：写清目标、范围与验收标准；Issue 是需求的唯一入口。
 2. **从 main 拉分支**：分支名用 `feat/…`、`fix/…`、`docs/…`、`chore/…` 或
    `release/…`；不在 main 上直接开发。
-3. **feature/fix 配夹具与测试报告**：功能或修复完成前必须交付：
-   - 复测夹具：`tests/fixtures/<slug>/README.md`，夹具根应能作为 `--root` 启动
-     （子目录 root 在 README 写明确切命令）；没有新夹具的纯修复也建 README-only
-     目录，写清实际使用的现有 root/入口与现有夹具路径；
-   - 测试报告：`docs/testing/reports/browser-report-<YYYY-MM-DD>-<slug>.md`
-     （浏览器/视觉）或 `test-report-<YYYY-MM-DD>-<slug>.md`（后端/其他），写清关联
-     Issue/PR 与 F-xx、环境、命令与结果、夹具入口、复测步骤/证据、覆盖缺口与结论；
-   - 证据：浏览器可见改动把已查看的截图放 `docs/testing/evidence/<YYYY-MM-DD>/`；
-     非可视化改动在报告里附关键命令输出与 CI run 链接；
-   - 在 `docs/testing/reports/README.md` 登记；PR 描述、F-xx 的测试映射与夹具
-     README 都链接报告。`docs/testing/` 只放执行记录与报告，不复用为复测文档。
-   纯文档改动可以只更新 `docs/testing/selftest.md`。
+3. **feature/fix 配模块夹具与模块测试**：功能或修复完成前必须交付：
+   - 模块夹具：`tests/fixtures/<module>/README.md` 与 `root/`；夹具按功能/模块拆分
+     （`markdown`/`directory`/`search`/`source`/`encoding`/`layout`/`navigation`/`html`/
+     `archives`/`media`/`export`/`security`/`baseline`），不要用日期、版本号或 Issue
+     命名；`root/` 必须能直接作为 `--root` 启动；
+   - 模块自动测试：`tests/features/<module>.test.mjs`，覆盖该功能的真实 HTTP 与
+     headless Chrome 断言；运行 `node tests/run-feature.mjs <module>`。新模块同时更新
+     `tests/fixtures/README.md`；
+   - 需要人工视觉/交互验收时，按 `docs/testing/reports/TEMPLATE.md` 在
+     `docs/testing/reports/` 写报告（可选）并在 `docs/testing/reports/README.md` 登记，
+     截图放 `docs/testing/evidence/<YYYY-MM-DD>/`；纯自动可覆盖的改动不强制日期报告；
+   - PR 描述、受影响 `F-xx` 的测试映射与夹具 README 互相链接；`docs/testing/selftest.md`
+     只记录最近一次全量结果。纯文档改动可以只更新 `docs/testing/selftest.md`。
 4. **PR 关联 Issue**：PR 描述写 `Closes #N`；CI 全绿、required checks 通过后合并。
    main 由 ruleset 保护：必须 PR、禁 force push/删除、禁止直接 push；审批数为 0
    （单人维护者可自我合并）；合并方式固定 **squash**，main 保持线性。
@@ -87,22 +93,18 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 
 按优先级读：
 
-1. `docs/architecture/adr/0040-comrak-as-baseline.md`：Markdown 语义以 comrak 为准，扩展集与标题 id 的口径；
-2. `docs/architecture/adr/0007-hard-edge-cases-use-comrak.md`：linkify / 引用定义 / front matter /
-   URL 与 alt 的 accepted deviations；
-3. `docs/architecture/adr/0006-html-trust-and-csp.md`：裸 HTML 透传与 Trust/CSP；
-   [ADR 0008](docs/architecture/adr/0008-docs-shell-and-reading-typography.md) 文档站外壳/排版，
-   [ADR 0009](docs/architecture/adr/0009-search-scope-and-form-csp.md) 搜索与同源表单；
-   [ADR 0015](docs/architecture/adr/0015-html-file-preview-and-sandbox.md) HTML 文件双模式（未信任部分由 [ADR 0025](docs/architecture/adr/0025-html-second-origin.md) 取代），
-   [ADR 0016](docs/architecture/adr/0016-archive-virtual-paths.md) 压缩包虚拟路径与解压缓存，
-   [ADR 0017](docs/architecture/adr/0017-internal-url-query-disambiguation.md) 内部 URL 查询参数消歧，
-   [ADR 0018](docs/architecture/adr/0018-markdown-extension-scope.md) Markdown 扩展名口径，
-   [ADR 0019](docs/architecture/adr/0019-file-encoding-detection.md) 文件编码检测与 UTF-8 预览，
-   [ADR 0020](docs/architecture/adr/0020-nav-layered-preload.md) 导航分层预载，
-   [ADR 0021](docs/architecture/adr/0021-archive-format-expansion.md) 压缩包格式扩展；
-4. `docs/architecture/overview.md` 与 `docs/architecture/adr/README.md`；历史重写计划在
-   `docs/archive/rust-rewrite/execution-plan.md`；
-5. `docs/research/comrak-vs-markdown-it.md`：P0 差分证据。
+1. [`docs/architecture/overview.md`](docs/architecture/overview.md) 与
+   [`docs/architecture/adr/README.md`](docs/architecture/adr/README.md)：当前架构与
+   现行 ADR 索引。与当前实现不一致的历史 ADR 已删除，编号不复用。
+2. 现行 ADR：`0040`（comrak 语义基准与扩展集）、`0006`（裸 HTML 透传与 Trust/CSP）、
+   `0009`（搜索与同源表单）、`0035`（大源码分块与 Worker）、`0020`（全站导航分层
+   预载）、`0014`（搜索行定位）、`0016`（压缩包）、`0017`（内部 URL 标记）、
+   `0018`（Markdown 扩展名）、`0019`（编码检测）、`0025`（HTML 第二 origin）、
+   `0034`（顶栏文件名 + 缝隙面包屑 + 主岛功能区）、`0029`/`0036`（固定主岛与宽屏
+   布局）、`0038`（资源按需加载）、`0041`（媒体预览）、`0043`/`0045`（home 入口与
+   Material 3 视觉系统）、`0044`（超大文件轻量源码）、`0046`（Chromium 111 基线）。
+3. `docs/research/comrak-vs-markdown-it.md`：P0 差分证据；历史重写计划与旧实现归档在
+   `docs/archive/`。
 
 **不要“顺手修”记录在案的取舍。** 典型：`www.` 链接化、字面 `%xx` 文件名
 不可达。它们都有 ADR/测试钉着。
@@ -119,7 +121,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | `src/render.rs` | comrak 配置 + 自定义 formatter（链接/图片/表格/删除线）+ URL 重写 |
 | `src/assets.rs` | 内嵌 vendor 资产与 `OUT_DIR` 的 `app.js`/`app.css` |
 | `src/archive.rs` | 压缩包检测、ZIP/tar 家族/7z 解压、路径/编码/上限、临时缓存与淘汰 |
-| `build.rs` | 编译时执行 web 构建；支持 `MDVIEW_WEB_PREBUILT` |
+| `build.rs` | 编译时执行 web 构建；支持 `MIRADOR_WEB_PREBUILT` |
 | `web/src/` | TypeScript/Preact 岛屿源码与应用 CSS |
 | `web/build.mjs` | esbuild 单入口 `app.ts` → `app.js` + `app.css` |
 | `assets/` | VS Code CSS、highlight.js bundle |
@@ -185,11 +187,11 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
    里（长属性 95/98 才支持，86–97 要回退全量渲染）；`replaceChildren` 要有
    `textContent` + `appendChild` 回退。不要恢复服务端截断、`?text=1`
    文本通道、`connect-src` 或 highlightAuto；无 JS 必须仍能读全文。
-9. **岛屿边界**：12 个岛（appearance/nav/search/totop/scrollbar/toc/linetarget/code/media/source/minimap/export）
+9. **岛屿边界**：17 个岛（appearance/nav/search/islandhead/filetools/dirzip/dirrows/more/totop/toc/linetarget/code/media/source/minimap/scrollbar/export，以 `web/src/islands.ts` 为准）
    由 `body[data-islands]` 清单控制；岛只接管自己的控制区，服务端 HTML 是权威。
    新增交互先判断是否能归入现有岛，不要回到一个全局 DOMContentLoaded 初始化器。
-10. **全站导航（分层预载）**：`/_nav?__mdview=nav` 只预载根 + 三层目录；第 3 层目录是
-    占位，展开未加载目录请求 `/_nav?__mdview=nav&dir=<相对路径>`，每次只取一层；带
+10. **全站导航（分层预载）**：`/_nav?__mirador=nav` 只预载根 + 三层目录；第 3 层目录是
+    占位，展开未加载目录请求 `/_nav?__mirador=nav&dir=<相对路径>`，每次只取一层；带
     `active=<当前路径>` 时额外返回祖先链脊柱，深页一次定位。客户端在本页缓存已加载
     子树、合并同一目录的在途请求；桌面端悬停约 150ms 预热下一层。页面空闲预取只取
     三层 + 脊柱，不跨页缓存。`dir` 必须是根内真实目录：拒绝 `..`、绝对路径、反斜杠与
@@ -198,7 +200,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
     才存 localStorage。导航不挤压正文。读不了的目录/条目跳过并返回 `partial: true`，
     只有根目录本身不可读才 500。不要恢复“当前目录侧栏”或“目录/文件”分组文字。
 11. **HTML 文件（Trust 门控）**：`trusted` 根下 `/x.html` 直接以原字节
-    `text/html` 顶层返回，无 mdview 外壳、无 sandbox、无 CSP——这是 Python 版/
+    `text/html` 顶层返回，无 mirador 外壳、无 sandbox、无 CSP——这是 Python 版/
     静态服务器的行为，脚本、localStorage、同源 fetch、下载与顶层链接都正常。
     `untrusted` 根下 `/x.html` **302 到 HTML 第二 origin**（见 12），不再套沙箱
     外壳。`?raw=1` 始终是主 origin 的源码页；`?view=1` 不再有独立语义，按普通
@@ -207,9 +209,9 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
     HTML raw。
 12. **HTML 第二 origin**：未信任根的独立 HTML 由第二个监听端口承载，主 origin
     只做 302。第二 origin 是**只读静态镜像**：整个 root 按真实 MIME 返回，只
-    允许 GET/HEAD；不挂 mdview 外壳、导航、搜索、`__mdview` 内部路由与内嵌资产；
-    目录请求 404；HTML 原文不套 mdview CSP，SVG 仍带现有 sandbox CSP，其他文件
-    也不套 mdview CSP。
+    允许 GET/HEAD；不挂 mirador 外壳、导航、搜索、`__mirador` 内部路由与内嵌资产；
+    目录请求 404；HTML 原文不套 mirador CSP，SVG 仍带现有 sandbox CSP，其他文件
+    也不套 mirador CSP。
     端口默认实际主端口 + 1，冲突时最多尝试 10 个候选端口，可用 `--html-port`
     覆盖；全部占用时回退源码页并提示，不要静默回沙箱。第二 origin 的路径仍走
     `resolve_path` 的 canonicalize + `starts_with(root)`。第二 origin 暴露整个
@@ -238,16 +240,16 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
     或“每次请求重新解压”。
 17. 文档与提交信息用中文，提交前缀 `feat:` / `fix:` / `docs:` / `refactor:` /
     `style:` / `test:`。
-18. **内部 URL 必须带标记**：`/search?__mdview=search`、`/_nav?__mdview=nav`、
-    `/_assets/<name>?__mdview=asset`。不带标记的同路径是普通文件路径：真实文件/
+18. **内部 URL 必须带标记**：`/search?__mirador=search`、`/_nav?__mirador=nav`、
+    `/_assets/<name>?__mirador=asset`。不带标记的同路径是普通文件路径：真实文件/
     目录优先，缺失即 404；不要给这些路径加回内部回退或“保留命名空间”。搜索表单
-    用隐藏字段 `__mdview=search`，因为 GET 表单会替换 action 的查询串。
+    用隐藏字段 `__mirador=search`，因为 GET 表单会替换 action 的查询串。
 19. **Markdown 文档只含 `.md`/`.markdown`**：两者渲染并进入 Doc 内容搜索；
     `.mdx` 是源码/MDX，不按 comrak 渲染。
 20. **目录始终列目录**：不自动寻找 `index.html`/`index.htm`；文件路径带尾斜杠
     （字面或 `%2f`）返回 404，目录缺尾斜杠仍是 301。
 21. **文件编码检测**：BOM → UTF-8 校验 → UTF-16 启发式 → chardetng；只作用于
-    mdview 生成的预览/搜索。HTML 原文不转码、不强制 charset；非 HTML
+    mirador 生成的预览/搜索。HTML 原文不转码、不强制 charset；非 HTML
     文本的 raw/下载 charset 用检测值，UTF-32 按二进制下载；不做手动编码覆盖。
     无 BOM 中文 UTF-16 可能识别失败，检测标签必须如实写“检测编码”。
 22. **`.xhtml`/`.xht`/`.mf` 是文本源码页**：包内 EPUB 章节与 JAR 清单只进源码页，
@@ -265,10 +267,10 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
     与 `[data-theme="dark"]` 两份深色必须逐项一致；深色只在 `@media screen` 生效，
     打印/导出回落到浅色 token；`color-mix()` 派生 token 放在 `@supports` 中，静态 rgba
     旧值保留给低于 111 的内核，`dvh` 前保留 `vh`。不再有 `data-style` /
-    `data-style="classic"` / `mdview-style`。半透明层次用
+    `data-style="classic"` / `mirador-style`。半透明层次用
     `--topbar-bg`/`--surface-translucent`/`--accent-wash`/`--hover`。
     详见 [ADR 0046](docs/architecture/adr/0046-browser-baseline-chromium-111.md) 与
-    [ADR 0042](docs/architecture/adr/0042-material-design-system.md) 与 [ADR 0045](docs/architecture/adr/0045-unified-material-3-language.md)。
+    [ADR 0045](docs/architecture/adr/0045-unified-material-3-language.md)。
 
 24. **资源加载与压缩**：highlight.js/highlight.css 只在源码页与含 `<pre>` 的文档
     加载，无代码页面不加载；文本响应走 gzip/br（tower-http），二进制不压缩并保留
@@ -278,9 +280,9 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 25. **字体与图标**：Roboto（正体/斜体）与 Roboto Mono 拉丁子集在 `assets/fonts/`，
     全量 Material Symbols Rounded 可变字体（约 5.2 MB，3,949 个名称）也在
     `assets/fonts/`，全部由 `src/assets.rs` 嵌入并计入 `asset_version()`；内部资产
-    URL 必须带 `?__mdview=asset&v=<hash>`，字体返回 `font/woff2`；`app.css` 的
-    `@font-face` 用 `__MDVIEW_ASSET_VERSION__` 占位符，由 `assets::app_css()` 注入
-    版本（源码用 `https://mdview.invalid` 占位主机避免 esbuild 尝试打包字体）。
+    URL 必须带 `?__mirador=asset&v=<hash>`，字体返回 `font/woff2`；`app.css` 的
+    `@font-face` 用 `__MIRADOR_ASSET_VERSION__` 占位符，由 `assets::app_css()` 注入
+    版本（源码用 `https://mirador.invalid` 占位主机避免 esbuild 尝试打包字体）。
     界面图标统一用 `.icon.material-symbols-rounded[data-icon]` + `::before` 连字
     （保持按钮 `textContent` 干净），服务端 `src/server.rs::icon()` 与
     `web/src/icons.tsx` 只做旧名→Symbols 名映射；目录文件类型按后缀/文件名显示
@@ -288,7 +290,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
     图标（`src/file_icons.rs` 的 `file_icon_for`，统一放在 40px 中性
     `surface-container-highest` 底块内，不按类型区分底色；未知回退单色 `draft`；
     文件夹用 Material Symbols `folder` 且共用同一底块），其余界面图标仍统一
-    Material Symbols Rounded。产品内不新增图标目录路由，原型里的图标目录仅用于评审。单文件 HTML 导出与离线包内嵌 Roboto / Roboto Mono（data URI），
+    Material Symbols Rounded。产品内不新增图标目录路由；设计评审原型已删除。单文件 HTML 导出与离线包内嵌 Roboto / Roboto Mono（data URI），
     不嵌入 5.2 MB 的 Material Symbols；离线包 `offline.rs` 会剥离站点 `@font-face`
     再写入内嵌字体。状态层/ripple 见 `web/src/app.ts` 与 `app.css` 的 M3 视觉层，
     `prefers-reduced-motion` 下关闭动画；不要把 `.totop` 等 fixed 元素塞进
@@ -306,7 +308,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | 搜索范围/结果/分批 | `search_files`（cursor 批次）/ `render_search` / `search.ts` 追加；正文按检测编码解码后只扫文本文件 |
 | 目录行列对齐 | `list_dir` 的五列模板 + `web/src/styles/app.css` 的 `.dir-row` grid |
 | 搜索结果行定位 | `render_markdown_with_sourcepos` + `web/src/islands/linetarget.ts` |
-| 外观明暗浮层 / M3 token | `web/src/islands/appearance.ts` + `web/src/styles/app.css` 的 `:root` 浅色与两份深色 token + `html_page` 的 `mdview-theme` 内联脚本与浮层标记 |
+| 外观明暗浮层 / M3 token | `web/src/islands/appearance.ts` + `web/src/styles/app.css` 的 `:root` 浅色与两份深色 token + `html_page` 的 `mirador-theme` 内联脚本与浮层标记 |
 | 顶栏文件名 / 缝隙面包屑 / 主岛功能区 | `html_page`、`PageHead`、`island_head_html` + `app.css` 的 `.topbar-title`/`.gap-crumb`/`.island-head` |
 | 搜索页页头 / 错误页 | `PageHead`/`PageMeta`/`PageAction` + `app.css` 的 `.page-head` |
 | 文件查找 / 复制 | `web/src/islands/filetools.ts` + `.find-panel` |
@@ -318,8 +320,8 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | TOC/行定位/代码条/主题/导航/大源码分块/媒体预览 | `web/src/islands/*` |
 | 导出图片 / PDF / HTML | `web/src/islands/export.ts` + `web/src/styles/app.css` 的 `@media print` + 文档页工具栏；PDF 走浏览器打印 |
 | 岛屿清单/水合策略 | `src/server.rs` 的 `data-islands` + `web/src/app.ts` |
-| 全站导航树/接口 | `src/server.rs` 的 `/_nav?__mdview=nav`、`nav_payload`/`nav_dir_payload` + `web/src/islands/nav.tsx` |
-| 内部 URL/搜索/资产路由 | `internal_marker` + `search`/`nav`/`asset_or_file`；表单用隐藏 `__mdview` 字段 |
+| 全站导航树/接口 | `src/server.rs` 的 `/_nav?__mirador=nav`、`nav_payload`/`nav_dir_payload` + `web/src/islands/nav.tsx` |
+| 内部 URL/搜索/资产路由 | `internal_marker` + `search`/`nav`/`asset_or_file`；表单用隐藏 `__mirador` 字段 |
 | HTML 文件路由 | `handle_inner` 的 `Kind::Html`、`html_trusted_document`、`html_origin` / `temporary_redirect` |
 | HTML 第二 origin | `app_static` / `handle_static` / `bind_html` / `html_port`；`ServeMode::Static` |
 | HTML 子资源 MIME | `fetch_kind` / `raw_mime`；直接导航仍走 `source_page` |
@@ -334,13 +336,13 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | 页面样式 / M3 组件 / 状态层 / ripple | `web/src/styles/app.css`（M3 视觉层）+ `web/src/app.ts`；VS Code 样式在 `assets/*.css` |
 | 图标字体 / 字体资产 / 许可 | `assets/fonts/`、`src/assets.rs`、`src/server.rs::icon()`、`web/src/icons.tsx`、`THIRD-PARTY-NOTICES.md` |
 | 导出内嵌字体 | `web/src/islands/export.ts` 的 `embeddedExportFontFaces()` + `src/offline.rs` 的 `offline_fonts_css()`/`strip_font_faces()` |
-| feature/fix 人工复测文档 | `tests/fixtures/<slug>/README.md`；纯修复可用 README-only 目录，PR 与 F-xx 链接 |
+| 模块夹具与自动测试 | `tests/fixtures/<module>/README.md` + `root/`；`tests/features/<module>.test.mjs`；索引在 `tests/fixtures/README.md` |
 | 构建管线 | `build.rs`、`web/build.mjs`、`web/package.json` |
 | 高亮语言包 | `tools/build-assets/`，重新生成 `assets/highlight.min.js` |
 
 ## 容易踩的坑
 
-- **内部 URL**：内部请求必须带 `__mdview=search|nav|asset`；无标记的 `/search`、
+- **内部 URL**：内部请求必须带 `__mirador=search|nav|asset`；无标记的 `/search`、
   `/_nav`、`/_assets/*` 是普通文件路径，真实文件优先、缺失 404。GET 搜索表单用
   隐藏字段，不要把标记只放在 action 查询串里。
 - **Markdown 扩展名**：只有 `.md`/`.markdown` 渲染并进 Doc 搜索；`.mdx` 是源码/MDX，
@@ -367,7 +369,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 - **`?raw=1` 是 HTML 源码查看页**，不是原始字节；原始字节用 `?download=1`。
 - **`serve_file` 的 `Content-Disposition`** 已做 ASCII fallback + RFC 5987 编码；
   文件名来自磁盘，必须继续防 CR/LF/引号注入。
-- **客户端代码在 `web/src/`**：不要再改/恢复 `assets/mdview.js`；改完先
+- **客户端代码在 `web/src/`**：不要再改/恢复 `assets/mirador.js`；改完先
   `npm --prefix web run typecheck`，`cargo build` 会自动重跑 esbuild。
 - **岛清单**：`body[data-islands]` 与页面实际控制区必须一致；源码页不要挂 `toc`，
   非文档页不要挂 `toc`/`linetarget`/`code`，否则会出现空岛或错误初始化；目录页挂 `media` 仅供媒体行弹层。
@@ -396,14 +398,15 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
   只有服务端渲染页调用 `render_markdown_with_sourcepos`。`linetarget` 只认块级
   元素，定位是块级近似。
 - **主题切换**：模式以当前页面内存为准，localStorage 只负责持久化；写入失败不能
-  卡住循环。按钮旁的状态提示是“看起来有没有生效”的反馈，不要删。
-- **导航不要回退**：`/_nav?__mdview=nav` 只预载三层 + 当前路径脊柱，展开走
+  卡住外观浮层里的三选一切换。按钮旁的状态提示是“看起来有没有生效”的反馈，不要删。
+- **导航不要回退**：`/_nav?__mirador=nav` 只预载三层 + 当前路径脊柱，展开走
   `&dir=` 单层接口；`children` 缺失是“未加载”，`children: []` 才是空目录。`dir`
   必须逐段校验（`..`/绝对路径/反斜杠/NUL/隐藏目录/`SKIP_DIRS`）并 canonicalize；
   `active` 只用于选脊柱，无效就忽略。导航只导航文件；目录行只展开。中间目录页
   是一张统一列表，没有“目录/文件”分组标题。
-- **源码页头**：H1 是文件名，不是“源码”；下方类型/大小/行数/修改时间用标签展示；
-  操作只保留“预览”（HTML 源码页用“预览/源码”分段）；源码页不再提供下载按钮。
+- **源码页头**：文件名居中在顶栏、面包屑在缝隙、类型/大小/编码/行数/修改时间
+  徽标在主岛顶部 sticky 功能区；操作只保留搜索/复制与“预览”（HTML 源码页用
+  “预览/源码”分段），非轻量源码页不再提供下载按钮（轻量源码模式例外）。
   不要恢复 `查看渲染页` 或把参数重新堆成一行纯文本。
 - **源码行号边框**：行号是 `<pre>`，`assets/markdown.css` 有全局 `pre { border: 1px }`；
   去掉分隔线或改行号样式时必须显式 `border: 0`，否则会残留 1px 边框。
@@ -468,25 +471,25 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 
 - 功能验收先看 [`docs/reference/features.md`](docs/reference/features.md) 的 `F-xx`；
   新功能追加编号，不重排旧编号。
-- 渲染层断言放 `tests/render_compat.rs`；路由/安全放 `src/server.rs` 的测试模块；
-  真二进制行为放 `tests/selftest-rust.sh`。
-- **每个 feature/fix 的测试交付物，缺一不算完成**：
-  1. `tests/fixtures/<slug>/README.md`（复测夹具；纯修复可 README-only）；
-  2. `docs/testing/reports/` 里的测试报告（环境、命令/结果、夹具入口、步骤/证据、
-     覆盖缺口、结论），并在 `reports/README.md` 登记；
-  3. `docs/testing/evidence/<YYYY-MM-DD>/` 的已查看截图（浏览器可见改动），或
-     报告内的关键命令输出 + CI run 链接（非可视化改动）。
-  PR 描述、`docs/reference/features.md` 的 F-xx 映射与夹具 README 都要链接报告。
-- 报告命名：浏览器/视觉用 `browser-report-<YYYY-MM-DD>-<slug>.md`，后端/其他用
-  `test-report-<YYYY-MM-DD>-<slug>.md`；模板见
-  [`docs/testing/reports/TEMPLATE.md`](docs/testing/reports/TEMPLATE.md)，
-  夹具模板见 [`tests/fixtures/TEMPLATE.md`](tests/fixtures/TEMPLATE.md)。
+- 渲染层断言放 `tests/render_compat.rs` 与 `tests/golden/`；路由/安全可以放
+  `src/server.rs` 测试模块；真实二进制的 HTTP + 浏览器验收放模块套件
+  `tests/features/<module>.test.mjs`（对应夹具 `tests/fixtures/<module>/`）。
+- **模块测试流程**：开发时运行 `node tests/run-feature.mjs <module>`；改多个模块跑
+  对应模块列表；提交前/用户确认后跑 `bash tests/run-all.sh` 全量验收。每个模块测试
+  自己准备临时根、启动真实二进制、跑 headless Chrome 断言，不依赖其他模块夹具，
+  不再维护跨全功能的单体浏览器探针或黑盒脚本。
+- **夹具规则**：一个功能模块一个目录，固定 `README.md` + `root/`；禁止按日期、
+  版本号、Issue 或旧版页面命名；大文件/批量语料/证书在测试临时目录生成，入库只放
+  必要的小型源文件与二进制样例。索引由 [`tests/fixtures/README.md`](tests/fixtures/README.md)
+  维护。
+- **人工报告**：只有需要人眼判断视觉/交互/平台时才写日期报告，模板见
+  [`docs/testing/reports/TEMPLATE.md`](docs/testing/reports/TEMPLATE.md)，截图放
+  `docs/testing/evidence/<YYYY-MM-DD>/`；纯自动覆盖的功能改动不强制新建日期报告。
 - 纯文档改动可以只更新 `docs/testing/selftest.md`，不需要夹具/报告。
-- 自动测试从夹具目录复制，不把唯一夹具散落在临时脚本里。
 - 全量本地验收跑 `bash tests/run-all.sh`；文档移动/改链接后先跑
   `node tests/check-doc-links.mjs`。
 - 浏览器/视觉验收遵循 [`docs/testing/agent-guide.md`](docs/testing/agent-guide.md)：
-  browser-use/Computer Use + 截图证据；自动探针与视觉验收不能互相替代。
+  browser-use/Computer Use + 截图证据；模块自动测试与视觉验收不能互相替代。
 - 断言与实现冲突时，先核对 ADR；accepted deviation 必须在测试名/注释里写明。
 - 修 bug 时先写能复现的断言，再修。
 - 性能断言只拦平方级退化，上界故意宽松（debug 构建也要过）。

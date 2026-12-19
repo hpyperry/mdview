@@ -17,7 +17,7 @@ pub const HLWORKER_JS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/hlworke
 pub const APP_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/app.css"));
 
 /// FNV-1a over all cacheable assets. The query string on
-/// `/_assets/...?__mdview=asset` carries this value and the responses are
+/// `/_assets/...?__mirador=asset` carries this value and the responses are
 /// `immutable`, so a rebuilt bundle gets a new URL without restarting config or
 /// clearing browser caches.
 pub fn asset_version() -> &'static str {
@@ -51,8 +51,8 @@ pub fn asset_version() -> &'static str {
 /// stays a single source of truth across fonts, icons and styles.
 pub fn app_css() -> String {
     APP_CSS
-        .replace("https://mdview.invalid", "")
-        .replace("__MDVIEW_ASSET_VERSION__", asset_version())
+        .replace("https://mirador.invalid", "")
+        .replace("__MIRADOR_ASSET_VERSION__", asset_version())
 }
 
 #[cfg(test)]
@@ -71,7 +71,7 @@ mod tests {
     #[test]
     fn app_css_embeds_current_asset_version() {
         let css = app_css();
-        assert!(!css.contains("__MDVIEW_ASSET_VERSION__"));
+        assert!(!css.contains("__MIRADOR_ASSET_VERSION__"));
         assert!(css.contains(&format!("v={}", asset_version())));
         assert!(css.contains("/_assets/material-symbols-rounded.woff2"));
     }

@@ -3,9 +3,9 @@
 **Status**: 审计完成（2026-11-04）。只读代码，未修改产品代码。
 **审计快照**: HEAD `ab4d097`（PR #42，含 `fetch_kind` 旧子资源修复）。
 **范围**: HTTP 内容协商、`web/src/` 语法与 Web API、CSS/HTML 特性、测试与构建产物。
-**基线**: 审计时 [ADR 0022](../architecture/adr/0022-browser-baseline-chromium-86.md) 承诺
-Chromium 86+；2026-11-04 已由 [ADR 0024](../architecture/adr/0024-browser-baseline-chromium-88.md)
-提升到 **Chromium 88**（PR #47）。本文保留审计时的 86 表述作为历史语境。
+**基线**: 审计时早期 ADR 0022 承诺 Chromium 86+；2026-11-04 曾提升到 Chromium 88
+（PR #47）。本文保留审计时的 86/88 表述作为历史语境；早期 ADR 0022/0024 已移除，
+现行基线为 Chromium 111（[ADR 0046](../architecture/adr/0046-browser-baseline-chromium-111.md)）。
 
 ## TL;DR
 
@@ -36,14 +36,14 @@ Chromium 86+；2026-11-04 已由 [ADR 0024](../architecture/adr/0024-browser-bas
 
 | 审计项 | 状态 |
 |---|---|
-| 旧客户端 JS/JSON MIME | 已修复：[PR #42](https://github.com/hpyperry/mdview/pull/42)（`ab4d097`） |
-| `content-visibility` 的 intrinsic-size 门禁 | 已修复：[PR #44](https://github.com/hpyperry/mdview/pull/44) |
-| `replaceChildren` 回退 | 已修复：[PR #44](https://github.com/hpyperry/mdview/pull/44) |
-| `:modal` 探针兼容 | 已修复：[PR #44](https://github.com/hpyperry/mdview/pull/44) |
-| `highlight.min.js` 构建 target | 已修复：[PR #47](https://github.com/hpyperry/mdview/pull/47)（`chrome88`） |
-| 基线提升到 Chromium 88 | 已合并：[PR #47](https://github.com/hpyperry/mdview/pull/47) / ADR 0024 |
+| 旧客户端 JS/JSON MIME | 已修复：[PR #42](https://github.com/hpyperry/mirador/pull/42)（`ab4d097`） |
+| `content-visibility` 的 intrinsic-size 门禁 | 已修复：[PR #44](https://github.com/hpyperry/mirador/pull/44) |
+| `replaceChildren` 回退 | 已修复：[PR #44](https://github.com/hpyperry/mirador/pull/44) |
+| `:modal` 探针兼容 | 已修复：[PR #44](https://github.com/hpyperry/mirador/pull/44) |
+| `highlight.min.js` 构建 target | 已修复：[PR #47](https://github.com/hpyperry/mirador/pull/47)（`chrome88`） |
+| 基线提升到 Chromium 88 | 已合并：[PR #47](https://github.com/hpyperry/mirador/pull/47) / ADR 0024 |
 | 旧内核 `--headless` 探测 | 未做 |
-| 旧引擎实测（Chromium 88） | 2026-11-04 通过 25/25，见[报告](../testing/reports/legacy-chromium-88-2026-11-04.md) |
+| 旧引擎实测（Chromium 88） | 2026-11-04 通过 25/25，见报告 |
 | <86 视觉/API、`app.js` 语法、`.md` fetch 契约 | 未做，见 §7 / §9 |
 
 ## 分级汇总表
@@ -295,7 +295,7 @@ HTML 侧没有发现旧内核专属的标签问题：`<dialog>` 37+、`<iframe s
 
 ```bash
 cargo build --release
-./target/release/mdview \
+./target/release/mirador \
   --root tests/fixtures/legacy-subresource-mime \
   --trust --port 8003 --port-tries 0
 ```
@@ -387,7 +387,7 @@ curl -sS -D - -o /dev/null -H 'Sec-Fetch-Dest: script' http://127.0.0.1:8003/doc
 
 - **旧引擎实测覆盖**：2026-11-04 已在 Chromium 88（snapshot 815036，Docker/qemu）上跑通
   25 项 CDP 断言，覆盖旧请求头 MIME、`content-visibility` 回退、导出 PNG、主题/导航/
-  TOC/放大/搜索；详见[报告](../testing/reports/legacy-chromium-88-2026-11-04.md)。
+  TOC/放大/搜索；详见报告。
   **精确 86 仍未验证**（M86 快照 revision 取不到），<86 不在支持范围。
 - **用户实际浏览器版本未知**：`Sec-Fetch-Dest` 缺失可能是 <80 内核、代理/扩展剥离、
   或非 Chromium 套壳。需要 `chrome://version` 或现场抓包确认。
@@ -407,9 +407,9 @@ curl -sS -D - -o /dev/null -H 'Sec-Fetch-Dest: script' http://127.0.0.1:8003/doc
 
 ## 10. 参考来源
 
-- [ADR 0024：浏览器兼容基线 Chromium 88](../architecture/adr/0024-browser-baseline-chromium-88.md)
-- [ADR 0022：浏览器兼容基线 Chromium 86（历史）](../architecture/adr/0022-browser-baseline-chromium-86.md)
-- [Chromium 基线复测文档](../../tests/fixtures/chromium-baseline/README.md)
+- ADR 0024：浏览器兼容基线 Chromium 88
+- ADR 0022：浏览器兼容基线 Chromium 86（历史）
+- Chromium 基线复测文档
 - [MDN：`Sec-Fetch-Dest`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Dest)
 - [MDN：`:modal`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:modal)
 - [MDN：`HTMLDialogElement.showModal()`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/showModal)

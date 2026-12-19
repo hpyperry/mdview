@@ -14,7 +14,7 @@ export interface IslandDiagnostics {
 
 declare global {
   interface Window {
-    __mdviewIslands?: IslandDiagnostics;
+    __miradorIslands?: IslandDiagnostics;
     hljs?: {
       highlightElement: (element: HTMLElement) => void;
       highlight: (code: string, options: { language: string; ignoreIllegals?: boolean }) => { value: string };

@@ -1,6 +1,6 @@
 # 裸 HTML、Trust 与 CSP：复刻 VS Code 预览的安全模型
 
-- Status: accepted；`form-action` 由 [ADR 0009](0009-search-scope-and-form-csp.md) 从 `'none'` 放宽为 `'self'`
+- Status: accepted；`form-action` 由 [ADR 0009](0009-search-scope-and-form-csp.md) 放宽为 `'self'`，`connect-src 'self'` 用于导航与导出请求，独立 HTML 的未信任路径由 [ADR 0025](0025-html-second-origin.md) 改为第二 origin；裸 HTML 的 Trust/CSP 规则继续有效
 - Date: 2026-10-19
 
 VS Code 核心语义要求裸 HTML 透传（markdown-it `html: true`）。这推翻了旧版
@@ -13,17 +13,15 @@ VS Code 的做法是两层：**工作区信任**决定打开预览前是否提�
 ### 1. 裸 HTML
 
 - 始终透传，不再转义。旧版的 XSS 防线从“转义”改为 **CSP + Trust**。
-- Markdown 生成的链接/图片仍过 `validateLink`（见 ADR 0005）；裸 HTML 不经过它，
-  由 CSP 约束。
+- Markdown 生成的链接/图片仍过协议白名单（见 [ADR 0040](0040-comrak-as-baseline.md) 与
+  `AGENTS.md` 硬约束）；裸 HTML 不经过它，由 CSP 约束。
 
 ### 2. 启动信任
 
 - 启动时读取 `--root`（或当前目录）的规范化绝对路径，在用户配置目录里查记录。
 - 没有记录且 stdin 是 TTY：询问“是否信任该目录”。回答写入配置。
-- 配置位置：
-  - macOS `~/Library/Application Support/mdview/trust.toml`
-  - Linux `$XDG_CONFIG_HOME/mdview/trust.toml`（默认 `~/.config/mdview/trust.toml`）
-  - Windows `%APPDATA%\mdview\trust.toml`
+- 配置位置：用户配置目录下的 `mirador/trust.toml`（由 `directories` 的
+  `ProjectDirs::from("", "", "mirador")` 决定；Linux 通常为 `~/.config/mirador/trust.toml`）。
 - 记录按根目录路径保存 `trusted` 与 `security_level`。
 - 非 TTY 且没有记录：默认**未信任**，打印提示；`--trust` / `--untrusted`
   覆盖本次运行。
@@ -47,7 +45,7 @@ VS Code 的做法是两层：**工作区信任**决定打开预览前是否提�
 
 | 级别 | 名称 | 行为 |
 |---|---|---|
-| 0 | Strict | 只允许 https/data 图片、字体、媒体；脚本只允许带 nonce 的本站脚本 |
+| 0 | Strict | 图片/媒体/字体允许本站、https 与 data；脚本只允许带 nonce 的本站脚本 |
 | 3 | 允许 localhost HTTP | 在 0 上增加 `http://localhost:*`、`http://127.0.0.1:*` |
 | 1 | 允许 HTTP | 在 0 上增加 `http:` |
 | 2 | Disable | 不发送 CSP；文档内脚本可执行（不推荐） |
@@ -62,7 +60,9 @@ script-src 'nonce-<random>';
 style-src 'self' 'unsafe-inline' https: data:;
 font-src 'self' https: data:;
 frame-src 'none';
-form-action 'none';
+worker-src 'self';
+form-action 'self';
+connect-src 'self';
 base-uri 'none';
 object-src 'none'
 ```
@@ -79,7 +79,7 @@ object-src 'none'
 没有 Web UI（VS Code 有预览工具栏的安全选择器）。用：
 
 ```bash
-mdview --security-level 0|3|1|2 --root docs
+mirador --security-level 0|3|1|2 --root docs
 ```
 
 或编辑 `trust.toml`。命令行给出的级别会写入该根目录的配置。
@@ -87,7 +87,7 @@ mdview --security-level 0|3|1|2 --root docs
 
 ### 6. 资产与 nonce
 
-- CSS/JS 全部从 `/_assets/<hash>/…` 同源提供。
+- CSS/JS/字体/图标全部从 `/_assets/<name>?__mirador=asset&v=<hash>` 同源提供。
 - 每个 HTML 响应生成新的随机 nonce；`<script nonce="…">` 只出现在我们生成的
   模板里，裸 HTML 无法预知它。
 - 静态资产长缓存；页面本身 `no-store`（Markdown 改动刷新即见）。

@@ -5,35 +5,35 @@
    Material 3 设计 token：冷灰为主 + 蓝点缀 + 错误红；浅色在 :root，
    深色在系统偏好与 [data-theme="dark"] 两处各写一份，两份必须逐项一致；
    color-mix() 派生 token 放在 @supports 中，旧值保留给低于 111 的内核。
-   字体通过 __MDVIEW_ASSET_VERSION__ 占位符注入当前资产版本。 */
+   字体通过 __MIRADOR_ASSET_VERSION__ 占位符注入当前资产版本。 */
 
 @font-face {
   font-family: "Roboto";
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url("https://mdview.invalid/_assets/roboto-latin-wght-normal.woff2?__mdview=asset&v=__MDVIEW_ASSET_VERSION__") format("woff2");
+  src: url("https://mirador.invalid/_assets/roboto-latin-wght-normal.woff2?__mirador=asset&v=__MIRADOR_ASSET_VERSION__") format("woff2");
 }
 @font-face {
   font-family: "Roboto";
   font-style: italic;
   font-weight: 100 900;
   font-display: swap;
-  src: url("https://mdview.invalid/_assets/roboto-latin-wght-italic.woff2?__mdview=asset&v=__MDVIEW_ASSET_VERSION__") format("woff2");
+  src: url("https://mirador.invalid/_assets/roboto-latin-wght-italic.woff2?__mirador=asset&v=__MIRADOR_ASSET_VERSION__") format("woff2");
 }
 @font-face {
   font-family: "Roboto Mono";
   font-style: normal;
   font-weight: 100 700;
   font-display: swap;
-  src: url("https://mdview.invalid/_assets/roboto-mono-latin-wght-normal.woff2?__mdview=asset&v=__MDVIEW_ASSET_VERSION__") format("woff2");
+  src: url("https://mirador.invalid/_assets/roboto-mono-latin-wght-normal.woff2?__mirador=asset&v=__MIRADOR_ASSET_VERSION__") format("woff2");
 }
 @font-face {
   font-family: "Material Symbols Rounded";
   font-style: normal;
   font-weight: 100 700;
   font-display: block;
-  src: url("https://mdview.invalid/_assets/material-symbols-rounded.woff2?__mdview=asset&v=__MDVIEW_ASSET_VERSION__") format("woff2");
+  src: url("https://mirador.invalid/_assets/material-symbols-rounded.woff2?__mirador=asset&v=__MIRADOR_ASSET_VERSION__") format("woff2");
 }
 
 :root {

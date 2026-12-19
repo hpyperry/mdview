@@ -6,7 +6,7 @@ const LINE_HEIGHT = 21;
 const MAX_HIGHLIGHT_CHARS = 256 * 1024;
 
 function markHighlighted(code: HTMLElement): void {
-  code.dispatchEvent(new CustomEvent('mdview:highlighted', { bubbles: true }));
+  code.dispatchEvent(new CustomEvent('mirador:highlighted', { bubbles: true }));
 }
 
 function highlightLarge(code: HTMLElement): void {

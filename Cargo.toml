@@ -1,9 +1,9 @@
 [package]
-name = "mdview"
+name = "mirador"
 version = "3.3.0"
 edition = "2024"
 rust-version = "1.93"
-description = "Single-binary offline Markdown preview server"
+description = "Single-binary offline read-only directory and workspace browser"
 license = "MIT"
 
 [dependencies]

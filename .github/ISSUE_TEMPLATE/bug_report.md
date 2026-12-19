@@ -6,7 +6,7 @@ labels: needs-triage
 
 ## 环境
 
-<!-- OS、架构、浏览器、mdview 版本/commit、root、端口。 -->
+<!-- OS、架构、浏览器、mirador 版本/commit、root、端口。 -->
 
 ## 现象
 

@@ -3,15 +3,12 @@
 - Status: accepted
 - Date: 2026-12-07
 
-**Supersedes**: [ADR 0005](0005-vscode-1.142-as-oracle.md) 的 Markdown 语义基准与
-[ADR 0007](0007-hard-edge-cases-use-comrak.md) 的 accepted deviations 清单
-
 ## 背景
 
-ADR 0005 以本机 VS Code 1.142.0 的 markdown-it 14.3.2 实测输出为语义基准。它让渲染
+早期方案以本机 VS Code 1.142.0 的 markdown-it 14.3.2 实测输出为语义基准。它让渲染
 结果可以逐字节对照，代价是所有 comrak 扩展都要先证明“VS Code 预览也有”，于是脚注、
-定义列表、数学、标题 id、emoji shortcode 全部被排除在范围外。ADR 0007 已经承认一批
-硬边角按 comrak 走，基准实际上已经不纯。
+定义列表、数学、标题 id、emoji shortcode 全部被排除在范围外；后来虽承认一批硬边角
+按 comrak 走，基准实际上已经不纯。
 
 用户决定不再逐字节对齐 VS Code：语义以 comrak 为准，扩展集一次开到位。
 
@@ -33,13 +30,14 @@ ADR 0005 以本机 VS Code 1.142.0 的 markdown-it 14.3.2 实测输出为语义�
    或任何数学引擎，二进制体积不变。公式排版留给后续独立决定。
 5. **视觉层不变**：继续使用 vendored `assets/markdown.css` 与 `assets/highlight.css`；
    脚注、提示块、定义列表、`<mark>`/`<ins>`/剧透、数学标记等新结构在
-   `web/src/styles/app.css` 补样式，沿用 Material 3 token（ADR 0042）。
+   `web/src/styles/app.css` 补样式，沿用 Material 3 token（[ADR 0045](0045-unified-material-3-language.md)）。
 6. **测试策略**：`tests/golden` 是 comrak 输出快照，扩展或升级后整组重生；
    `tests/render_compat.rs` 是行为套件，只保证安全、URL 重写、图片包裹、表格对齐、
    自动链接边界等契约，不再承担“与 VS Code 一致”的职责。
 7. **安全与 URL 契约不动**：协议白名单、`data:image` 例外、双次解码与根相对重写、
-   CSP、raw HTML 透传都保持原样。这些由 ADR 0001/0006/0007 的结论支撑，与语义基准
-   无关。
+   CSP、raw HTML 透传都保持原样。这些由 [ADR 0006](0006-html-trust-and-csp.md)、
+   [ADR 0017](0017-internal-url-query-disambiguation.md) 与 `AGENTS.md` 硬约束支撑，
+   与语义基准无关。
 
 ## 考虑过的替代方案
 

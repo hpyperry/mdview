@@ -1,0 +1,23 @@
+# 媒体预览岛与 PDF/图片内联
+
+- 对应功能：F-14 / F-105
+- 夹具根：`tests/fixtures/media/root/`
+
+启动：
+
+```bash
+cargo build --release
+./target/release/mirador --root tests/fixtures/media/root --trust --port 8003 --port-tries 0
+```
+
+- 自动测试：`node tests/run-feature.mjs media`
+
+## 人工复测
+
+1. 打开 `/`，点击图片/视频/音频行，检查媒体预览岛打开、居中面板、工具条、缩放/旋转/网页全屏/系统全屏与关闭动画。
+2. 视频/音频默认暂停不自动播放，空格切换播放/暂停；Esc 关闭并把焦点还给触发行。
+3. 打开 `/sample.pdf` 与 `/demo.md` 中的图片，确认原字节内联与 PDF 预览。
+
+## 清理
+
+- 停止临时服务，释放测试端口；自动测试使用临时副本，不修改夹具文件。

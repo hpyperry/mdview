@@ -25,7 +25,7 @@
    面板用专用的 `--media-bg`（浅色约 18%、深色约 30% 不透明度）配 10px 背景模糊，
    工具条与舞台都透明，背后的页面内容能明显透出来；遮罩只压暗到 18%。
    面板顶部用 110px 的 `--media-scrim` 渐变从工具条淡入主体，按钮区与图片之间
-   没有硬边；按钮与文字用 `--border`/`--fg` 等主题 token，浅色/深色与两套预设都跟随。
+   没有硬边；按钮与文字跟随浅色/深色 Material 3 主题 token（ADR 0045）。
    提供「网页全屏」把面板铺满视口，提供「全屏」走 Fullscreen API，两者可分别开关。
 7. **不打开新标签**：Ctrl/Cmd/Shift/Alt 点击、中键、下载与「更多」操作仍按普通链接
    处理；只有无修饰左键点击目录行才弹岛。
@@ -61,5 +61,4 @@
   Fullscreen API，退出键由系统控制。
 - 依赖 `dialog.showModal`；不可用时直接放行链接，打开原文件。
 - 目录行多三个 `data-*` 属性，列布局与无 JS 链接不变。
-- 复测夹具 `tests/fixtures/media-preview/`，报告
-  `docs/testing/reports/browser-report-2026-12-07-media-viewer.md`。
+- 复测夹具 `tests/fixtures/media/README.md`；自动测试 `node tests/run-feature.mjs media`。

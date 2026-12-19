@@ -1,7 +1,7 @@
 # 构建产物与磁盘占用
 
 这篇讲本机 `target/` 为什么会长到 GB 级、dev profile 的取舍，以及什么时候该清。
-交付物体积是另一回事：`target/release/mdview` 当前约 14 MB（内嵌 Material Symbols
+交付物体积是另一回事：`target/release/mirador` 当前约 14 MB（内嵌 Material Symbols
 Rounded 5.2 MB 与 Roboto/Roboto Mono 字体），见 [安装、运行与 Trust](install.md)。
 
 ## 结论
@@ -51,8 +51,8 @@ CARGO_PROFILE_DEV_DEBUG=2 cargo build
 
 ```bash
 du -sh target                              # 当前占用
-find target/debug/deps -maxdepth 1 -name 'mdview-*' \
-  | sed -E 's#.*/mdview-([0-9a-f]{16}).*#\1#' | sort -u | wc -l   # 指纹套数
+find target/debug/deps -maxdepth 1 -name 'mirador-*' \
+  | sed -E 's#.*/mirador-([0-9a-f]{16}).*#\1#' | sort -u | wc -l   # 指纹套数
 ls target/debug/incremental | wc -l        # incremental 会话数
 ```
 
@@ -63,8 +63,8 @@ ls target/debug/incremental | wc -l        # incremental 会话数
 
 ```bash
 cargo clean                # 清掉所有 profile 的产物，之后一次全量重建
-rm -rf target/debug        # 只清 debug，保留 target/release/mdview
-cargo clean -p mdview      # 只清本项目 crate 的产物
+rm -rf target/debug        # 只清 debug，保留 target/release/mirador
+cargo clean -p mirador      # 只清本项目 crate 的产物
 ```
 
 `cargo clean` 不会删除 `~/.cargo/registry` 里的源码缓存，重编不需要重新下载。
@@ -79,8 +79,8 @@ cargo clean -p mdview      # 只清本项目 crate 的产物
 bash scripts/install-git-hooks.sh
 ```
 
-- 关闭：`MDVIEW_NO_AUTO_CLEAN=1`，或 `git config --unset core.hooksPath`；
-- 阈值：`MDVIEW_CLEAN_THRESHOLD_MB` 覆盖，默认 2048；
+- 关闭：`MIRADOR_NO_AUTO_CLEAN=1`，或 `git config --unset core.hooksPath`；
+- 阈值：`MIRADOR_CLEAN_THRESHOLD_MB` 覆盖，默认 2048；
 - 它永远以 0 退出，清理失败不会挡住 `git pull`；
 - 只处理 `target/debug`，不动 `target/release` 与 `tools/spike/*/target`。
 
@@ -98,11 +98,9 @@ bash scripts/install-git-hooks.sh
 
 ## 为什么不动依赖图
 
-体积想再降就得砍依赖，而 `zip` 的多解码器、`.7z`、tar 家族属于
-[ADR 0021](../architecture/adr/0021-archive-format-expansion.md) 明确的格式范围。
-为了几十 MB 本地产物牺牲格式支持不划算。
+体积想再降就得砍依赖，而 `zip` 的多解码器、`.7z`、tar 家族属于压缩包支持范围
+（见功能矩阵 F-81/F-92）。为了几十 MB 本地产物牺牲格式支持不划算。
 
 ## 相关
 
-- [ADR 0023：开发构建体积与 debug 级别](../architecture/adr/0023-dev-build-artifact-size.md)
 - [安装、运行与 Trust](install.md)：发布物的构建与跨平台 target

@@ -1,0 +1,24 @@
+# 外壳布局、TOC、主题、响应式与阅读排版
+
+- 对应功能：F-45 / F-50 / F-51 / F-52 / F-54 / F-55 / F-56 / F-57 / F-94 / F-98 / F-100 / F-105? / F-110 / F-111 / F-121
+- 夹具根：`tests/fixtures/layout/root/`
+
+启动：
+
+```bash
+cargo build --release
+./target/release/mirador --root tests/fixtures/layout/root --trust --port 8003 --port-tries 0
+```
+
+- 自动测试：`node tests/run-feature.mjs layout`
+
+## 人工复测
+
+1. 打开 `/doc.md`，检查顶栏 home/导航/文件名/搜索/外观、缝隙面包屑、主岛 sticky 功能区与 1200px 阅读行。
+2. 在 1280/1200/1000px 宽度检查常驻 TOC 岛、24px 细轨、内联目录与回顶按钮；打开 `/long.md` 检查 scroll-spy。
+3. 外观浮层切换浅色/深色并刷新保持；检查引用块留白、宽表格、移动端 390px 与打印样式。
+4. 打开 `/no-toc.md` 确认无标题文档单列。
+
+## 清理
+
+- 停止临时服务，释放测试端口；自动测试使用临时副本，不修改夹具文件。

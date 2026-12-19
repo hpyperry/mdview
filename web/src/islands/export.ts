@@ -220,7 +220,7 @@ function collectCss(): string {
         parts.push(rule.cssText);
       }
     } catch {
-      // Cross-origin stylesheets are not used by mdview.
+      // Cross-origin stylesheets are not used by mirador.
     }
   }
   return parts.join('\n');
@@ -352,7 +352,7 @@ function loadExportFontData(name: string): Promise<string | null> {
   if (cached) return cached;
   const task = (async () => {
     try {
-      const response = await fetch(`/_assets/${name}?__mdview=asset`, { credentials: 'same-origin' });
+      const response = await fetch(`/_assets/${name}?__mirador=asset`, { credentials: 'same-origin' });
       if (!response.ok) return null;
       return await blobToDataUrl(await response.blob());
     } catch {
@@ -498,17 +498,17 @@ const EXPORT_COPY_SCRIPT = `<script>(function () {
     var label = button.querySelector('.copy-label');
     if (label) label.textContent = state === 'done' ? '已复制' : state === 'fail' ? '复制失败' : '复制';
     setIcon(button, state);
-    if (button.__mdviewCopyTimer) window.clearTimeout(button.__mdviewCopyTimer);
+    if (button.__miradorCopyTimer) window.clearTimeout(button.__miradorCopyTimer);
     if (state === 'idle') {
-      button.__mdviewCopyTimer = 0;
+      button.__miradorCopyTimer = 0;
       return;
     }
-    button.__mdviewCopyTimer = window.setTimeout(function () { setState(button, 'idle'); }, 1200);
+    button.__miradorCopyTimer = window.setTimeout(function () { setState(button, 'idle'); }, 1200);
   }
   document.addEventListener('click', function (event) {
     var target = event.target;
     var button = target && target.closest ? target.closest('.copy-btn') : null;
-    if (!button || !button.closest('[data-mdview-markdown]')) return;
+    if (!button || !button.closest('[data-mirador-markdown]')) return;
     var block = button.closest('.code-block');
     var code = block ? block.querySelector('pre > code') : null;
     if (!code) return;
@@ -523,7 +523,7 @@ function codeLanguage(code: HTMLElement): string {
   return match ? match[1] : '代码';
 }
 
-/// 导出页没有 mdview 的 code island，给每个代码块补上语言条与复制按钮结构。
+/// 导出页没有 mirador 的 code island，给每个代码块补上语言条与复制按钮结构。
 function prepareCodeBlocks(root: HTMLElement): void {
   const codes = Array.from(root.querySelectorAll<HTMLElement>('pre > code'));
   for (const code of codes) {
@@ -568,17 +568,17 @@ function resolvedTheme(): 'light' | 'dark' {
 
 const EXPORT_NAVIGATION_SCRIPT = `(function () {
   document.documentElement.classList.remove('no-export-js');
-  var rootMarkdown = document.querySelector('[data-mdview-markdown] .markdown-body');
+  var rootMarkdown = document.querySelector('[data-mirador-markdown] .markdown-body');
   if (rootMarkdown) {
-    for (var rp = 0; rp < __MDVIEW_PAGES_LIST.length; rp += 1) {
-      if (__MDVIEW_PAGES_LIST[rp].id === 1 && !__MDVIEW_PAGES_LIST[rp].html) {
-        __MDVIEW_PAGES_LIST[rp].html = rootMarkdown.outerHTML;
+    for (var rp = 0; rp < __MIRADOR_PAGES_LIST.length; rp += 1) {
+      if (__MIRADOR_PAGES_LIST[rp].id === 1 && !__MIRADOR_PAGES_LIST[rp].html) {
+        __MIRADOR_PAGES_LIST[rp].html = rootMarkdown.outerHTML;
       }
     }
   }
   var PAGES = {};
-  for (var p = 0; p < __MDVIEW_PAGES_LIST.length; p += 1) {
-    PAGES[String(__MDVIEW_PAGES_LIST[p].id)] = __MDVIEW_PAGES_LIST[p];
+  for (var p = 0; p < __MIRADOR_PAGES_LIST.length; p += 1) {
+    PAGES[String(__MIRADOR_PAGES_LIST[p].id)] = __MIRADOR_PAGES_LIST[p];
   }
   var currentPage = 1;
   var currentKind = 'markdown';
@@ -679,7 +679,7 @@ const EXPORT_NAVIGATION_SCRIPT = `(function () {
     document.documentElement.classList.remove('no-export-js');
     var wrapper = document.createElement('div');
     wrapper.className = 'doc-prose';
-    wrapper.setAttribute('data-mdview-markdown', '1');
+    wrapper.setAttribute('data-mirador-markdown', '1');
     var parsed = new DOMParser().parseFromString(page.html, 'text/html');
     mountChildren(wrapper, parsed.body.childNodes);
     document.body.appendChild(wrapper);
@@ -744,7 +744,7 @@ function exportRuntimeScript(pages: unknown[]): string {
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
   const copyBody = EXPORT_COPY_SCRIPT.replace(/^<script>/, '').replace(/<\/script>$/, '');
-  return `<script>var __MDVIEW_PAGES_LIST = ${json};\n${EXPORT_NAVIGATION_SCRIPT}\n${copyBody}</script>`;
+  return `<script>var __MIRADOR_PAGES_LIST = ${json};\n${EXPORT_NAVIGATION_SCRIPT}\n${copyBody}</script>`;
 }
 
 interface BuildResult {
@@ -799,7 +799,7 @@ function docKindFromPath(pathname: string): ExportDocKind | null {
 }
 
 function isInternalDocQuery(url: URL): boolean {
-  return ['raw', 'download', 'view', 'open', '__mdview'].some((key) => url.searchParams.has(key));
+  return ['raw', 'download', 'view', 'open', '__mirador'].some((key) => url.searchParams.has(key));
 }
 
 function parseDocLink(rawHref: string, docBase: string): ParsedDocLink {
@@ -1251,8 +1251,8 @@ async function fetchLinkedDoc(
 ): Promise<{ markdown?: HTMLElement; htmlDoc?: Document; base: string } | null> {
   try {
     const requestUrl = new URL(link.url);
-    if (link.kind === 'markdown' && !requestUrl.searchParams.has('__mdview')) {
-      requestUrl.searchParams.set('__mdview', 'export');
+    if (link.kind === 'markdown' && !requestUrl.searchParams.has('__mirador')) {
+      requestUrl.searchParams.set('__mirador', 'export');
     }
     const fetched = await withExportTimeout(async (signal) => {
       const response = await fetch(requestUrl.href, { credentials: 'same-origin', signal });
@@ -1396,7 +1396,7 @@ async function buildStandaloneHtml(
 
   const scope = document.createElement('div');
   scope.className = 'doc-prose';
-  scope.setAttribute('data-mdview-markdown', '1');
+  scope.setAttribute('data-mirador-markdown', '1');
   scope.appendChild(pages[0].markdown!.cloneNode(true));
   const cssScope = document.createElement('div');
   cssScope.className = 'doc-prose';
@@ -1743,7 +1743,7 @@ export function mountExport(): void {
   const htmlButton = document.getElementById('export-html') as HTMLButtonElement | null;
   if (!pngButton && !pdfButton && !htmlButton) return;
 
-  const name = pngButton?.dataset.exportName || document.title.replace(/ · mdview$/, '');
+  const name = pngButton?.dataset.exportName || document.title.replace(/ · mirador$/, '');
   const exportMaxBytes = readExportMaxBytes(htmlButton);
   const exportMaxPages = readExportMaxPages(htmlButton);
   const exportMaxDepth = readExportMaxDepth(htmlButton);
@@ -1844,7 +1844,7 @@ export function mountExport(): void {
       if (result.warning) showToast('内容较大，建议改用导出离线包', 4000);
       if (htmlButton) flashDone(htmlButton);
     } catch (error) {
-      console.error('[mdview] export html failed', error);
+      console.error('[mirador] export html failed', error);
       showToast('导出失败，请重试');
     } finally {
       finish();
@@ -1858,7 +1858,7 @@ export function mountExport(): void {
       const baseUrl = htmlButton?.dataset.exportOfflineUrl;
       if (!baseUrl) throw new Error('导出离线包失败，请重试');
       const prepare = new URL(baseUrl, location.href);
-      prepare.searchParams.set('__mdview', 'offline');
+      prepare.searchParams.set('__mirador', 'offline');
       prepare.searchParams.set('prepare', '1');
       prepare.searchParams.set('theme', resolvedTheme());
       const openToken = htmlButton?.dataset.exportOfflineOpen;
@@ -1881,7 +1881,7 @@ export function mountExport(): void {
       }
       updateProgress(0.9, '下载离线包');
       const target = new URL(baseUrl, location.href);
-      target.searchParams.set('__mdview', 'offline');
+      target.searchParams.set('__mirador', 'offline');
       target.searchParams.set('token', data.token);
       const link = document.createElement('a');
       link.href = target.toString();
@@ -1891,7 +1891,7 @@ export function mountExport(): void {
       link.remove();
       if (htmlButton) flashDone(htmlButton);
     } catch (error) {
-      console.error('[mdview] export offline failed', error);
+      console.error('[mirador] export offline failed', error);
       showToast(error instanceof Error ? error.message : '导出离线包失败，请重试');
     } finally {
       finish();
@@ -1934,7 +1934,7 @@ export function mountExport(): void {
       await renderPng(article, name, updateProgress);
       flashDone(pngButton);
     } catch (error) {
-      console.error('[mdview] export png failed', error);
+      console.error('[mirador] export png failed', error);
       showToast(error instanceof Error && error.message === '文档过长'
         ? '文档太长，请改用导出 PDF'
         : '导出失败，请重试');

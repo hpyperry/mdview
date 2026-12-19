@@ -1,0 +1,24 @@
+# 目录列表、排序、图标、下载与返回位置
+
+- 对应功能：F-02 / F-03 / F-09 / F-10 / F-11 / F-12 / F-13 / F-14 / F-15 / F-16 / F-118 / F-120
+- 夹具根：`tests/fixtures/directory/root/`
+
+启动：
+
+```bash
+cargo build --release
+./target/release/mirador --root tests/fixtures/directory/root --trust --port 8003 --port-tries 0
+```
+
+- 自动测试：`node tests/run-feature.mjs directory`
+
+## 人工复测
+
+1. 打开 `/`，检查名称/大小/修改时间/操作五列、表头排序与文件夹优先、文件类型图标统一中性底块。
+2. 检查中文目录与空格目录、`a#b.md`、无扩展名文本、二进制与图片/PDF 类型表现。
+3. 打开 `/sub/`，确认目录始终列目录、不自动寻找 `index.html`；点击文件后从面包屑返回目录高亮来源行。
+4. 在可信根下点击文件夹行下载 zip；检查 `/sample.pdf`、`/image.png` 原字节内联与 `/sample.rs` 等下载。
+
+## 清理
+
+- 停止临时服务，释放测试端口；自动测试使用临时副本，不修改夹具文件。

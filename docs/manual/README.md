@@ -1,8 +1,9 @@
-# mdview 使用手册
+# mirador 使用手册
 
-本手册面向使用 mdview 浏览目录、Markdown、源码与压缩包的用户，按功能给出操作步骤
-和界面截图。开发者文档见 [`../README.md`](../README.md) 与
-[`../reference/features.md`](../reference/features.md)。
+mirador 是一个单文件、离线、零外部请求的只读目录/工作区浏览服务器，Markdown 是
+其中一等渲染能力。本手册面向使用 mirador 浏览目录、搜索文件、查看 Markdown/源码/
+HTML/媒体/压缩包与导出内容的用户，按功能给出操作步骤。开发者文档见
+[`../README.md`](../README.md) 与 [`../reference/features.md`](../reference/features.md)。
 
 ## 1. 启动与命令行
 
@@ -16,10 +17,10 @@ cargo build --release
 用任意目录作为站点根启动：
 
 ```bash
-./target/release/mdview --root docs --host 127.0.0.1 --port 8000
+./target/release/mirador --root docs --host 127.0.0.1 --port 8000
 ```
 
-然后打开 `http://127.0.0.1:8000/`。mdview 只监听本机时不会联网，也不请求任何外部
+然后打开 `http://127.0.0.1:8000/`。mirador 只监听本机时不会联网，也不请求任何外部
 资源；页面所需的 CSS、JavaScript 与高亮包都内嵌在二进制里。
 
 常用参数：
@@ -40,7 +41,6 @@ cargo build --release
 打开根路径会看到统一目录列表：目录在前、文件在后；每行有名称、大小、修改时间与
 操作。目录列表限宽居中，文件名过长会换行。
 
-![目录页](images/01-directory.png)
 
 - 点击目录名进入子目录，点击文件名打开预览或源码页；
 - 文件行右侧的下载图标直接下载原始文件；
@@ -54,7 +54,6 @@ cargo build --release
 `.md` / `.markdown` 文件会渲染为文档：标题、段落、列表、引用、表格、代码块、
 删除线、自动链接、图片都支持；相对链接与图片会被改写成站点根相对地址。
 
-![Markdown 预览](images/02-markdown.png)
 
 - 宽屏右侧是常驻目录（TOC），点击标题跳转；1100–1279px 收成细轨，悬停显示单条
   标题；窄屏回到正文顶部内联目录；
@@ -66,7 +65,6 @@ cargo build --release
 
 文档页和源码页的主岛功能区都有“搜索”和“复制”。
 
-![文件内查找](images/03-find.png)
 
 - 点“搜索”后在内容区右上浮出查找框；
 - 输入文字即时匹配，显示 `当前/总数`；
@@ -82,23 +80,20 @@ cargo build --release
 非 Markdown 文本（`.txt`、`.rs`、`.py`、`.json`、`.log` 等）和 `?raw=1` 会打开
 源码页：顶栏文件名，主岛顶部显示类型、大小、编码、行数与更新时间，正文带行号。
 
-![源码页](images/06-source.png)
 
 - 左侧行号可点击，地址变为 `#L<n>`，便于分享具体行；
 - 编辑器风格的代码背景和行号栏会铺满主岛高度；长文件由主岛整体滚动；
-- 主岛功能区提供搜索、复制、下载文件；Markdown 源码页额外有“预览”；
+- 主岛功能区提供搜索、复制；Markdown 源码页额外有“预览”；轻量源码模式保留复制与下载；
 - 超过 256 KB 且超过 500 行的文件按 500 行分块，滚动时只高亮附近可见块；
 - 单块超过 256K 字符的代码交给后台 Worker 高亮，3 秒超时后回落纯文本，
   页面不会因超大压缩文件卡住。
 
-![大文件 Worker 高亮](images/07-large-source.png)
 
 ## 6. 全局搜索
 
 点顶栏右侧搜索图标或按 `/` 打开搜索框，回车进入搜索页；也可以直接访问
-`/search?__mdview=search&q=关键词`。
+`/search?__mirador=search&q=关键词`。
 
-![搜索结果](images/04-search.png)
 
 - 文件名搜索覆盖所有文件；
 - 正文搜索覆盖 Markdown 与文本文件，按检测编码解码后匹配，不区分大小写；
@@ -112,7 +107,6 @@ cargo build --release
 
 点顶栏最左侧按钮打开导航浮层（窄屏是抽屉 + 遮罩）。
 
-![全站导航](images/05-navigation.png)
 
 - 目录行只展开/收起，文件行才导航；
 - 初始加载根目录与三层目录，展开更深目录时按需加载；
@@ -121,35 +115,34 @@ cargo build --release
 
 ## 8. 主题
 
-顶栏右侧太阳/月亮按钮循环切换“跟随系统 → 浅色 → 深色”，选择会保存在
-localStorage。按钮旁会短暂提示当前状态。
+点顶栏右侧外观按钮打开 Material 3 外观浮层：风格固定为 Material 3，明暗在
+“跟随系统 / 浅色 / 深色”中单选切换；选择保存在 localStorage，按钮旁会短暂提示
+当前状态（写入失败也能继续切换）。
 
-![深色主题](images/08-dark.png)
 
-浅色与深色都使用 VS Code 风格的高亮主题（Light+ / Dark+），代码注释、关键字、
-字符串、类型等颜色可读性一致。
+全站使用 Material 3 低饱和雾蓝灰单一种子色的色板，浅色与深色都来自同一组
+color roles；代码高亮配色随主题协调。
 
-## 9. 导出图片 / PDF
+## 9. 导出图片 / PDF / HTML
 
-Markdown 文档页的“更多”操作里有“导出图片”和“导出 PDF”。
+Markdown 文档页的操作区提供“导出图片”“导出 PDF”和“导出 HTML”菜单（单文件 HTML /
+离线包）。
 
-![导出按钮反馈](images/16-export.png)
 
 - 导出图片生成白底长图 PNG，固定浅色，自动降级；完成后按钮短暂变成绿色对勾；
 - 导出 PDF 调起浏览器打印，自动隐藏顶栏、导航、目录与操作按钮并分页；
-- 无 JS 时这两个按钮会隐藏。
+- 导出 HTML 生成自包含的单文件 HTML，或由服务端打包可达文档与静态资源的离线包；
+- 无 JS 时这些按钮会隐藏。
 
 ## 10. HTML 文件
 
 可信根下的 `.html` 会直接以原文打开：脚本、localStorage、同源 fetch、下载和普通
-链接都可用，不套 mdview 外壳。
+链接都可用，不套 mirador 外壳。
 
-![可信 HTML](images/09-html-trusted.png)
 
 未信任根下的 HTML 会 302 到独立的 HTML 第二 origin（默认主端口 +1，`--html-port`
 可覆盖），以只读静态镜像运行，避免未信任页面接触站点数据：
 
-![HTML 第二 origin](images/10-html-second-origin.png)
 
 `?raw=1` 始终打开主 origin 的源码页；源码页“预览”会指向对应的原文地址。
 `--safe` 下只提供源码，不启动第二 origin。
@@ -159,7 +152,6 @@ Markdown 文档页的“更多”操作里有“导出图片”和“导出 PDF�
 未信任目录里的 Markdown 第一次打开会出现确认页。确认令牌 60 秒内有效、绑定路径、
 只能使用一次；`?raw=1` 与 `?download=1` 不经过这个确认页。
 
-![Trust 拦截](images/11-trust.png)
 
 在 TTY 里启动时会询问是否信任当前根，并保存到用户配置目录的 `trust.toml`；
 非交互环境默认不信任。也可以用 `--trust` / `--untrusted` 临时覆盖。
@@ -169,7 +161,6 @@ Markdown 文档页的“更多”操作里有“导出图片”和“导出 PDF�
 压缩包以虚拟目录浏览，支持 ZIP（含 `.jar`/`.epub`/`.cbz` 等容器）、tar 家族与
 `.7z`。
 
-![压缩包目录](images/12-archive.png)
 
 - 点压缩包进入包根，面包屑显示包名；主岛功能区有“下载压缩包”；
 - 包内 Markdown、文本、HTML 源码、图片与下载复用普通文件管线；
@@ -178,7 +169,6 @@ Markdown 文档页的“更多”操作里有“导出图片”和“导出 PDF�
 
 可信根下，目录页文件夹行的下载图标会把整个文件夹打包为 zip：
 
-![文件夹打包遮罩](images/14-folder-zip.png)
 
 压缩期间显示全屏遮罩；zip 在系统临时目录生成，下载结束或中断后删除；只有可信根
 且非 `--safe` 时提供该入口。
@@ -188,7 +178,6 @@ Markdown 文档页的“更多”操作里有“导出图片”和“导出 PDF�
 文本与 Markdown 会先检测 BOM、UTF-8、UTF-16 与常见 legacy 编码（GBK、Shift_JIS
 等），页面显示检测结果；下载与 raw 保留原始字节。
 
-![GBK Markdown](images/13-encoding.png)
 
 检测是启发式的：短小 legacy 文件可能被误判，无 BOM 的中文 UTF-16 可能识别失败；
 UTF-32 按二进制下载。需要原始字节时用“下载”。
@@ -198,13 +187,11 @@ UTF-32 按二进制下载。需要原始字节时用“下载”。
 图片与 PDF 按 MIME 内联；SVG 直开带 `sandbox` CSP，脚本不执行。其他二进制文件
 直接下载。
 
-![图片内联](images/17-image.png)
 
 ## 15. 错误页
 
 不存在的路径会返回 404 页面；错误页使用统一的中文文案和“返回首页”入口。
 
-![404](images/15-not-found.png)
 
 ## 16. 无 JS 与快捷键
 
