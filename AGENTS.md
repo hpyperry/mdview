@@ -33,8 +33,7 @@ bash tests/run-all.sh
 `npm --prefix web run build:web` + `MIRADOR_WEB_PREBUILT=web/dist`。
 
 本机 `target/` 是本地副产物，不进交付物。体积基线、清理时机与命令见
-[`docs/guides/build-hygiene.md`](docs/guides/build-hygiene.md)，取舍见
-[ADR 0023](docs/architecture/adr/0023-dev-build-artifact-size.md)。
+[`docs/guides/build-hygiene.md`](docs/guides/build-hygiene.md)。
 
 必须全绿：`cargo test`（140 单元 + 138 渲染兼容 + 32 golden 语料）、362 项黑盒 HTTP、
 10 项 pty 信任测试、631 项 headless Chrome 验收、4 项源码页性能预算。
@@ -97,13 +96,12 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
    [`docs/architecture/adr/README.md`](docs/architecture/adr/README.md)：当前架构与
    现行 ADR 索引。与当前实现不一致的历史 ADR 已删除，编号不复用。
 2. 现行 ADR：`0040`（comrak 语义基准与扩展集）、`0006`（裸 HTML 透传与 Trust/CSP）、
-   `0009`（搜索与同源表单）、`0011`/`0035`（大源码分块与 Worker）、`0020`（全站导航
-   分层预载）、`0014`（搜索行定位）、`0016`/`0021`（压缩包）、`0017`（内部 URL 标记）、
+   `0009`（搜索与同源表单）、`0035`（大源码分块与 Worker）、`0020`（全站导航分层
+   预载）、`0014`（搜索行定位）、`0016`（压缩包）、`0017`（内部 URL 标记）、
    `0018`（Markdown 扩展名）、`0019`（编码检测）、`0025`（HTML 第二 origin）、
-   `0034`（顶栏文件名 + 缝隙面包屑 + 主岛功能区）、`0029`/`0036`（固定主岛与宽屏布局）、
-   `0030`（搜索分批）、`0038`（资源按需加载）、`0041`（媒体预览）、`0043`/`0045`
-   （home 入口与 Material 3 视觉系统）、`0044`（超大文件轻量源码）、`0046`
-   （Chromium 111 基线）。
+   `0034`（顶栏文件名 + 缝隙面包屑 + 主岛功能区）、`0029`/`0036`（固定主岛与宽屏
+   布局）、`0038`（资源按需加载）、`0041`（媒体预览）、`0043`/`0045`（home 入口与
+   Material 3 视觉系统）、`0044`（超大文件轻量源码）、`0046`（Chromium 111 基线）。
 3. `docs/research/comrak-vs-markdown-it.md`：P0 差分证据；历史重写计划与旧实现归档在
    `docs/archive/`。
 

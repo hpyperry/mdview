@@ -6,7 +6,7 @@
 
 ## 背景
 
-3.3.x 是最后一个支持 Chromium 88 的版本。外部调研显示 2026 年 12 月主流框架的默认下限已经收敛到 Baseline Widely Available：
+外部调研显示 2026 年 12 月主流框架的默认下限已经收敛到 Baseline Widely Available：
 
 - Vite 8 默认 `baseline-widely-available`，固定为 2026-01-01 的 Chrome 111 / Edge 111 / Firefox 114 / Safari 16.4；
 - Next.js 默认 Chrome 111+ / Edge 111+ / Firefox 111+ / Safari 16.4+；
@@ -17,7 +17,7 @@ mirador 继续锁 88 会错过 111 已稳定支持的布局/颜色/视口能力�
 
 ## 决定
 
-1. **最低支持改为 Chromium 111**。4.0 起不承诺 Chromium 88–110；旧版本只保留低成本回退用于诊断，不进入验收门槛。
+1. **最低支持为 Chromium 111**。不再承诺 Chromium 88–110；旧版本只保留低成本回退用于诊断，不进入验收门槛。
 2. **单一现代构建**：`web/build.mjs` 与 `tools/build-assets` 的 JS/CSS target 改为 `chrome111`，重建 `assets/highlight.min.js`；不做 legacy 双构建、不引入 SystemJS/core-js 全量 polyfill/外部 CDN。
 3. **CSS 111 感知**：≤111 语法（`color-mix()`、`@container`、`:has()`、`dvh`、`overflow: clip` 等）可直接使用；>111 语法（`light-dark()` 123、`text-wrap` 114、`subgrid`/@starting-style 117、完整 CSS nesting 120 等）不得裸用。`color-mix()` 主题 token 放在 `@supports` 中并保留静态 rgba 旧值；`dvh` 前保留 `vh` 声明。两份深色色板继续逐项一致。
 4. **JS 与导出**：`AbortSignal.timeout` 等 ≤111 API 可使用并保留旧内核回退；现有剪贴板、观察器、`showModal`、`replaceChildren` 等低成本 guard 保留。单文件 HTML、PNG、离线包导出继续以 111 为基线并纳入回归。

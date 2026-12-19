@@ -98,11 +98,9 @@ bash scripts/install-git-hooks.sh
 
 ## 为什么不动依赖图
 
-体积想再降就得砍依赖，而 `zip` 的多解码器、`.7z`、tar 家族属于
-[ADR 0021](../architecture/adr/0021-archive-format-expansion.md) 明确的格式范围。
-为了几十 MB 本地产物牺牲格式支持不划算。
+体积想再降就得砍依赖，而 `zip` 的多解码器、`.7z`、tar 家族属于压缩包支持范围
+（见功能矩阵 F-81/F-92）。为了几十 MB 本地产物牺牲格式支持不划算。
 
 ## 相关
 
-- [ADR 0023：开发构建体积与 debug 级别](../architecture/adr/0023-dev-build-artifact-size.md)
 - [安装、运行与 Trust](install.md)：发布物的构建与跨平台 target

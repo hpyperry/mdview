@@ -1,6 +1,6 @@
 # 压缩包预览：虚拟包路径 + 临时解压缓存
 
-- Status: accepted；格式列表由 [ADR 0021](0021-archive-format-expansion.md) 扩展，虚拟包路径、解压缓存、安全上限与“不递归解包”的决策有效。
+- Status: accepted；虚拟包路径、解压缓存、安全上限与“不递归解包”的决策有效；完整支持格式清单由功能矩阵 F-81/F-92 维护。
 - Date: 2026-10-21
 
 ## 背景
@@ -13,10 +13,10 @@
 
 ### 1. 格式
 
-支持 ZIP 容器（`.zip`/`.jar`/`.epub`/`.cbz` 等）、tar 家族（`.tar`/`.tar.gz`/
-`.tar.bz2`/`.tar.xz`）与 `.7z`，完整清单与扩展见
-[ADR 0021](0021-archive-format-expansion.md)。RAR、`.tar.zst`、单文件压缩流与
-Office 容器不在范围。加密包、多卷包、损坏包整包拒绝并给出明确错误。
+支持 ZIP 容器（`.zip`/`.jar`/`.epub`/`.cbz` 等自然归档扩展名）、tar 家族
+（`.tar`/`.tar.gz`/`.tgz`/`.tar.bz2`/`.tbz2`/`.tbz`/`.tar.xz`/`.txz`）与 `.7z`。
+RAR、`.tar.zst`、单文件压缩流与 Office 容器不在范围。加密包、多卷包、损坏包整包
+拒绝并给出明确错误。完整清单与新增格式流程见功能矩阵 F-81/F-92。
 
 ### 2. 虚拟包路径
 

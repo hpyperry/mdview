@@ -10,8 +10,8 @@ Nuitka 打包，但产物仍是解释器加归档、启动慢、跨平台构建�
 
 ## 决定
 
-1. **语言与形态**：Rust，单 crate，产物是单个二进制；源码可以分模块。
-   版本从 `1.0.0` 升到 `2.0.0`，二进制名现为 `mirador`（2026-12-19 由旧名更名）。
+1. **语言与形态**：Rust，单 crate，产物是单个二进制；源码可以分模块，二进制名
+   `mirador`。
 2. **依赖边界**：允许成熟 crate，不再坚持“零第三方”。首批核心依赖：
    `axum` + `tokio` + `tower-http`（HTTP）、`comrak`（Markdown）、`clap`（CLI）、
    `serde`/TOML（配置）、`walkdir`（搜索）、`directories`（配置目录）。

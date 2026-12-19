@@ -9,9 +9,8 @@
 ## 背景
 
 `[profile.dev]` 从 Cargo 默认的 `debug = 2` 改为 `debug = 1`，并新增
-[构建产物与磁盘占用](../../../docs/guides/build-hygiene.md) 与
-[ADR 0023](../../../docs/architecture/adr/0023-dev-build-artifact-size.md)。
-这个目录没有夹具，只记录怎么确认改动生效、以及数字对不对。
+[构建产物与磁盘占用](../../../docs/guides/build-hygiene.md)。这个目录没有夹具，
+只记录怎么确认改动生效、以及数字对不对。
 
 ## 复测步骤
 
@@ -32,7 +31,7 @@
    有区分力，不是恒真。
 
 4. 操作：`cargo test --locked`
-   预期：88 单元 + 134 渲染兼容 + 27 golden 全绿。`debug = 1` 不改变任何断言。
+   预期：140 单元 + 138 渲染兼容 + 32 golden 全绿。`debug = 1` 不改变任何断言。
 
 5. 操作：`node tests/check-doc-links.mjs`
    预期：通过；新文档的交叉链接都能解析。
