@@ -25,7 +25,8 @@ README 是**复测文档**，不是测试执行报告。必须包含：
 | `encodings/` | GBK/UTF-16/UTF-32、编码标签、搜索与 charset |
 | `nav-lazy/` | 三层预载、当前路径脊柱、`dir=` 按需展开、深层目录占位 |
 | `static-parity/` | 内部 URL 与同名文件、文件尾斜杠、Markdown 扩展名、目录 index 非目标 |
-| `chromium-baseline/` | 旧内核 CSS 回退：静态色板、半透明 token、`inset` 展开（README + `probe.html`） |
+| `chromium-baseline/` | 3.3 历史基线：Chromium 88 CSS 回退自检页（README + `probe.html`） |
+| `browser-baseline-111/` | Chromium 111 基线自检：111/109/105 特性矩阵与回退 token 计算值（README + `probe.html`） |
 | `blockquote-spacing/` | 引用块底色内上下留白对称；多段、嵌套与含列表引用块末元素收口；块后间距 16px |
 | `export-artifact/` | 文档页导出 PNG 长图与打印 PDF：白底、无外壳、分页、代码/表格/图片完整（Issue #39） |
 | `legacy-subresource-mime/` | 无 `Sec-Fetch-*` 的旧客户端请求 `.js`/`.json` 子资源返回真实 MIME；`text/html` 导航仍是源码页（Issue #41） |

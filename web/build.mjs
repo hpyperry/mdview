@@ -9,10 +9,9 @@ await build({
   minify: true,
   sourcemap: false,
   format: 'iife',
-  // 浏览器基线 Chromium 88（ADR 0024）。CSS 也走这个 target：
-  // 不设时 esbuild 会把 top/right/bottom/left 压成 inset 简写，
-  // 把基线外语法重新塞回产物。
-  target: ['chrome88'],
+  // 浏览器基线 Chromium 111（ADR 0046）。JS 与 CSS 都走这个 target：
+  // 低于该版本的语法会被降级，不会把基线外语法带进产物。
+  target: ['chrome111'],
   outdir,
   entryNames: 'app',
   assetNames: 'app',
@@ -59,6 +58,6 @@ await writeFile(`${outdir}/hlworker.js`, workerBootstrap);
 // independent from the app shell stylesheet.
 for (const name of ['markdown', 'highlight']) {
   const source = await readFile(new URL(`../assets/${name}.css`, import.meta.url), 'utf8');
-  const result = await transform(source, { loader: 'css', minify: true, target: ['chrome88'] });
+  const result = await transform(source, { loader: 'css', minify: true, target: ['chrome111'] });
   await writeFile(`${outdir}/${name}.css`, result.code);
 }

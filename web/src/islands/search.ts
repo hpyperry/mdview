@@ -1,4 +1,4 @@
-import { isNarrow } from '../utils';
+import { abortAfter, isNarrow } from '../utils';
 
 function markNode(node: Node, needle: string): void {
   if (node.nodeType === Node.TEXT_NODE) {
@@ -95,12 +95,11 @@ export function mountSearch(): void {
       link.classList.add('is-loading');
       link.setAttribute('aria-disabled', 'true');
       if (label) label.textContent = '正在加载…';
-      const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 8000);
+      const timeout = abortAfter(8000);
       try {
         const response = await fetch(link.href, {
           headers: { Accept: 'text/html' },
-          signal: controller.signal,
+          signal: timeout.signal,
         });
         if (!response.ok) throw new Error(String(response.status));
         const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
@@ -129,7 +128,7 @@ export function mountSearch(): void {
         link.classList.remove('is-loading');
         link.removeAttribute('aria-disabled');
       } finally {
-        window.clearTimeout(timer);
+        timeout.cancel();
       }
     });
   }

@@ -1,4 +1,4 @@
-import { showToast } from '../utils';
+import { abortAfter, showToast } from '../utils';
 import { highlightInWorker } from '../worker-highlight';
 
 const MAX_SIDE = 16000;
@@ -107,10 +107,9 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 }
 
 async function fetchImageAsDataUri(url: string, budget: ExportBudget): Promise<string | null> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), EXPORT_FETCH_TIMEOUT_MS);
+  const timeout = abortAfter(EXPORT_FETCH_TIMEOUT_MS);
   try {
-    const response = await fetch(url, { credentials: 'same-origin', signal: controller.signal });
+    const response = await fetch(url, { credentials: 'same-origin', signal: timeout.signal });
     if (!response.ok) return null;
     const rawBlob = await response.blob();
     let bytes: ArrayBuffer | null = null;
@@ -145,7 +144,7 @@ async function fetchImageAsDataUri(url: string, budget: ExportBudget): Promise<s
   } catch {
     return null;
   } finally {
-    window.clearTimeout(timer);
+    timeout.cancel();
   }
 }
 
@@ -895,12 +894,11 @@ function rewriteDocLinks(root: ParentNode, docBase: string, currentId: number, p
 }
 
 async function withExportTimeout<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), EXPORT_FETCH_TIMEOUT_MS);
+  const timeout = abortAfter(EXPORT_FETCH_TIMEOUT_MS);
   try {
-    return await run(controller.signal);
+    return await run(timeout.signal);
   } finally {
-    window.clearTimeout(timer);
+    timeout.cancel();
   }
 }
 
