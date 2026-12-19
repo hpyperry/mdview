@@ -99,9 +99,11 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Unit and integration tests
         run: cargo test --locked
-      - name: Black-box HTTP tests
-        shell: bash
-        run: bash tests/selftest-rust.sh
+      - name: Build release binary
+        run: cargo build --release --locked
+      - name: Module feature suites
+        if: runner.os != 'Windows'
+        run: node tests/run-feature.mjs
       - name: TTY trust prompt
         if: runner.os != 'Windows'
         shell: bash
@@ -111,9 +113,6 @@ jobs:
             exit 0
           fi
           bash tests/trust-tty.sh
-      - name: Browser acceptance probe
-        if: runner.os != 'Windows'
-        run: node tests/browser-probe.mjs
       - name: Visual walkthrough
         if: runner.os != 'Windows'
         run: node tests/visual-walkthrough.mjs
