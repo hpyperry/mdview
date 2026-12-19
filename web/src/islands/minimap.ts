@@ -3,6 +3,7 @@ const DEFAULT_GAP = 8;
 const EDGE_GAP = 14;
 const BOTTOM_GAP = 8;
 const SCROLLBAR_WIDTH = 10;
+const SCROLLBAR_INSET = 10;
 const SCROLLBAR_GAP = 8;
 const SCROLL_MIN = 24;
 const LINE_HEIGHT = 4;
@@ -346,7 +347,7 @@ export function mountMinimap(): void {
     width = cssLength('--minimap-width', DEFAULT_WIDTH);
     gap = cssLength('--minimap-gap', DEFAULT_GAP);
     const contentRight = cardLeft + card!.clientLeft + card!.clientWidth;
-    const railLeft = Math.round(contentRight - SCROLLBAR_WIDTH);
+    const railLeft = Math.round(contentRight - SCROLLBAR_WIDTH - SCROLLBAR_INSET);
     const hostLeft = Math.round(railLeft - gap - width);
     const nextDpr = Math.max(1, window.devicePixelRatio || 1);
     const dprChanged = nextDpr !== dpr;
@@ -366,9 +367,9 @@ export function mountMinimap(): void {
     scrollbar.style.left = `${railLeft}px`;
     scrollbar.style.top = `${bodyTop}px`;
     scrollbar.style.height = `${railHeight}px`;
-    if (findPanel) findPanel.style.right = `${Math.round(SCROLLBAR_WIDTH + gap + width + EDGE_GAP)}px`;
+    if (findPanel) findPanel.style.right = `${Math.round(SCROLLBAR_WIDTH + SCROLLBAR_INSET + gap + width + EDGE_GAP)}px`;
     if (totop) totop.style.right = `${Math.round(window.innerWidth - mainRect.left - hostLeft + EDGE_GAP)}px`;
-    root.style.setProperty('--minimap-reserve', `${Math.round(SCROLLBAR_WIDTH + gap + width + 8)}px`);
+    root.style.setProperty('--minimap-reserve', `${Math.round(SCROLLBAR_WIDTH + SCROLLBAR_INSET + gap + width + 8)}px`);
     const nextWidth = host.clientWidth;
     const nextHeight = host.clientHeight;
     if (dprChanged || nextWidth !== viewWidth || nextHeight !== viewHeight) {

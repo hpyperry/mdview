@@ -1,6 +1,8 @@
 const RAIL_WIDTH = 10;
+const RAIL_INSET = 10;
 const BOTTOM_GAP = 8;
 const EDGE_GAP = 14;
+const TOTOP_GAP = 12;
 const SCROLL_MIN = 24;
 const SCROLL_FADE_MS = 900;
 
@@ -53,9 +55,11 @@ export function mountCardScrollbar(): void {
   }
 
   function layout(): void {
+    const totop = document.querySelector<HTMLElement>('.totop');
     if (window.matchMedia('(max-width: 900px)').matches) {
       rail.style.display = 'none';
       if (findPanel) findPanel.style.right = '';
+      if (totop) totop.style.right = '';
       return;
     }
     rail.style.display = '';
@@ -66,7 +70,8 @@ export function mountCardScrollbar(): void {
     const head = card!.querySelector<HTMLElement>('.island-head');
     const headHeight = head ? head.offsetHeight : 0;
     const contentRight = cardLeft + card!.clientLeft + card!.clientWidth;
-    const railLeft = Math.round(contentRight - RAIL_WIDTH);
+    // Keep the thumb inside the island's rounded corners and clearly off the edge.
+    const railLeft = Math.round(contentRight - RAIL_WIDTH - RAIL_INSET);
     // Pages without a sticky header start just below the island's rounded top edge.
     const topGap = headHeight > 0 ? 0 : BOTTOM_GAP;
     const railTop = Math.round(cardTop + card!.clientTop + headHeight + topGap);
@@ -74,7 +79,10 @@ export function mountCardScrollbar(): void {
     rail.style.left = `${railLeft}px`;
     rail.style.top = `${railTop}px`;
     rail.style.height = `${railHeight}px`;
-    if (findPanel) findPanel.style.right = `${RAIL_WIDTH + EDGE_GAP}px`;
+    if (findPanel) findPanel.style.right = `${RAIL_WIDTH + RAIL_INSET + EDGE_GAP}px`;
+    if (totop) {
+      totop.style.right = `${Math.round(window.innerWidth - mainRect.left - railLeft + TOTOP_GAP)}px`;
+    }
     render();
   }
 
