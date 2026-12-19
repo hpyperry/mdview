@@ -125,8 +125,8 @@ cargo build --release
 bash tests/run-all.sh
 ```
 
-全量验收包含 Rust 单测/渲染兼容/golden、fmt/clippy、文档链接检查、CSS 基线、
-黑盒 HTTP、TTY Trust、浏览器探针、视觉巡览、性能预算与 artifact 冒烟；各套件
+全量验收包含 Rust 单测/渲染兼容/golden、fmt/clippy、文档链接检查、CSS/JS 基线、
+13 个模块 feature 套件、TTY Trust、性能预算与 artifact 冒烟；各套件
 命令见 [`tests/README.md`](../../tests/README.md)，最近结果见
 [`docs/testing/selftest.md`](../testing/selftest.md)。
 

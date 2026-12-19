@@ -7,7 +7,7 @@
 | 项 | 值 |
 |---|---|
 | 日期 | 2026-12-19 |
-| 分支 | `docs/reposition-and-rename` |
+| 分支 | `release/3.4.0` |
 | 平台 | macOS arm64 |
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 159（headless） |
