@@ -767,7 +767,7 @@ body[data-page="source"] .main { position: relative; }
 @media (min-width: 901px) {
   /* Reserve the minimap column before the island boots so the code does not
      reflow when the skeleton is replaced by the live canvas. */
-  body[data-page="source"] { --minimap-reserve: calc(var(--minimap-width) + var(--minimap-gap) + 18px); }
+  body[data-page="source"] { --minimap-reserve: calc(var(--minimap-width) + var(--minimap-gap) + 28px); }
   /* 轻量源码模式没有 minimap，不预留右侧缩略图列。 */
   body[data-page="source"][data-source-lite="1"] { --minimap-reserve: 0px; }
   /* JS 挂载时用正文区内的自定义轨道，原生滚动条不再跨过页头。 */
@@ -2976,13 +2976,23 @@ body[data-page="dir"] .island-head { background: var(--md-sys-color-surface-cont
 .search-more-wrap .action:hover { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); box-shadow: var(--md-sys-elevation-1); }
 
 /* ---- Directory list ---- */
-.dir-list { padding: 4px 12px 14px; }
+.dir-list { padding: 0 12px 14px; }
 .dir-head, .dir-row {
   grid-template-columns: 44px minmax(0, 1fr) 92px 140px 96px;
   gap: 12px;
   padding: 0 12px;
 }
 .dir-head { min-height: 44px; border-bottom: 1px solid var(--md-sys-color-outline-variant); color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-label-large); }
+body[data-page="dir"] { --dir-head-top: 0px; }
+body[data-page="dir"] .dir-head {
+  position: sticky;
+  top: var(--dir-head-top);
+  z-index: 3;
+  background: var(--md-sys-color-surface-container-low);
+}
+body[data-page="dir"] .content-card > .island-head + .dir-list .dir-head {
+  top: calc(var(--dir-head-top) + 60px);
+}
 .dir-head .head-col { min-width: 0; display: flex; align-items: center; }
 .dir-head .head-size, .dir-head .head-time { justify-content: flex-end; }
 .dir-head .head-actions { justify-content: flex-end; grid-column: 5; }
@@ -3314,6 +3324,13 @@ body[data-page="dir"] .island-head { background: var(--md-sys-color-surface-cont
   .search-head { padding: 18px 14px 8px; }
   .find-panel { right: 10px; }
   .find-input { width: 150px; }
+}
+@media screen and (max-width: 900px) {
+  body[data-page="dir"] {
+    --dir-head-top: calc(8px + var(--topbar-height) + 8px);
+  }
+  body[data-page="dir"] .content-card { overflow: visible; }
+  body[data-page="dir"] .island-head { top: var(--dir-head-top); }
 }
 @media screen and (max-width: 720px) {
   .dir-head { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px; }

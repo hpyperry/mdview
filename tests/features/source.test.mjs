@@ -21,8 +21,11 @@ export default async function run(check) {
     check.includes('extensionless text source page', await page.html(), 'notes');
     await page.goto(`${server.url}/mdx.mdx`);
     check.includes('mdx source page', await page.html(), 'MDX source');
+    await page.setViewport(1440, 600);
     await page.goto(`${server.url}/minimap.rs`);
     check.eq('minimap island mounted on source page', await page.waitFor(`window.__miradorIslands?.mounted.includes('minimap')`, 3000), true);
+    check.eq('minimap scrollbar stays inside island', await page.evaluate(`(() => { const card = document.querySelector('.content-card').getBoundingClientRect(); const rail = document.querySelector('.card-scrollbar'); const thumb = rail.querySelector('.card-scrollbar-thumb'); return getComputedStyle(rail).display !== 'none' && rail.getBoundingClientRect().right <= card.right - 8 && thumb.getBoundingClientRect().right <= card.right - 10; })()`), true);
+    check.eq('minimap back-to-top clears scrollbar', await page.evaluate(`(() => { const rail = document.querySelector('.card-scrollbar').getBoundingClientRect(); const top = document.querySelector('.totop').getBoundingClientRect(); return getComputedStyle(document.querySelector('.totop')).display !== 'none' && top.right <= rail.left - 8; })()`), true);
     await page.close();
   } finally {
     await browser.close();

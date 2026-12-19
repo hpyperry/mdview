@@ -7,7 +7,7 @@
 | 项 | 值 |
 |---|---|
 | 日期 | 2026-12-19 |
-| 分支 | `release/3.4.0` |
+| 分支 | `feat/sticky-directory-header` |
 | 平台 | macOS arm64 |
 | Rust / Node | rustc 1.96.0 / Node v22.22.3 |
 | 浏览器 | Google Chrome 159（headless） |
@@ -29,7 +29,7 @@ bash tests/smoke-artifact.sh target/release/mirador
 ```
 
 - `cargo test`：140 单元 + 138 渲染兼容 + 32 golden 通过。
-- 模块 feature 测试：13 个模块，170 项断言通过（`markdown` 13、`directory` 15、`search` 11、`source` 14、`encoding` 9、`layout` 15、`navigation` 15、`html` 20、`archives` 19、`media` 9、`export` 10、`security` 17、`baseline` 3）。
+- 模块 feature 测试：13 个模块，179 项断言通过（`markdown` 13、`directory` 22、`search` 11、`source` 16、`encoding` 9、`layout` 15、`navigation` 15、`html` 20、`archives` 19、`media` 9、`export` 10、`security` 17、`baseline` 3）。
 - 文档链接、CSS/JS 基线、TTY Trust、源码页性能 4 项预算、artifact 冒烟 7 项通过。
 - 全量命令：`bash tests/run-all.sh` → `ALL LOCAL CHECKS PASSED`。
 
