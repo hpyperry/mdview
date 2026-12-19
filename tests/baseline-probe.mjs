@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = dirname(HERE);
-const fixture = join(REPO, 'tests/fixtures/browser-baseline-111/probe.html');
+const fixture = join(REPO, 'tests/fixtures/baseline/root/probe.html');
 
 function findChrome() {
   if (process.env.CHROME) return process.env.CHROME;

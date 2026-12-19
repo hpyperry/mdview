@@ -1,0 +1,3 @@
+# Inner
+
+child asset

@@ -49,18 +49,19 @@ bash tests/run-all.sh
 1. **需求先建 Issue**：写清目标、范围与验收标准；Issue 是需求的唯一入口。
 2. **从 main 拉分支**：分支名用 `feat/…`、`fix/…`、`docs/…`、`chore/…` 或
    `release/…`；不在 main 上直接开发。
-3. **feature/fix 配夹具与测试报告**：功能或修复完成前必须交付：
-   - 复测夹具：`tests/fixtures/<slug>/README.md`，夹具根应能作为 `--root` 启动
-     （子目录 root 在 README 写明确切命令）；没有新夹具的纯修复也建 README-only
-     目录，写清实际使用的现有 root/入口与现有夹具路径；
-   - 测试报告：`docs/testing/reports/browser-report-<YYYY-MM-DD>-<slug>.md`
-     （浏览器/视觉）或 `test-report-<YYYY-MM-DD>-<slug>.md`（后端/其他），写清关联
-     Issue/PR 与 F-xx、环境、命令与结果、夹具入口、复测步骤/证据、覆盖缺口与结论；
-   - 证据：浏览器可见改动把已查看的截图放 `docs/testing/evidence/<YYYY-MM-DD>/`；
-     非可视化改动在报告里附关键命令输出与 CI run 链接；
-   - 在 `docs/testing/reports/README.md` 登记；PR 描述、F-xx 的测试映射与夹具
-     README 都链接报告。`docs/testing/` 只放执行记录与报告，不复用为复测文档。
-   纯文档改动可以只更新 `docs/testing/selftest.md`。
+3. **feature/fix 配模块夹具与模块测试**：功能或修复完成前必须交付：
+   - 模块夹具：`tests/fixtures/<module>/README.md` 与 `root/`；夹具按功能/模块拆分
+     （`markdown`/`directory`/`search`/`source`/`encoding`/`layout`/`navigation`/`html`/
+     `archives`/`media`/`export`/`security`/`baseline`），不要用日期、版本号或 Issue
+     命名；`root/` 必须能直接作为 `--root` 启动；
+   - 模块自动测试：`tests/features/<module>.test.mjs`，覆盖该功能的真实 HTTP 与
+     headless Chrome 断言；运行 `node tests/run-feature.mjs <module>`。新模块同时更新
+     `tests/fixtures/README.md`；
+   - 需要人工视觉/交互验收时，按 `docs/testing/reports/TEMPLATE.md` 在
+     `docs/testing/reports/` 写报告（可选）并在 `docs/testing/reports/README.md` 登记，
+     截图放 `docs/testing/evidence/<YYYY-MM-DD>/`；纯自动可覆盖的改动不强制日期报告；
+   - PR 描述、受影响 `F-xx` 的测试映射与夹具 README 互相链接；`docs/testing/selftest.md`
+     只记录最近一次全量结果。纯文档改动可以只更新 `docs/testing/selftest.md`。
 4. **PR 关联 Issue**：PR 描述写 `Closes #N`；CI 全绿、required checks 通过后合并。
    main 由 ruleset 保护：必须 PR、禁 force push/删除、禁止直接 push；审批数为 0
    （单人维护者可自我合并）；合并方式固定 **squash**，main 保持线性。
@@ -335,7 +336,7 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 | 页面样式 / M3 组件 / 状态层 / ripple | `web/src/styles/app.css`（M3 视觉层）+ `web/src/app.ts`；VS Code 样式在 `assets/*.css` |
 | 图标字体 / 字体资产 / 许可 | `assets/fonts/`、`src/assets.rs`、`src/server.rs::icon()`、`web/src/icons.tsx`、`THIRD-PARTY-NOTICES.md` |
 | 导出内嵌字体 | `web/src/islands/export.ts` 的 `embeddedExportFontFaces()` + `src/offline.rs` 的 `offline_fonts_css()`/`strip_font_faces()` |
-| feature/fix 人工复测文档 | `tests/fixtures/<slug>/README.md`；纯修复可用 README-only 目录，PR 与 F-xx 链接 |
+| 模块夹具与自动测试 | `tests/fixtures/<module>/README.md` + `root/`；`tests/features/<module>.test.mjs`；索引在 `tests/fixtures/README.md` |
 | 构建管线 | `build.rs`、`web/build.mjs`、`web/package.json` |
 | 高亮语言包 | `tools/build-assets/`，重新生成 `assets/highlight.min.js` |
 
@@ -470,25 +471,25 @@ Single-context: root `GLOSSARY.md` + `docs/architecture/adr/`. See
 
 - 功能验收先看 [`docs/reference/features.md`](docs/reference/features.md) 的 `F-xx`；
   新功能追加编号，不重排旧编号。
-- 渲染层断言放 `tests/render_compat.rs`；路由/安全放 `src/server.rs` 的测试模块；
-  真二进制行为放 `tests/selftest-rust.sh`。
-- **每个 feature/fix 的测试交付物，缺一不算完成**：
-  1. `tests/fixtures/<slug>/README.md`（复测夹具；纯修复可 README-only）；
-  2. `docs/testing/reports/` 里的测试报告（环境、命令/结果、夹具入口、步骤/证据、
-     覆盖缺口、结论），并在 `reports/README.md` 登记；
-  3. `docs/testing/evidence/<YYYY-MM-DD>/` 的已查看截图（浏览器可见改动），或
-     报告内的关键命令输出 + CI run 链接（非可视化改动）。
-  PR 描述、`docs/reference/features.md` 的 F-xx 映射与夹具 README 都要链接报告。
-- 报告命名：浏览器/视觉用 `browser-report-<YYYY-MM-DD>-<slug>.md`，后端/其他用
-  `test-report-<YYYY-MM-DD>-<slug>.md`；模板见
-  [`docs/testing/reports/TEMPLATE.md`](docs/testing/reports/TEMPLATE.md)，
-  夹具模板见 [`tests/fixtures/TEMPLATE.md`](tests/fixtures/TEMPLATE.md)。
+- 渲染层断言放 `tests/render_compat.rs` 与 `tests/golden/`；路由/安全可以放
+  `src/server.rs` 测试模块；真实二进制的 HTTP + 浏览器验收放模块套件
+  `tests/features/<module>.test.mjs`（对应夹具 `tests/fixtures/<module>/`）。
+- **模块测试流程**：开发时运行 `node tests/run-feature.mjs <module>`；改多个模块跑
+  对应模块列表；提交前/用户确认后跑 `bash tests/run-all.sh` 全量验收。每个模块测试
+  自己准备临时根、启动真实二进制、跑 headless Chrome 断言，不依赖其他模块夹具，
+  不再维护跨全功能的单体浏览器探针或黑盒脚本。
+- **夹具规则**：一个功能模块一个目录，固定 `README.md` + `root/`；禁止按日期、
+  版本号、Issue 或旧版页面命名；大文件/批量语料/证书在测试临时目录生成，入库只放
+  必要的小型源文件与二进制样例。索引由 [`tests/fixtures/README.md`](tests/fixtures/README.md)
+  维护。
+- **人工报告**：只有需要人眼判断视觉/交互/平台时才写日期报告，模板见
+  [`docs/testing/reports/TEMPLATE.md`](docs/testing/reports/TEMPLATE.md)，截图放
+  `docs/testing/evidence/<YYYY-MM-DD>/`；纯自动覆盖的功能改动不强制新建日期报告。
 - 纯文档改动可以只更新 `docs/testing/selftest.md`，不需要夹具/报告。
-- 自动测试从夹具目录复制，不把唯一夹具散落在临时脚本里。
 - 全量本地验收跑 `bash tests/run-all.sh`；文档移动/改链接后先跑
   `node tests/check-doc-links.mjs`。
 - 浏览器/视觉验收遵循 [`docs/testing/agent-guide.md`](docs/testing/agent-guide.md)：
-  browser-use/Computer Use + 截图证据；自动探针与视觉验收不能互相替代。
+  browser-use/Computer Use + 截图证据；模块自动测试与视觉验收不能互相替代。
 - 断言与实现冲突时，先核对 ADR；accepted deviation 必须在测试名/注释里写明。
 - 修 bug 时先写能复现的断言，再修。
 - 性能断言只拦平方级退化，上界故意宽松（debug 构建也要过）。

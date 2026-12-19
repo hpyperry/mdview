@@ -429,7 +429,7 @@
 - `h1`–`h6` 锚点补齐 `scroll-margin-top`，跳转不被 sticky 顶栏遮挡。
 - 浏览器探针新增 10 项断言（238 → 248），覆盖全层级、缩进、刻度宽度、
   深色 `--border-strong`、深色导航三角、长文档细轨滚动与当前项跟随。
-- 新增 [`tests/fixtures/toc-all-levels/`](tests/fixtures/toc-all-levels/README.md)
+- 新增 `tests/fixtures/toc-all-levels/`
   复测文档与夹具；同步 F-50、ADR 0010/0012。
 
 ### 兼容性

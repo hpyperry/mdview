@@ -1,91 +1,46 @@
-# Agent 自主测试指南
+# 测试与验收指南
 
-这份指南给在 mirador 仓库里自主测试的 agent。目标不是“跑几条 curl”，而是用
-**功能矩阵 + 自动断言 + 真实浏览器交互/截图** 证明当前实现符合产品预期。
+这份指南给在 mirador 仓库里开发和测试的 agent 使用。目标是用**功能矩阵 `F-xx` + 模块夹具 + 模块级自动测试**证明当前实现符合预期；人工浏览器验收只补充视觉、交互手感和无法自动化的边界。
 
 ## 1. 先读什么
 
-1. [`../reference/features.md`](../reference/features.md)：功能编号 `F-xx`、验收要点、
-   已有测试映射。测试计划从这里的编号取，不重新发明需求。
-2. [`../../tests/README.md`](../../tests/README.md)：现有自动套件怎么跑、各自覆盖什么。
-3. [`selftest.md`](selftest.md)：最近一次自动套件结果。
-4. [`../../AGENTS.md`](../../AGENTS.md)：代码边界与硬约束；测试时不要改产品代码，
-   除非本轮任务明确要求修复。
-5. `browser-use` 的 `control-browser` 与 `web-gui-tester` skill：真实浏览器操作的
-   工具规则和黑盒测试方法。
+1. [`../reference/features.md`](../reference/features.md)：功能编号、验收要点与对应模块。
+2. [`../../tests/fixtures/README.md`](../../tests/fixtures/README.md)：模块夹具总索引，按功能/模块定位 `tests/fixtures/<module>/README.md`。
+3. [`../../tests/README.md`](../../tests/README.md)：测试脚本、共享 harness 与运行方式。
+4. [`selftest.md`](selftest.md)：最近一次全量自动验收结果。
+5. [`../../AGENTS.md`](../../AGENTS.md)：代码边界与硬约束。
 
-## 2. 测试分三层
+## 2. 测试分层
 
-| 层 | 目的 | 工具 | 证据 |
-|---|---|---|---|
-| 单元/渲染 | 解析器、URL、协议、缓存、Trust | `cargo test`、`render_compat`、`golden` | 测试输出 |
-| HTTP 黑盒 | 真二进制上的路由、目录、搜索、下载、CSP、安全边界 | `tests/selftest-rust.sh`、`trust-tty.sh`、`smoke-artifact.sh` | 断言日志 |
-| 浏览器/视觉 | 页面是否真的可用、布局/文案/交互是否符合预期 | `tests/browser-probe.mjs` + browser-use/Computer Use | 断言日志 + 截图 |
+- **单元/渲染**：`cargo test`，包括 `src/` 单元测试、`tests/render_compat.rs` 和 `tests/golden.rs`（32 条 golden）。适合解析器、URL/协议、缓存、Trust 配置等纯逻辑。
+- **模块 feature 测试**：`tests/features/<module>.test.mjs`，使用真实二进制 + 模块夹具 + headless Chrome。每个模块一个文件，可单独运行，也可通过 `node tests/run-feature.mjs <module>` 运行；覆盖 HTTP 路由、页面渲染、真实点击/滚动/主题/导航等。
+- **静态与发布检查**：`check-css-baseline.mjs`、`check-js-baseline.mjs`、`baseline-probe.mjs`、`perf-source.mjs`、`smoke-artifact.sh`、`trust-tty.sh`；`run-all.sh` 汇总执行。
+- **手工视觉验收**：只在需要人眼判断布局/动画/截图时进行；报告放 `docs/testing/reports/`，截图放 `docs/testing/evidence/<YYYY-MM-DD>/`。纯自动可覆盖的功能改动不需要新建日期报告。
 
-`browser-probe.mjs` 是回归探针，当前覆盖 631 条 DOM/行为断言；browser-use 负责
-“人眼会怎么看、真实点击会怎样”的验收。两者不能互相替代。
+## 3. 夹具规则
 
-每个 feature/fix 还必须同时交付三样东西：
+- 夹具按**功能/模块**拆分，目录名固定为 `markdown`、`directory`、`search`、`source`、`encoding`、`layout`、`navigation`、`html`、`archives`、`media`、`export`、`security`、`baseline`。不要按日期、版本号、Issue 或某个旧版页面命名夹具。
+- 每个模块固定 `README.md` + `root/`。`root/` 可直接作为 `--root` 启动；README 写清对应 `F-xx`、启动命令、自动测试命令与人工复测步骤。
+- 大文件、批量搜索语料、临时证书等不放进仓库，由 feature 测试在临时副本里生成；二进制样例只保留必要的压缩包/媒体/图片/PDF。
+- 新增或修改功能时更新对应模块的 `root/`、`README.md` 和 `tests/features/<module>.test.mjs`；如果确实出现新模块，同时更新 `tests/fixtures/README.md`、`tests/run-feature.mjs` 自动发现即可（它按 `tests/features/*.test.mjs` 发现模块）。
 
-1. **复测夹具**：`tests/fixtures/<slug>/README.md`；有夹具时目录根能直接作为
-   `--root`，纯修复可以 README-only，但写清实际使用的 root/入口。
-2. **测试报告**：`docs/testing/reports/browser-report-<YYYY-MM-DD>-<slug>.md`
-   （浏览器/视觉）或 `test-report-<YYYY-MM-DD>-<slug>.md`（后端/其他），并在
-   [`reports/README.md`](reports/README.md) 登记。
-3. **证据**：浏览器可见改动把已查看的截图放 `docs/testing/evidence/<YYYY-MM-DD>/`；
-   非可视化改动在报告里附关键命令输出与 CI run 链接。
-
-报告写关联 Issue/PR 与 F-xx、环境、命令与结果、夹具入口、复测步骤/证据、覆盖缺口、
-结论。测试计划从夹具 README 开始；`docs/testing/` 只放执行记录与报告，不复用为
-复测文档。纯文档改动可以只更新 [`selftest.md`](selftest.md)。
-
-## 3. 环境准备
+## 4. 运行测试
 
 ```bash
-# 在仓库根
-npm --prefix web ci            # 首次
-cargo build --release
-npm --prefix web run typecheck
+# 单个模块（推荐开发时先跑）
+node tests/run-feature.mjs markdown
+node tests/run-feature.mjs layout html
+
+# 全部模块
+node tests/run-feature.mjs
+
+# 全量验收（含 cargo 测试、静态检查、全部模块、性能与产物冒烟）
+bash tests/run-all.sh
 ```
 
-准备一个临时根目录时，优先复用现有 fixture，而不是手写一堆文件：
+`tests/features/harness.mjs` 负责启动真实二进制、复制夹具到临时副本、启动 headless Chrome、提供 `fetchText` / CDP `evaluate` / `waitFor`。默认读取 `MIRADOR_BIN`，否则使用 `target/release/mirador` 或 `target/debug/mirador`；`CHROME=` 可指定浏览器路径。
 
-- `tests/browser-probe.mjs` 的 `writeFixture()`：页面、源码、图片、大文件、宽行、
-  子目录、40 个文件等。
-- `docs/`：真实示例文档，适合查看 Markdown/目录/搜索/源码页。
-- `docs/preview/`：二进制、图片、配置、代码、大文件夹具。
-
-启动被测服务：
-
-```bash
-./target/release/mirador --root docs --host 127.0.0.1 --port 8155 --trust
-```
-
-需要 Trust 拦截面时，另起一个：
-
-```bash
-./target/release/mirador --root docs --host 127.0.0.1 --port 8156 --untrusted
-```
-
-使用空闲端口，测试结束杀掉进程；不要占用用户已有服务。
-
-## 4. 自动套件
-
-```bash
-node tests/check-doc-links.mjs
-node tests/check-css-baseline.mjs
-node tests/check-js-baseline.mjs
-cargo test
-cargo clippy --all-targets -- -D warnings
-cargo fmt --all --check
-bash tests/selftest-rust.sh
-bash tests/trust-tty.sh
-node tests/browser-probe.mjs
-node tests/perf-source.mjs
-bash tests/smoke-artifact.sh target/release/mirador
-```
-
-Chromium 111 基线自检（需要对应版本浏览器二进制；111 为门禁，109/105 为低版本诊断）：
+Chromium 111 基线自检（需要对应浏览器二进制；111 为门禁，109/105 为诊断）：
 
 ```bash
 node tests/baseline-probe.mjs --profile=111
@@ -93,103 +48,18 @@ CHROME=/path/to/chromium-109 node tests/baseline-probe.mjs --profile=109
 CHROME=/path/to/chromium-105 node tests/baseline-probe.mjs --profile=105
 ```
 
-或直接：
+## 5. 开发与回归流程
 
-```bash
-bash tests/run-all.sh
-```
+1. **改代码前**：阅读相关 `F-xx`、`tests/fixtures/<module>/README.md` 和 `tests/features/<module>.test.mjs`。
+2. **改代码时**：同步更新受影响模块的夹具说明、测试断言与 `features.md` 的映射；新功能追加 `F-xx` 编号。
+3. **局部验证**：只跑受影响模块，例如 `node tests/run-feature.mjs search`；需要新场景时直接加进该模块测试文件，不要再写跨全部功能的单体探针。
+4. **全量验收**：用户确认效果后运行 `bash tests/run-all.sh`，并把结果写入 `docs/testing/selftest.md`；失败项记录可复现步骤与夹具模块。
+5. **手工截图**：需要视觉验收时用 browser-use/Computer Use 或 `node tests/visual-walkthrough.mjs`，截图放证据目录，按 `docs/testing/reports/TEMPLATE.md` 写可选报告并登记。
 
-`trust-tty.sh` 依赖 `expect`；缺失时它会跳过，报告里要写明。Windows 上跳过 pty、
-浏览器和性能套件是已知矩阵差异。
+## 6. 手工/视觉验收注意点
 
-## 5. 用 browser-use 做视觉/交互验收
-
-### 5.1 基本流程
-
-1. 加载 `browser-use:control-browser` 与 `browser-use:web-gui-tester` skill。
-2. 在 `mcp__node_repl__js` 里按 control-browser 的 bootstrap 初始化
-   `setupBrowserRuntime`，通过 `agent.browsers.getForUrl(target)` 选择浏览器。
-3. 先 `browser.tabs.list()` / `browser.tabs.get(id)` 确认目标 tab；不要凭记忆使用 tab id。
-4. 用 `tab.playwright.domSnapshot()` 读页面结构；需要判断布局/视觉时才截图。
-5. 用 snapshot 提供的 role/name 构造 locator，真实点击、输入、按键、滚动。
-6. 每次动作后同时做 DOM 观察和必要截图；每个测试点至少保留一张已查看的截图。
-7. 截图保存到 `docs/testing/evidence/<YYYY-MM-DD>/`，文件名带功能编号，例如
-   `F-39_file-header-link.png`。
-
-### 5.2 黑盒边界
-
-- 只通过可见 UI 操作；不要用 JavaScript 注入改 DOM/触发事件/改 localStorage。
-- 不用修改 URL 的方式绕过失败操作；导航/刷新只用于切换测试点。
-- 页面失败时记录截图和复现步骤，跳过依赖它的测试点，继续其他测试点。
-- 测试期间不改代码；先完成测试报告，再决定是否修复。
-
-### 5.3 从功能矩阵生成测试点
-
-对每个 `F-xx`：
-
-1. 先读 `tests/fixtures/<slug>/README.md` 的复测步骤、入口与已知限制；
-2. 读验收要点。
-3. 选择已有自动断言是否足够；不足的进入 browser-use 清单。
-4. 写清“操作 → 期望页面状态”。
-5. 至少覆盖：页面存在、关键文案、交互后的状态、布局/遮挡。
-6. 失败时记录：功能编号、步骤、实际状态、预期、截图路径、控制台错误（如果工具有）。
-
-推荐按功能域分批，避免一次打开十几个 tab：
-
-| 批次 | 功能编号 | 页面 |
-|---|---|---|
-| 目录与外壳 | F-09–F-16、F-45 | `/`、子目录、404 |
-| Markdown | F-17–F-27、F-50–F-53 | `/index.md`、指南页 |
-| 源码 | F-28–F-35 | `/index.md?raw=1`、大文本 |
-| 搜索 | F-36–F-44 | `/search?__mirador=search&q=…`、搜索结果行 |
-| 编码 | F-89–F-90 | GBK/UTF-16 预览、编码标签、下载/raw charset |
-| 导航与主题 | F-46–F-49、F-54–F-56 | 桌面浮岛、移动抽屉、主题 |
-| 安全 | F-58–F-63 | 未信任服务、错误页 |
-
-### 5.4 截图与证据
-
-- 每个测试点至少一张截图；瞬时状态（toast、抽屉、搜索结果跳转）用同一脚本先
-  截图 → 操作 → 等待状态 → 再截图。
-- 报告用相对路径引用：`evidence/<YYYY-MM-DD>/F-39_file-header-link.png`。
-- 截图必须真的被阅读/查看过；只生成不查看不算证据。
-- 完整日志放 `target/test-runs/`，不提交；只提交报告引用的关键截图。
-
-### 5.5 工具层注意点
-
-- IAB 的 `press("Enter")` / CUA `keypress` 在搜索框上可能不会带 `text` 负载，因而
-  不触发隐式表单提交；这不等于产品 Bug。`tests/browser-probe.mjs` 已用带
-  `text: "\r"` 的真实 CDP 键盘事件覆盖“搜索 Enter 提交”，可参考它的写法。
-- 搜索框的 Enter、Esc 是功能；不要用 JavaScript 直接调用 `requestSubmit()` 代替
-  视觉验收。按钮点击是正常 UI 路径，可以作为 Enter 的替代路径，但报告里要写清。
-- 瞬时 toast/抽屉/焦点状态必须在同一个脚本里完成“操作 → 等待 → 截图”，否则会
-  错过状态。
-- 报告里的每个失败项都要有可复现步骤和已查看的截图；没有截图的结论不算完成。
-
-## 6. 一轮测试的记录格式
-
-报告文件放 `docs/testing/reports/browser-report-<YYYY-MM-DD>-<slug>.md`
-（浏览器/视觉）或 `test-report-<YYYY-MM-DD>-<slug>.md`（后端/其他），并在
-[`reports/README.md`](reports/README.md) 登记；截图放
-`docs/testing/evidence/<YYYY-MM-DD>/`。模板见
-[`reports/TEMPLATE.md`](reports/TEMPLATE.md)。纯文档改动可以只更新
-[`selftest.md`](selftest.md)。
-
-```text
-环境：分支、commit、OS、Rust、Node、Chrome、root、端口
-自动套件：命令 → PASS/FAIL（数量）
-视觉验收：F-xx → 通过/失败/受阻 → 截图
-发现：编号、复现步骤、预期、实际、证据
-覆盖缺口：未测功能、平台差异、需要 tag/人工的操作
-结论：是否可以进入下一阶段
-```
-
-## 7. 提交前检查
-
-1. `tests/run-all.sh` 全绿（或明确记录跳过项）。
-2. `node tests/check-doc-links.mjs` 无 missing。
-3. feature/fix 的 `tests/fixtures/<slug>/README.md` 已新增/更新，PR 描述与受影响
-   的 F-xx 已链接它。
-4. 功能矩阵中受影响的行已更新。
-5. 报告引用的截图存在且路径正确。
-6. 不把临时服务、fixture、日志、node_modules 带进提交。
-7. 用户没有明确要求时，不 push、不触发远程 CI。
+- 验收从夹具 `README.md` 的人工复测步骤出发，只通过可见 UI 操作；不要用 JS 注入改 DOM 或 localStorage。
+- 至少覆盖：页面存在、关键文案、关键交互后的状态、布局无横向溢出/遮挡、控制台无错误。
+- 瞬时状态（toast、抽屉、预览岛、导出菜单）在同一次操作序列里完成“打开 → 等待 → 截图”。
+- 发现失败记录：功能编号、模块、步骤、预期、实际、截图路径与控制台错误；修好后补对应模块自动测试。
+- 报告可选模板见 [`reports/TEMPLATE.md`](reports/TEMPLATE.md)；自动可覆盖的改动不要重复写日期报告。

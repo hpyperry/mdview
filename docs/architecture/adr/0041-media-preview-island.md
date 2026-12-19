@@ -61,5 +61,4 @@
   Fullscreen API，退出键由系统控制。
 - 依赖 `dialog.showModal`；不可用时直接放行链接，打开原文件。
 - 目录行多三个 `data-*` 属性，列布局与无 JS 链接不变。
-- 复测夹具 `tests/fixtures/media-preview/`，报告
-  `docs/testing/reports/browser-report-2026-12-07-media-viewer.md`。
+- 复测夹具 `tests/fixtures/media/README.md`；自动测试 `node tests/run-feature.mjs media`。

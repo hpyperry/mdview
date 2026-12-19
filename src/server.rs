@@ -5509,7 +5509,7 @@ mod tests {
         ] {
             std::fs::copy(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("tests/fixtures/archives")
+                    .join("tests/fixtures/archives/root")
                     .join(name),
                 root.join(name),
             )

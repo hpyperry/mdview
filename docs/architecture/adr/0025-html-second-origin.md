@@ -97,8 +97,8 @@
 
 - Rust 单测：302 Location、Host 端口剥离、静态 MIME、目录 404、内部路由不可用、
   SVG CSP、压缩包条目、端口不可用回退源码页。
-- `tests/selftest-rust.sh`：untrusted 302、第二 origin 原文/MIME/无 CSP、源码页
+- `node tests/run-feature.mjs html`：untrusted 302、第二 origin 原文/MIME/无 CSP、源码页
   预览链接、压缩包 HTML、`--html-port`、端口冲突回退。
-- `tests/browser-probe.mjs`：module + sessionStorage + service worker + fetch +
+- `node tests/run-feature.mjs html` 的浏览器断言：module + sessionStorage + service worker + fetch +
   相对 CSS 在第二 origin 全部可用；主 origin 无 iframe/外壳。
-- 人工复测：`tests/fixtures/html-second-origin/README.md`。
+- 人工复测：`tests/fixtures/html/README.md`。

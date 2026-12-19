@@ -65,5 +65,4 @@ Lighthouse（手册页/目录页）暴露了三个资源问题：
 - 三个 CSS 请求仍保留（其中 highlight.css 条件加载），render-blocking 由 680ms
   降到 220ms；
 - 图片（17 张截图）与 bfcache（`no-store`）仍是 B 组取舍，不在本决策内；
-- 新增黑盒/浏览器/单元断言，Lighthouse 前后数据记入
-  `docs/testing/reports/test-report-2026-11-11-performance.md`。
+- 新增 Rust 单测与模块 feature 测试；Lighthouse 前后数据作为历史记录不再单独保留报告。

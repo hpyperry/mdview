@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Visual walkthrough: drive mirador like a person clicking through every major
 // surface, capture a screenshot per state, and report layout/console/network
-// problems. Complements browser-probe.mjs (deep behavioural assertions) with a
+// problems. Complements the module feature suites (deep behavioural assertions) with a
 // reviewable image trail.
 //
 // Usage:
@@ -163,11 +163,11 @@ function launchChrome(chrome, profile) {
 async function writeTourFixture(root) {
   await mkdir(join(root, 'sub'), { recursive: true });
   await mkdir(join(root, 'empty'), { recursive: true });
-  await copyFile(join(REPO, 'tests', 'fixtures', 'archives', 'sample.zip'), join(root, 'sample.zip'));
-  await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', 'wide.png'), join(root, 'wide.png'));
-  await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', 'tone.wav'), join(root, 'tone.wav'));
-  await copyFile(join(REPO, 'tests', 'fixtures', 'media-preview', 'clip.mp4'), join(root, 'clip.mp4'));
-  await copyFile(join(REPO, 'tests', 'fixtures', 'export-artifact', 'pic.png'), join(root, 'diagram.png'));
+  await copyFile(join(REPO, 'tests', 'fixtures', 'archives', 'root', 'sample.zip'), join(root, 'sample.zip'));
+  await copyFile(join(REPO, 'tests', 'fixtures', 'media', 'root', 'wide.png'), join(root, 'wide.png'));
+  await copyFile(join(REPO, 'tests', 'fixtures', 'media', 'root', 'tone.wav'), join(root, 'tone.wav'));
+  await copyFile(join(REPO, 'tests', 'fixtures', 'media', 'root', 'clip.mp4'), join(root, 'clip.mp4'));
+  await copyFile(join(REPO, 'tests', 'fixtures', 'export', 'root', 'pic.png'), join(root, 'diagram.png'));
   await writeFile(
     join(root, 'large.svg'),
     '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 2400 1600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4F5F73"/><stop offset="1" stop-color="#B9C8DD"/></linearGradient></defs><rect width="2400" height="1600" fill="url(#g)"/><text x="1200" y="840" text-anchor="middle" font-family="sans-serif" font-size="120" fill="#ffffff">Large Image 2400 x 1600</text></svg>\n',

@@ -37,5 +37,4 @@
 
 ## 测试
 
-`tests/fixtures/layout-v5/README.md`；
-`docs/testing/reports/browser-report-2026-11-07-source-worker.md`。
+`tests/fixtures/source/README.md`；`node tests/run-feature.mjs source`。

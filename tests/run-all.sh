@@ -28,14 +28,14 @@ node tests/check-css-baseline.mjs
 section "js baseline"
 node tests/check-js-baseline.mjs
 
-section "black-box HTTP"
-bash tests/selftest-rust.sh
+section "build release binary"
+cargo build --release --quiet
+
+section "feature suites"
+node tests/run-feature.mjs
 
 section "TTY trust"
 bash tests/trust-tty.sh
-
-section "browser probe"
-node tests/browser-probe.mjs
 
 section "source performance"
 node tests/perf-source.mjs

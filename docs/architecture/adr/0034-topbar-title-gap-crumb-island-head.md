@@ -38,5 +38,4 @@
 
 ## 测试
 
-`tests/fixtures/layout-v5/README.md`；
-`docs/testing/reports/browser-report-2026-11-07-layout-v5.md`。
+`tests/fixtures/layout/README.md`；`node tests/run-feature.mjs layout`。

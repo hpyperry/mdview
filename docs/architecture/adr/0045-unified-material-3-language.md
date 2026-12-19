@@ -54,5 +54,4 @@ GitHub 蓝与深色 Dracula 紫仍是两套色相，文件类型仍使用 40 个
   `assets/file-icons/LICENSE-material-design-icons.txt` 记录 Apache-2.0 来源。
 - 种子色调整仍需重新生成浅/深/系统深色 token 并同步缩略图/证据；全站共用同一套
   语义角色。
-- 关联：[生产测试报告](../../testing/reports/browser-report-2026-12-18-material-unified-production.md)
-  （原型画廊与原型报告已随 2026-12-19 文档整理删除）。
+- 关联：`tests/fixtures/layout/README.md` 与 `node tests/run-feature.mjs layout`（旧日期报告与原型已随 2026-12-19 文档整理删除）。
